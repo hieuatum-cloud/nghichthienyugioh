@@ -1,0 +1,46 @@
+import { E, A, P, PC, FL, EQ, draw, odraw, dmg, dmgP, heal, healP, dest, destAll, destHalf, bounce, bounceAll, ban, spin, find, bury, salv, ss, ssSelf, tok, pump, half, give, turnPos, hide, steal, neg, negAtk, mill, omill, odisc, opick, disc, ctr, setST, fuse, rite, eqp, extraNS, lock, noAtk, silence, when, one, coin, maslow, M, FU, RI, S, T } from '../dsl.js';
+const a = { a: 1 };
+const NQ = { name: 'Nghĩa Quân', icon: 'pitchfork', atk: 800, def: 800, lv: 1, attr: 'Thổ', race: 'Chiến Tướng' };
+// Hào Khí Đại Việt: lấy yếu thắng mạnh, bẫy phản công, càng ít LP càng mạnh.
+export default {
+  key: 'dv', name: 'Hào Khí Đại Việt', boss: 'Trần Hưng Đạo', motif: 'wave', hue: ['#0f5a52', '#f6d06a', '#052421'],
+  desc: 'Lấy yếu thắng mạnh: nhử địch vào bẫy, càng bị dồn ép càng dữ dội.', style: 'Bẫy phản công, lật kèo', diff: 2,
+  main: [
+    M('Trần Hưng Đạo', 'conqueror', 'Thủy', 'Chiến Tướng', 8, 2800, 2600, E('hand', { trib: 1, tribF: a, if: 'oppMore' }, ssSelf()), E('ign', setST('dg', { a: 1, k: 'T' })), FL('noed', 'self', {}, { if: 'lpLess' }), { boss: 1 }),
+    M('Quang Trung Nguyễn Huệ', 'dervish-swords', 'Hỏa', 'Đế Vương', 7, 2600, 1900, FL('twice', 'self', {}, { if: 'lpLess' }), E('sum', extraNS()), E('kill', dmg(300))),
+    M('Lý Thường Kiệt', 'scroll-quill', 'Thủy', 'Chiến Tướng', 6, 2300, 2200, E('sum', dest('opp', 's', {}, 1))),
+    M('Lê Lợi, Bình Định Vương', 'sword-hilt', 'Thổ', 'Đế Vương', 6, 2100, 2100, E('sum', ss('g', { a: 1, lvx: 4 })), A('others', 300, 0, a)),
+    M('Ngô Quyền', 'stakes-fence', 'Thủy', 'Chiến Tướng', 5, 2000, 2000, E('sum', find({ nm: 'Cọc Gỗ Bạch Đằng' })), E('myTrap', pump('self', 300, 0, 'perm'))),
+    M('Hai Bà Trưng', 'elephant', 'Hỏa', 'Đế Vương', 5, 2100, 1700, FL('free', 'self', {}, { if: 'oppMore' }), FL('all')),
+    M('Bà Triệu Cưỡi Voi', 'swordwoman', 'Phong', 'Chiến Tướng', 4, 1600, 1200, FL('free'), P(100, 0, 'opp', 'm')),
+    M('Đinh Bộ Lĩnh Cờ Lau', 'high-grass', 'Thổ', 'Đế Vương', 4, 1500, 1500, E('sum', tok(1, NQ))),
+    M('Yết Kiêu, Rái Cá Dưới Nước', 'diving-dagger', 'Thủy', 'Chiến Tướng', 3, 1100, 1000, FL('direct'), E('hurt', dest('opp', 's', {}, 1))),
+    M('Trần Quốc Toản Bóp Nát Quả Cam', 'orange', 'Hỏa', 'Chiến Tướng', 3, 1300, 800, E('atk', pump('self', 400, 0, 'turn')), E('die', find({ a: 1, k: 'T' }))),
+    M('Phạm Ngũ Lão Đan Sọt', 'basket', 'Thổ', 'Chiến Tướng', 4, 1700, 1400, FL('nobd', 'self', {}, { if: 'lpLess' })),
+    M('Nguyễn Trãi', 'quill-ink', 'Quang', 'Quân Sư', 4, 1200, 1900, E('sum', find({ a: 1, k: 'T' }))),
+    M('Chu Văn An', 'teacher', 'Quang', 'Quân Sư', 3, 900, 1800, E('ign', heal(400)), E('die', draw(1))),
+    M('Nữ Tướng Bùi Thị Xuân', 'sabers-choc', 'Hỏa', 'Chiến Tướng', 4, 1700, 1200, E('kill', heal(400))),
+    M('Lê Lai Liều Mình Cứu Chúa', 'cape-armor', 'Thổ', 'Chiến Tướng', 4, 1600, 1600, FL('taunt'), E('die', heal(500))),
+    M('Dã Tượng Trung Thành', 'mammoth', 'Thổ', 'Linh Thú', 4, 1400, 1900, E('atkd', pump('self', 0, 300, 'turn'))),
+    S('normal', 'Hịch Tướng Sĩ', 'bugle-call', E('act', find({ a: 1, k: 'M', lvx: 6 }), when('lpLess', [heal(500)]))),
+    S('normal', 'Bình Ngô Đại Cáo', 'scroll-unfurled', E('act', { if: { have: ['me', 'g', { a: 1, k: 'any' }, 5] } }, draw(2))),
+    S('equip', 'Gươm Thần Thuận Thiên', 'shining-sword', EQ(400, 200, 'noed'), E('gy', heal(500)), { eqF: { a: 1 } }),
+    S('field', 'Thăng Long Tứ Trấn', 'temple-gate', A('mine', 200, 200, a), E('myTrap', heal(300)), E('ign', { disc: 1 }, setST('d', { a: 1, k: 'T' }))),
+    S('quick', 'Hành Quân Thần Tốc', 'running-shoe', E('act', pump('t', 600, 0, 'turn', a), when('lpLess', [draw(1)]))),
+    S('normal', 'Vườn Không Nhà Trống', 'damaged-house', E('act', { disc: 1 }, lock())),
+    S('normal', 'Hội Nghị Diên Hồng', 'discussion', E('act', { if: 'oppMore' }, tok(2, NQ))),
+    S('normal', 'Quyết Chiến Đống Đa', 'fire-wave', E('act', { lp: 1000, if: 'lpLess' }, dest('opp', 'm', {}, 1), pump('mine', 300, 0, 'turn', a)), { cb: 1 }),
+    T('normal', 'Cọc Gỗ Bạch Đằng', 'wooden-fence', E('act', { on: 'atk' }, dest('atker'))),
+    T('normal', 'Phục Kích Ải Chi Lăng', 'arrows-shield', E('act', { on: 'atk' }, half('atker', 'turn'), pump('mine', 200, 0, 'turn', a))),
+    T('normal', 'Tiên Phát Chế Nhân', 'quick-slash', E('act', { on: 'sum', f: { an: 1800 } }, dest('summoned'), when('lpLess', [draw(1)]))),
+    T('counter', 'Nam Quốc Sơn Hà', 'book-aura', E('act', { on: 'chain', f: { k: 'any' }, lp: 1500 }, neg())),
+    T('continuous', 'Sát Thát', 'forearm', A('mine', 200, 0, a), FL('pierce', 'mine', a, { if: 'lpLess' })),
+    T('normal', 'Thà Làm Quỷ Nước Nam', 'revolt', E('act', ss('g', a), when({ lpMax: 3000 }, [dmg(800)])), { cb: 1 }),
+  ],
+  extra: [
+    FU('Hào Khí Đông A', 'star-swirl', 'Hỏa', 'Chiến Tướng', 9, 3000, 2800, [{ a: 1, lvn: 5 }, { a: 1 }], FL('once'), A('others', 200, 200, a), E('ign', dest('opp', 's', {}, 1))),
+    FU('Tượng Binh Tây Sơn', 'tusks-flag', 'Hỏa', 'Chiến Tướng', 8, 2900, 2300, [{ a: 1, race: 'Đế Vương' }, { a: 1 }], FL('pierce'), FL('all')),
+    FU('Rồng Bay Thăng Long', 'dragon-orb', 'Quang', 'Rồng', 7, 2600, 2500, [{ a: 1 }, { a: 1 }], E('sum', setST('dg', { a: 1, k: 'T' })), E('myTrap', dmg(300))),
+    FU('Thủy Quân Vạn Kiếp', 'sailboat', 'Thủy', 'Chiến Tướng', 6, 2300, 2100, [{ a: 1 }, {}], FL('direct', 'self', {}, { if: 'lpLess' }), E('sum', bounce('opp', 'm', {}, 1))),
+  ],
+};

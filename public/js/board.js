@@ -1,0 +1,267 @@
+// Bàn đấu: vẽ quân bài, phát lại diễn biến và nhận thao tác của người chơi.
+import { art, card, deck, esc, face, motifSvg } from './art.js';
+import { sfx } from './sfx.js';
+import * as fx from './fx.js';
+import { FLAG_TEXT, PHASES } from './text.js';
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
+const ICON = {
+  menu: '<svg viewBox="0 0 24 24"><path d="M3 5h18v3H3zm0 5.5h18v3H3zM3 16h18v3H3z"/></svg>',
+  on: '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9zm12.5-2v2.2a3.5 3.5 0 0 1 0 5.6V17a5.6 5.6 0 0 0 0-10z"/></svg>', off: '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9zm12 .4 1.4-1.4 2.1 2.1L20.600 8 22 9.400 19.900 11.500 22 13.600 20.600 15l-2.100-2.100L16.400 15 15 13.600l2.100-2.100z"/></svg>',
+  emo: '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM8.500 8a1.600 1.600 0 1 1 0 3.200 1.600 1.600 0 0 1 0-3.200zm7 0a1.600 1.600 0 1 1 0 3.200 1.600 1.600 0 0 1 0-3.200zM12 18c-2.600 0-4.600-1.500-5.400-3.800h10.800C16.600 16.500 14.600 18 12 18z"/></svg>',
+};
+export const EMOS = ['😂', '😮', '😭', '😡', '👍', '👏', '🤔', '😎'];
+
+export class Board {
+  constructor(root, cb) {
+    this.cb = cb; this.els = new Map(); this.G = null; this.seq = 0; this.busy = false; this.queue = []; this.sel = []; this.on = null; this.emo = 0;
+    this.root = root;
+    root.innerHTML = `<div class="duel"><aside class="side"><button class="plate op"></button><section class="detail" aria-live="polite" tabindex="0"></section><button class="plate me"></button></aside>
+      <main class="field"><div class="bg"></div><div class="slots"></div><div class="layer"></div><canvas></canvas><div class="ui"></div></main>
+      <aside class="side ctl"><div class="tn"></div><div class="phs">${Object.entries(PHASES).map(([k, v]) => `<span data-k="${k}">${v}</span>`).join('')}</div><p class="st" role="status"></p><div class="grow"></div><div class="acts"></div><div class="tools"><button class="wide" data-t="auto"></button><button data-t="emo" aria-label="Gửi emoji">${ICON.emo}</button><button data-t="snd" aria-label="Âm thanh"></button><button data-t="menu" aria-label="Mở menu">${ICON.menu}</button></div></aside></div>`;
+    const q = (s) => root.querySelector(s);
+    this.d = { field: q('.field'), slots: q('.slots'), layer: q('.layer'), ui: q('.ui'), detail: q('.detail'), op: q('.plate.op'), me: q('.plate.me'), acts: q('.acts'), st: q('.st'), tn: q('.tn'), tools: q('.tools'), duel: q('.duel') };
+    fx.mount(q('canvas'));
+    this.detail(null);
+    this.d.tools.onclick = (e) => { const b = e.target.closest('button'); if (b) this.tool(b.dataset.t); };
+    this.d.field.addEventListener('click', (e) => { if (!e.target.closest('button,.tray')) this.clearPick(); });
+    this.d.op.onclick = () => this.plateTap();
+    this.ro = new ResizeObserver(() => { this.geom(); fx.size(); this.draw(false); this.ui(); }); this.ro.observe(this.d.field);
+    this.sound();
+  }
+  destroy() { this.ro.disconnect(); this.dead = true; }
+  sound() { this.d.tools.querySelector('[data-t=snd]').innerHTML = this.cb.soundOn() ? ICON.on : ICON.off; this.d.tools.querySelector('[data-t=snd]').className = this.cb.soundOn() ? '' : 'off'; }
+  tool(t) {
+    if (t === 'snd') { this.cb.toggleSound(); this.sound(); } else if (t === 'menu') this.cb.menu(); else if (t === 'auto') this.cb.auto();
+    else { const o = this.d.duel.querySelector('.emos'); if (o) return o.remove(); const e = h(`<div class="emos">${EMOS.map((x, i) => `<button data-e="${i}">${x}</button>`).join('')}</div>`); e.onclick = (v) => { const b = v.target.closest('button'); if (b) { this.cb.emote(+b.dataset.e); e.remove(); } }; this.d.duel.append(e); }
+  }
+  emote(p, e) { const pl = p === this.me ? this.d.me : this.d.op; pl.querySelector('.emo')?.remove(); const x = h(`<span class="emo">${EMOS[e]}</span>`); pl.append(x); sfx.emote(); setTimeout(() => x.remove(), 2600); }
+
+  // ---------- hình học ----------
+  geom() {
+    const W = this.d.field.clientWidth, H = this.d.field.clientHeight; if (!W || !H) return;
+    const ch = Math.min(H / 5.72, W / 7.5), cell = ch * 1.05, cx = W / 2, y0 = ch * 0.34 + Math.max(0, (H - ch * 5.72) * 0.28);
+    this.g = { W, H, ch, cw: ch * 0.686, cell, hh: Math.max(ch * 1.02, Math.min(ch * 1.36, H - y0 - cell * 4 - ch * 0.18 - 14)), ys: { os: y0 + cell / 2, om: y0 + cell * 1.5, mm: y0 + cell * 2.5 + ch * 0.18, ms: y0 + cell * 3.5 + ch * 0.18 }, cx };
+    this.g.hy = Math.max(H - this.g.hh / 2 - 5, this.g.ys.ms + cell / 2 + this.g.hh * 0.42); this.g.oy = Math.max(ch * 0.02, y0 - ch * 0.42);
+    const S = [], box = (x, y, k, lab, p) => S.push(`<div class="slot ${k ? 'pile' : ''}" data-k="${p ?? ''}${k || ''}" style="left:${x - ch / 2}px;top:${y - ch / 2}px;width:${ch}px;height:${ch}px">${lab ? `<span class="lab">${lab}</span>` : ''}</div>`);
+    for (const me of [1, 0]) { const m = me ? this.g.ys.mm : this.g.ys.om, s = me ? this.g.ys.ms : this.g.ys.os; for (let i = 0; i < 5; i++) { box(cx + (i - 2) * cell, m); box(cx + (i - 2) * cell, s); } for (const [k, l] of [['g', 'Mộ'], ['d', 'Bộ bài'], ['f', 'Môi trường'], ['e', 'Extra']]) { const a = this.pile(me, k); box(a.x, a.y, k, l, me ? 'me' : 'op'); } }
+    this.d.slots.innerHTML = `<div class="seam" style="top:${this.g.ys.om + cell / 2 + ch * 0.09 - 3}px"></div>` + S.join('');
+    this.d.slots.querySelectorAll('.pile').forEach((s) => { const k = s.dataset.k.slice(2), p = s.dataset.k.slice(0, 2); if (k !== 'f') { s.append(h('<button></button>')); s.append(h('<span class="cnt"></span>')); if (k === 'g') s.append(h('<button class="ban" hidden></button>')); } s.onclick = (e) => { const b = e.target.closest('button'); if (b) { e.stopPropagation(); this.openPile(p === 'me' ? this.me : 1 - this.me, b.className === 'ban' ? 'x' : k); } }; });
+  }
+  pile(me, k) { const { cx, cell, ys } = this.g, s = me ? 1 : -1; return { x: cx + (k === 'g' || k === 'd' ? 3 : -3) * cell * s, y: me ? (k === 'g' || k === 'f' ? ys.mm : ys.ms) : k === 'g' || k === 'f' ? ys.om : ys.os }; }
+  at(p, z, i, n) {
+    const g = this.g, me = p === this.me;
+    if (z === 'm' || z === 's') return { x: g.cx + (i - 2) * g.cell * (me ? 1 : -1), y: g.ys[(me ? 'm' : 'o') + z], h: g.ch * (z === 'm' ? 0.98 : 0.94), zi: 5 };
+    if (z === 'h') { const hh = me ? g.hh : g.ch * 0.92, w = hh * 0.686, room = me ? g.W * 0.94 : g.cell * 6, st = Math.min(w * 1.04, (room - w) / Math.max(1, n - 1)); return { x: g.cx + (i - (n - 1) / 2) * st * (me ? 1 : -1), y: me ? g.hy : g.oy, h: hh, zi: 20 + i }; }
+    return { ...this.pile(me, z), h: g.ch * 0.94, zi: z === 'g' ? 4 : 3 };
+  }
+
+  // ---------- vẽ ----------
+  draw(anim = true) {
+    if (!this.G || !this.g) return; const live = new Map();
+    for (const p of [0, 1]) {
+      const P = this.G.pl[p], me = p === this.me, put = (c, z, i, n) => live.set(c.u, { c, p, z, me, ...this.at(p, z, i, n) });
+      P.h.forEach((c, i) => put({ ...c, up: me ? 1 : c.id ? 1 : 0, ps: 'a' }, 'h', i, P.h.length));
+      P.m.forEach((c, i) => c && put(c, 'm', i)); P.s.forEach((c, i) => c && put({ ...c, ps: 'a' }, 's', i)); if (P.f) put({ ...P.f, ps: 'a' }, 'f', 0);
+      const t = P.g[P.g.length - 1]; if (t) put({ ...t, up: 1, ps: 'a' }, 'g', 0);
+      const w = me ? 'me' : 'op', cnt = (k, n) => { const s = this.d.slots.querySelector(`[data-k=${w}${k}] .cnt`); if (s) s.textContent = n; };
+      cnt('g', P.g.length); cnt('d', P.dk); cnt('e', Array.isArray(P.e) ? P.e.length : P.e);
+      const b = this.d.slots.querySelector(`[data-k=${w}g] .ban`); if (b) { b.hidden = !P.x.length; b.textContent = `Trục xuất ${P.x.length}`; }
+      for (const [k, n] of [['d', P.dk], ['e', Array.isArray(P.e) ? P.e.length : P.e]]) { const s = this.d.slots.querySelector(`[data-k=${w}${k}] button`); if (s) s.innerHTML = n ? `<span class="back" style="left:17%;right:17%;top:2%;bottom:2%"></span>` : ''; }
+      this.plate(p);
+    }
+    this.d.layer.classList.toggle('anim', anim);
+    for (const [u, el] of this.els) if (!live.has(u)) { this.els.delete(u); el.classList.add('gone'); el.style.pointerEvents = 'none'; setTimeout(() => el.remove(), anim ? 280 : 0); }
+    for (const [u, L] of live) {
+      let el = this.els.get(u);
+      if (!el) { el = h(`<button class="card"><div class="rot"></div></button>`); el.onclick = (e) => { e.stopPropagation(); this.tap(u); }; el.ondblclick = (e) => e.preventDefault(); this.els.set(u, el); const o = this.birth?.get(u); this.place(el, o || L); if (anim && !o) el.classList.add('born'); this.d.layer.append(el); void el.offsetWidth; el.classList.remove('born'); }
+      this.place(el, L); this.skin(el, L);
+    }
+    this.birth = null; this.live = live; this.marks();
+  }
+  place(el, L) { const w = L.h * 0.686; el.style.width = w + 'px'; el.style.height = L.h + 'px'; el.style.transform = `translate(${(L.x - w / 2).toFixed(1)}px,${(L.y - L.h / 2).toFixed(1)}px)`; el.style.setProperty('--z', L.zi); el.style.setProperty('--h', L.h + 'px'); }
+  skin(el, L) {
+    const { c, z, me } = L, show = c.id && (c.up || (me && (z === 'm' || z === 's'))), mset = show && !c.up;
+    const key = `${show ? c.id : '-'}`; if (el.dataset.f !== key) { el.dataset.f = key; el.firstChild.innerHTML = `<span class="back"></span>${show ? face(c.id) : ''}`; el.setAttribute('aria-label', show ? card(c.id).n : 'Lá úp'); }
+    const fld = z === 'm' || z === 's' || z === 'f';
+    el.className = `card ${z === 'h' ? 'hand' : ''} ${fld ? 'fld' : ''} ${z === 'm' && c.ps === 'd' ? 'd' : ''} ${mset ? 'mset' : ''}`;
+    let x = '';
+    if (z === 'm' && c.a !== undefined && show) { const b = card(c.id), k = (v, o) => (v > o ? 'u' : v < o ? 'w' : ''); x += `<span class="sta"><b class="${k(c.a, b.a)} ${c.ps === 'd' ? 'm' : ''}">${c.a}</b><b class="${k(c.d, b.d)} ${c.ps === 'a' ? 'm' : ''}">${c.d}</b></span>`; }
+    if (c.ct) x += `<span class="ctn">${c.ct}</span>`; if (c.fl?.some((f) => f === 'noatk' || f === 'sil')) x += '<span class="bad"></span>';
+    if (el.dataset.x !== x) { el.dataset.x = x; while (el.childNodes.length > 1) el.lastChild.remove(); if (x) el.insertAdjacentHTML('beforeend', x); }
+  }
+  plate(p) {
+    const P = this.G.pl[p], me = p === this.me, el = me ? this.d.me : this.d.op, I = this.info[p], D = deck(P.key);
+    if (!el.firstChild || el.dataset.k !== P.key + I.n) { el.dataset.k = P.key + I.n; el.innerHTML = `<div class="n"><span></span><em></em></div><div class="lp"></div><div class="bar"><i></i></div>`; el.querySelector('span').textContent = I.n; el.style.setProperty('--c', D.hue[1]); }
+    el.querySelector('.n em').textContent = `${P.h.length} lá`; el.querySelector('.lp').textContent = P.lp; el.querySelector('.bar i').style.width = Math.min(100, P.lp / 80) + '%'; el.classList.toggle('turn', this.G.tp === p);
+  }
+
+  // ---------- chi tiết lá ----------
+  detail(id, c, hl) {
+    if (!id) { this.d.detail.innerHTML = '<p class="empty">Chạm vào một lá bài để đọc hiệu ứng.</p>'; return; }
+    const k = card(id), num = k.k === 'M' ? `<p class="num"><span>CÔNG ${c?.a ?? k.a}</span> <span>THỦ ${c?.d ?? k.d}</span></p>` : '', eq = c?.eq && this.live?.get(c.eq)?.c.id;
+    const fl = (c?.fl || []).filter((f) => !(k.tx || []).some((t) => t.toLowerCase().includes(FLAG_TEXT[f]) && t.startsWith('Lá này')));
+    this.d.detail.innerHTML = `<div class="top"><div class="im"><img src="${art(id)}" alt=""></div><div><h3>${esc(k.n)}</h3><p class="k">${k.kd}${k.k === 'M' ? `, Cấp ${k.lv}` : ''}</p>${k.k === 'M' ? `<p class="k">${k.rc}, hệ ${k.at}${k.tg ? `, ${k.tg}` : ''}</p>` : ''}${num}</div></div><div class="tx">${k.tx.map((t, i) => `<p class="${hl !== undefined && k.fm[hl] === i ? 'hl' : ''}">${esc(t)}</p>`).join('') || '<p class="empty">Quái Thường, không có hiệu ứng.</p>'}</div>${eq ? `<p class="fl">Đang trang bị cho ${esc(card(eq).n)}</p>` : ''}${fl.length ? `<p class="fl">Đang chịu tác động: ${fl.map((f) => FLAG_TEXT[f]).join('; ')}</p>` : ''}`;
+    this.d.detail.scrollTop = 0; const m = this.d.detail.querySelector('.hl'); if (m) m.scrollIntoView({ block: 'nearest' });
+    this.els.forEach((e) => e.classList.remove('lit')); if (c?.eq) this.els.get(c.eq)?.classList.add('lit');
+  }
+
+  // ---------- nhận trạng thái mới ----------
+  push(view, me, info) { this.me = me; this.info = info; this.queue.push(view); if (!this.busy) this.pump(); }
+  async pump() {
+    this.busy = true; if (!this.g) this.geom();
+    while (this.queue.length && !this.dead) {
+      const v = this.queue.shift(), fresh = this.G && v.seq >= this.seq && this.gid === v.gid;
+      const evs = fresh ? v.ev.filter((e) => e.q > this.seq) : v.seq < 40 && v.turn === 1 ? v.ev : [];
+      if (!fresh) { this.G = v.seq < 40 && v.turn === 1 ? this.blank(v) : structuredClone(v); this.els.forEach((e) => e.remove()); this.els.clear(); this.draw(false); }
+      this.req = null; this.sel = []; this.on = null; this.ui();
+      if (document.hidden || evs.length > 90) { this.G = structuredClone(v); } else {
+        for (let i = 0; i < evs.length && !this.dead; i++) { const ms = this.play(evs[i], evs.length - i); if (ms) await wait(ms * (evs.length - i + this.queue.length * 20 > 34 ? 0.55 : 1)); }
+      }
+      if (this.dead) return;
+      this.G = structuredClone(v); this.seq = v.seq; this.gid = v.gid; this.draw();
+      if (this.queue.length) continue;
+      this.req = v.req; if (this.req && !this.req.wait) { if (this.lastAsk !== v.st && this.req.k !== 'idle' && this.req.k !== 'battle') sfx.ask(); this.lastAsk = v.st; const q = this.req; if (q.k === 'chain' && q.n === 1) this.sel = [0]; if (q.src) this.detail(q.src, undefined, q.fx); else if (q.last) { const c = this.live.get(q.last)?.c; if (c?.id) this.detail(c.id, c); } }
+    }
+    this.busy = false; this.ui(); this.cb.settled?.();
+  }
+  blank(v) { const g = structuredClone(v); for (const [p, P] of g.pl.entries()) Object.assign(P, { lp: 8000, dk: 50, h: [], g: [], x: [], m: [null, null, null, null, null], s: [null, null, null, null, null], f: null, e: p === v.me ? P.e : 4 }); return g; }
+  take(u) {
+    for (const P of this.G.pl) { for (const z of ['h', 'g', 'x']) { const i = P[z].findIndex((c) => c.u === u); if (i >= 0) return P[z].splice(i, 1)[0]; } for (const z of ['m', 's']) { const i = P[z].findIndex((c) => c?.u === u); if (i >= 0) { const c = P[z][i]; P[z][i] = null; return c; } } if (P.f?.u === u) { const c = P.f; P.f = null; return c; } if (Array.isArray(P.e)) { const i = P.e.findIndex((c) => c.u === u); if (i >= 0) return P.e.splice(i, 1)[0]; } }
+    return null;
+  }
+  fc(u) { return this.live?.get(u); }
+  xy(u) { const l = this.fc(u); return l ? [l.x, l.y] : [this.g.cx, this.g.H / 2]; }
+  float(x, y, t, c) { const e = h(`<div class="float ${c}">${t}</div>`); e.style.left = x + 'px'; e.style.top = y + 'px'; this.d.field.append(e); setTimeout(() => e.remove(), 1000); }
+  title(t) { this.d.field.querySelectorAll('.ttl').forEach((x) => x.remove()); const e = h(`<div class="ttl">${esc(t)}</div>`); this.d.field.append(e); setTimeout(() => e.remove(), 1050); }
+  quake() { const f = this.d.field; f.classList.remove('quake'); void f.offsetWidth; f.classList.add('quake'); }
+
+  /** Phát một sự kiện; trả về thời gian chờ (ms) trước sự kiện kế tiếp. */
+  play(e) {
+    const G = this.G, el = (u) => this.els.get(u);
+    switch (e.t) {
+      case 'mv': {
+        const old = this.take(e.u), id = e.id || old?.id, P = G.pl[e.to.p], F = G.pl[e.from.p];
+        if (e.from.z === 'd') F.dk--; if (e.from.z === 'e' && !Array.isArray(F.e)) F.e--;
+        if (e.from.z !== 'none' && !this.els.has(e.u)) (this.birth = new Map()).set(e.u, { ...this.at(e.from.p, e.from.z, 0, 1), zi: 60 });
+        const c = { u: e.u, id: e.to.z === 'h' && e.to.p !== this.me && !e.id ? undefined : id, up: e.up ? 1 : 0, ps: e.pos };
+        if (e.to.z === 'm') { const k = c.id && card(c.id); if (k) { c.a = old?.a ?? k.a; c.d = old?.d ?? k.d; } P.m[e.to.i] = c; } else if (e.to.z === 's') P.s[e.to.i] = c; else if (e.to.z === 'f') P.f = c;
+        else if (e.to.z === 'h' || e.to.z === 'g' || e.to.z === 'x') P[e.to.z].push(c); else if (e.to.z === 'd') P.dk++; else if (e.to.z === 'e') Array.isArray(P.e) ? P.e.push(c) : P.e++;
+        this.draw(); if (e.why === 'draw' || e.why === 'find' || e.why === 'salv') sfx.draw(); else if (e.to.z === 'm' || e.to.z === 's' || e.to.z === 'f') sfx.place(); else sfx.draw();
+        return e.why === 'draw' ? 150 : e.why === 'die' ? 260 : 240;
+      }
+      case 'sum': { const c = this.fc(e.u); if (!c) return 0; if (e.boss) { this.bossShow(e.id); return 1900; } sfx.summon(); fx.ring(c.x, c.y, '#f9e09a', this.g.ch * 0.5); return 380; }
+      case 'pos': { for (const P of G.pl) for (const c of [...P.m, ...P.s, P.f]) if (c?.u === e.u) { c.up = e.up ? 1 : 0; c.ps = e.pos; if (e.id) c.id = e.id; if (e.up && card(c.id)?.k === 'M' && c.a === undefined) { c.a = card(c.id).a; c.d = card(c.id).d; } } sfx.flip(); this.draw(); return 230; }
+      case 'act': { const mine = e.p === this.me; if (e.n > 1) sfx.chain(); (card(e.id).k === 'T' ? sfx.trap : sfx.act)(); this.d.field.querySelectorAll('.call').forEach((x) => x.remove()); const x = h(`<div class="call ${mine ? '' : 'op'}">${face(e.id)}</div>`); this.d.field.append(x); setTimeout(() => x.remove(), 850); this.calls = x; if (!mine || !this.G.chain) this.detail(e.id, undefined, e.fx); this.status(`${mine ? 'Bạn' : this.info[e.p].n} kích hoạt ${card(e.id).n}${e.n > 1 ? ` (chuỗi ${e.n})` : ''}`); return 800; }
+      case 'neg': sfx.neg(); { const c = this.fc(e.u); this.float(...(c ? [c.x, c.y] : [this.g.cx, this.g.H / 2]), 'Vô hiệu', 'neg'); } return 520;
+      case 'tgt': { const s = e.u.map(el).filter(Boolean); s.forEach((x) => x.classList.add('tgt')); setTimeout(() => s.forEach((x) => x.classList.remove('tgt')), 420); sfx.pick(); return 380; }
+      case 'atk': { const a = el(e.a), A = this.fc(e.a); if (!a) return 0; const [tx, ty] = e.d ? this.xy(e.d) : [this.g.cx, e.p === this.me ? this.g.ch * 0.2 : this.g.H - this.g.ch * 0.3]; sfx.atk(); a.classList.add('on'); this.aim = [tx, ty]; this.arrow(A.x, A.y, tx, ty); this.status(`${card(A.c.id)?.n || 'Quái'} tấn công${e.d ? '' : ' trực tiếp'}`); return 420; }
+      case 'negatk': { sfx.guard(); const [x, y] = this.xy(e.u); this.float(x, y, 'Chặn', 'pos'); this.unaim(); return 420; }
+      case 'hitd': { const a = el(e.a), A = this.fc(e.a); this.unaim(); if (!a || !A) return 0; const [tx, ty] = this.aim || [A.x, A.y], w = A.h * 0.686; a.classList.add('lunge'); a.style.transform = `translate(${A.x + (tx - A.x) * 0.72 - w / 2}px,${A.y + (ty - A.y) * 0.72 - A.h / 2}px)`; setTimeout(() => { const big = !e.d; (big ? sfx.big : sfx.hit)(); fx.burst(tx, ty, ['#fff3c9', '#e2ae48', '#ff7a4d'], big ? 40 : 26, big ? 420 : 300); if (big) this.quake(); else el(e.d)?.classList.add('shake'); }, 160); setTimeout(() => { a.classList.remove('lunge'); this.place(a, A); el(e.d)?.classList.remove('shake'); }, 330); return 480; }
+      case 'die': { const c = this.fc(e.u); if (c) { fx.burst(c.x, c.y, ['#7a1519', '#e2ae48', '#1c0c09'], 24, 240); sfx.die(); } return 130; }
+      case 'guard': { sfx.guard(); const [x, y] = this.xy(e.u); fx.ring(x, y, '#8fe3b0', this.g.ch * 0.5); this.float(x, y, 'Trụ vững', 'pos'); return 420; }
+      case 'lp': { const P = G.pl[e.p], me = e.p === this.me; this.count(e.p, P.lp, e.lp); P.lp = e.lp; this.float(this.g.cx, me ? this.g.H * 0.74 : this.g.H * 0.2, (e.n > 0 ? '+' : '−') + Math.abs(e.n), e.n > 0 ? 'pos' : 'neg'); if (e.n > 0) sfx.heal(); else { sfx.dmg(); if (e.n <= -1500) this.quake(); } return e.why === 'cost' ? 300 : 460; }
+      case 'stat': { for (const P of G.pl) for (const c of P.m) if (c?.u === e.u) { c.a = e.a; c.d = e.d; } this.draw(); (e.n > 0 ? sfx.up : sfx.down)(); const [x, y] = this.xy(e.u); fx.ring(x, y, e.n > 0 ? '#8fe3b0' : '#ff9c86', this.g.ch * 0.4); return 240; }
+      case 'flag': { const [x, y] = this.xy(e.u); fx.ring(x, y, '#f9e09a', this.g.ch * 0.4); return 150; }
+      case 'eq': { const c = this.fc(e.to); if (c) { fx.ring(c.x, c.y, '#7fd0ff', this.g.ch * 0.5); sfx.up(); } return 260; }
+      case 'ctr': for (const P of G.pl) for (const c of [...P.m, ...P.s, P.f]) if (c?.u === e.u) c.ct = e.n; this.draw(); sfx.up(); return 260;
+      case 'coin': sfx.coin(); this.title(e.h ? 'Đồng xu: ngửa' : 'Đồng xu: sấp'); return 1000;
+      case 'lock': this.title(`${e.p === this.me ? 'Bạn' : 'Đối thủ'} không thể tấn công lượt tới`); sfx.down(); return 1000;
+      case 'turn': G.tp = e.p; G.turn = e.turn; this.draw(); sfx.turn(); this.title(e.p === this.me ? 'Lượt của bạn' : `Lượt của ${this.info[e.p].n}`); return 850;
+      case 'ph': G.ph = e.ph; this.phase(); if (e.ph === 'bp') { this.title('Chiến đấu'); return 700; } return e.ph === 'm2' || e.ph === 'end' ? 120 : 30;
+      case 'over': (e.w === this.me ? sfx.win : sfx.lose)(); return 500;
+    }
+    return 0;
+  }
+  arrow(x1, y1, x2, y2) { this.unaim(); const e = h(`<svg style="position:absolute;inset:0;width:100%;height:100%;z-index:58;pointer-events:none"><defs><marker id="ah" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff6a4d"/></marker></defs><path d="M${x1} ${y1}Q${(x1 + x2) / 2 + (y2 - y1) * 0.12} ${(y1 + y2) / 2} ${x2} ${y2}" stroke="#ff6a4d" stroke-width="7" fill="none" stroke-linecap="round" marker-end="url(#ah)" opacity=".92"/></svg>`); this.arr = e; this.d.field.append(e); }
+  unaim() { this.arr?.remove(); this.arr = null; this.els.forEach((x) => x.classList.remove('on')); }
+  count(p, a, b) { const el = (p === this.me ? this.d.me : this.d.op).querySelector('.lp'), t0 = performance.now(); const f = (t) => { const k = Math.min(1, (t - t0) / 420); el.textContent = Math.round(a + (b - a) * k); if (k < 1 && !this.dead) requestAnimationFrame(f); else el.textContent = b; }; requestAnimationFrame(f); (p === this.me ? this.d.me : this.d.op).querySelector('.bar i').style.width = Math.min(100, b / 80) + '%'; }
+  bossShow(id) { const k = card(id), D = deck(k.dk); this.d.field.querySelectorAll('.call').forEach((x) => x.remove()); const e = h(`<div class="bossfx"><div class="band"></div><img src="${art(id)}" alt=""><h2>${esc(k.n)}</h2></div>`); e.style.setProperty('--a', D.hue[0]); e.style.setProperty('--b', D.hue[1]); e.style.setProperty('--k', D.hue[2]); e.style.setProperty('--m', motifSvg(k.dk)); this.d.field.append(e); sfx.boss(k.dk); fx.boss(k.dk, D.hue); setTimeout(() => this.quake(), 380); setTimeout(() => e.remove(), 1900); }
+
+  // ---------- thao tác ----------
+  status(t) { this.d.st.textContent = t; }
+  phase() { const mine = this.G.tp === this.me; this.d.tn.textContent = `Lượt ${this.G.turn}`; this.d.duel.querySelectorAll('.phs span').forEach((s) => s.classList.toggle('on', s.dataset.k === this.G.ph)); return mine; }
+  my() { return this.req && !this.req.wait && !this.paused ? this.req : null; }
+  acts(u) { const q = this.my(); return q?.k === 'idle' ? q.acts.map((a, n) => ({ ...a, n })).filter((a) => a.u === u) : []; }
+  inPlace(q) { return q.cards.every((c) => { const l = this.live?.get(c.u); return l && l.z !== 'g'; }); }
+  clearPick() { if (this.on !== null || this.sel.length) { this.on = null; if (this.my()?.k !== 'sel') this.sel = []; this.ui(); } if (this.view) { this.view = null; this.ui(); } }
+  marks() {
+    const q = this.my(), can = new Set(), tgt = new Set(), on = new Set(this.on ? [this.on] : []);
+    if (q?.k === 'idle') q.acts.forEach((a) => a.u && can.add(a.u));
+    if (q?.k === 'battle') { if (this.on) q.atks.forEach((a) => a.a === this.on && a.t && tgt.add(a.t)); else q.atks.forEach((a) => can.add(a.a)); }
+    if (q?.k === 'sel' && this.inPlace(q)) { q.cards.forEach((c, i) => (this.sel.includes(i) ? on : q.hint === 'kill' ? tgt : can).add(c.u)); }
+    if (q?.k === 'opt' && q.re) q.re.forEach((u) => u && tgt.add(u));
+    if (q?.on) on.add(q.on);
+    for (const [u, el] of this.els) { el.classList.toggle('can', can.has(u)); el.classList.toggle('tgt', tgt.has(u)); el.classList.toggle('on', on.has(u)); }
+    const G = this.G; if (!G) return; this.d.slots.querySelector('[data-k=meg]')?.classList.toggle('can', q?.k === 'idle' && G.pl[this.me].g.some((c) => can.has(c.u)));
+    this.d.op.classList.toggle('tgt', !!(q?.k === 'battle' && this.on && q.atks.some((a) => a.a === this.on && !a.t)));
+  }
+  send(i) { if (this.sent) return; this.sent = true; const r = this.req; this.req = null; this.on = null; this.view = null; const s = this.sel; this.sel = []; this.ui(); this.cb.act(i, this.G.st).catch(() => { if (!this.req) { this.req = r; this.sel = s; } }).finally(() => { this.sent = false; this.ui(); }); }
+  plateTap() { const q = this.my(); if (q?.k === 'battle' && this.on) { const n = q.atks.findIndex((a) => a.a === this.on && !a.t); if (n >= 0) this.send([n]); } }
+  tap(u) {
+    const l = this.live.get(u); if (!l) return; const c = l.c, q = this.my(); sfx.click();
+    if (l.z === 'g') { this.openPile(l.p, 'g'); return; }
+    if (c.id) this.detail(c.id, c);
+    if (!q) return;
+    if (q.k === 'idle') { this.on = this.on === u ? null : this.acts(u).length ? u : null; this.ui(); }
+    else if (q.k === 'battle') {
+      if (this.on) { const n = q.atks.findIndex((a) => a.a === this.on && a.t === u); if (n >= 0) return this.send([n]); }
+      this.on = this.on !== u && q.atks.some((a) => a.a === u) ? u : null; this.ui();
+    } else if (q.k === 'sel' && this.inPlace(q)) { const i = q.cards.findIndex((x) => x.u === u); if (i >= 0) this.toggle(i); }
+    else if (q.k === 'opt' && q.re) { const i = q.re.indexOf(u); if (i >= 0) this.send([i]); }
+    else if (q.k === 'chain') { const i = q.cards.findIndex((x) => x.u === u); if (i >= 0) { this.sel = [i]; this.ui(); } }
+  }
+  toggle(i) { const q = this.req; const k = this.sel.indexOf(i); if (k >= 0) { if (q.max === 1) return this.send([i]); this.sel.splice(k, 1); } else { if (this.sel.length >= q.max) this.sel.shift(); this.sel.push(i); } sfx.pick(); this.ui(); }
+  openPile(p, k) {
+    const P = this.G.pl[p]; sfx.click(); if (k === 'd') return this.status(`Bộ bài còn ${P.dk} lá`); if (k === 'e' && !Array.isArray(P.e)) return this.status(`Extra Deck của đối thủ: ${P.e} lá`);
+    if (!P[k].length) return this.status(k === 'g' ? 'Mộ đang trống' : 'Không có lá nào'); this.view = { p, k }; this.ui();
+  }
+  ui() {
+    if (!this.G) return; const U = this.d.ui, q = this.my(), G = this.G; U.innerHTML = ''; this.d.acts.innerHTML = ''; this.phase(); if (this.live) this.marks();
+    const autoOff = this.info?.[this.me]?.auto, ab = this.d.tools.querySelector('[data-t=auto]'); ab.textContent = autoOff ? 'Hỏi phản ứng: Tắt' : 'Hỏi phản ứng: Bật'; ab.classList.toggle('off', !!autoOff);
+    if (G.over && !this.busy) return;
+    if (!this.busy) this.status(this.paused ? 'Trận tạm dừng' : q ? (q.k === 'idle' ? `${q.prompt} của bạn` : q.k === 'battle' ? (q.stop ? 'Chọn quái để tấn công' : q.prompt) : 'Đang chờ bạn chọn') : this.req?.wait ? `${this.info[1 - this.me].n} đang suy nghĩ…` : '');
+    if (this.view) this.pileTray(q);
+    if (!q) return;
+    const side = (t, c, i) => { const b = h(`<button class="btn ${c}">${t}</button>`); b.onclick = () => this.send([i]); this.d.acts.append(b); };
+    if (q.k === 'idle') {
+      const b = q.acts.findIndex((a) => a.k === 'battle'), e = q.acts.findIndex((a) => a.k === 'end'); this.d.acts.style.cssText = 'display:grid;gap:7px';
+      if (b >= 0) side('Chiến đấu', 'red', b); if (e >= 0) side('Kết thúc lượt', 'gold', e);
+      if (this.on) this.popover(this.on, this.acts(this.on).map((a) => ({ t: this.label(a), n: a.n, a })));
+    } else if (q.k === 'battle') {
+      if (q.stop) side('Dừng tấn công', 'gold', q.n - 1);
+      if (this.on) { const n = q.atks.findIndex((a) => a.a === this.on && !a.t); if (n >= 0) this.popover(this.on, [{ t: 'Tấn công trực tiếp', n }]); }
+    } else if (q.k === 'sel') { if (this.inPlace(q)) this.askBar(q); else this.selTray(q); }
+    else if (q.k === 'opt') this.optTray(q); else if (q.k === 'chain') this.chainTray(q);
+  }
+  label(a) { const c = this.find(a.u), k = c && card(c.id); if (a.k === 'act') { const same = this.acts(a.u).filter((x) => x.k === 'act').length > 1; return k.k === 'M' ? (same ? `Hiệu ứng ${(k.fm[a.i] ?? 0) + 1}` : 'Dùng hiệu ứng') : c.up && k.fm[a.i] !== undefined ? 'Dùng hiệu ứng' : 'Kích hoạt'; } return { ns: a.tr ? `Hiến tế ${a.tr}, triệu hồi` : 'Triệu hồi', set: a.tr ? `Hiến tế ${a.tr}, úp` : 'Úp quái', sst: 'Úp xuống sân', pos: c?.ps === 'a' ? 'Sang Thế Thủ' : 'Sang Thế Công', flip: 'Lật lên' }[a.k]; }
+  find(u) { const l = this.live.get(u); if (l) return l.c; for (const P of this.G.pl) for (const z of ['g', 'x']) { const c = P[z].find((x) => x.u === u); if (c) return c; } return null; }
+  popover(u, L) {
+    const l = this.live.get(u); if (!l || !L.length) return; const up = l.y - l.h / 2 > L.length * 46 + 8, p = h(`<div class="pop ${up ? '' : 'dn'}"></div>`);
+    p.style.left = Math.max(76, Math.min(this.g.W - 76, l.x)) + 'px'; p.style.top = (up ? Math.min(l.y - l.h * 0.62, this.g.H - 8) : l.y + l.h / 2 + 6) + 'px';
+    for (const x of L) { const b = h(`<button class="btn ${x.n === L[0].n ? 'gold' : ''}">${x.t}</button>`); b.onclick = (e) => { e.stopPropagation(); this.send([x.n]); }; if (x.a?.k === 'act') { const c = this.find(u); b.onpointerenter = b.onfocus = () => this.detail(c.id, c, x.a.i); } p.append(b); }
+    this.d.ui.append(p);
+  }
+  askBar(q) { const mid = this.g.ys.om + this.g.cell / 2 + this.g.ch * 0.09, onSeam = !q.cards.every((c) => this.live.get(c.u)?.z === 'h'); const a = h(`<div class="ask"><p>${esc(q.prompt)}</p></div>`); a.style.top = (onSeam ? 6 : mid - 26) + 'px'; if (this.sel.length >= q.min && this.sel.length) { const b = h('<button class="btn gold sm">Xác nhận</button>'); b.onclick = () => this.send([...this.sel]); a.append(b); } else if (q.max > 1) a.append(h(`<span>${this.sel.length}/${q.min}</span>`)); this.d.ui.append(a); }
+  tray(title, eff) { const t = h(`<div class="tray"><div class="hd"><div><p>${esc(title)}</p>${eff ? `<p class="eff">${esc(eff)}</p>` : ''}</div><button class="btn plain sm">Xem sân</button></div><div class="cs"></div><div class="bt"></div></div>`); if (this.trayMin === this.req) t.classList.add('min'); const m = t.querySelector('.hd button'); const lab = () => { m.textContent = t.classList.contains('min') ? 'Mở lại' : 'Xem sân'; }; lab(); m.onclick = () => { t.classList.toggle('min'); this.trayMin = t.classList.contains('min') ? this.req : null; lab(); }; this.d.ui.append(t); return { t, cs: t.querySelector('.cs'), bt: t.querySelector('.bt') }; }
+  tcard(c, on, f) { const b = h(`<button class="tc ${on ? 'on' : ''}">${c.id ? face(c.id) : '<span class="back"></span>'}</button>`); b.onclick = () => { if (c.id) this.detail(c.id, this.find(c.u) || undefined, c.fx); f?.(b); }; return b; }
+  selTray(q) {
+    const { cs, bt } = this.tray(q.prompt + (q.max > 1 ? ` (${this.sel.length}/${q.max})` : '')), sc = this.scr?.q === q ? this.scr.x : 0;
+    q.cards.forEach((c, i) => cs.append(this.tcard(c, this.sel.includes(i), () => { this.scr = { q, x: cs.scrollLeft }; this.toggle(i); }))); cs.scrollLeft = sc;
+    const b = h('<button class="btn gold">Xác nhận</button>'); b.disabled = this.sel.length < q.min; b.onclick = () => this.send([...this.sel]); if (!q.min) { const n = h('<button class="btn plain">Không chọn</button>'); n.onclick = () => this.send([]); bt.append(n); } bt.append(b);
+  }
+  optTray(q) {
+    const k = q.src && card(q.src), eff = q.yes && k.fm[q.fx] !== undefined ? k.tx[k.fm[q.fx]] : '', { t, cs, bt } = this.tray(q.prompt, eff); cs.remove();
+    if (q.ch || q.re) bt.classList.add('col'); q.opts.forEach((o, i) => { const b = h(`<button class="btn ${i ? 'plain' : 'gold'}">${esc(o)}</button>`); b.onclick = () => this.send([i]); bt.append(b); }); t.style.left = 'auto'; t.style.maxWidth = '96%'; if (!eff && !q.ch) t.style.minWidth = '46%'; if (q.posq) t.querySelector('.hd button').remove();
+  }
+  chainTray(q) {
+    const f = this.sel[0] ?? 0, k = card(q.cards[f].id), eff = k.tx[k.fm[q.fxs[f]]] || '', { cs, bt } = this.tray(q.prompt, eff && `${k.n}: ${eff}`); q.cards.forEach((c, i) => cs.append(this.tcard({ ...c, fx: q.fxs[i] }, this.sel.includes(i), () => { this.sel = this.sel[0] === i ? [] : [i]; this.scr = null; this.ui(); })));
+    const n = h('<button class="btn plain">Không phản ứng</button>'), y = h('<button class="btn gold">Kích hoạt</button>'); n.onclick = () => this.send([]); y.disabled = !this.sel.length; y.onclick = () => this.send([...this.sel]); bt.append(n, y);
+  }
+  pileTray(q) {
+    const { p, k } = this.view, P = this.G.pl[p], L = [...P[k]].reverse(), nm = { g: 'Mộ', x: 'Vùng trục xuất', e: 'Extra Deck' }[k], { cs, bt, t } = this.tray(`${nm} của ${p === this.me ? 'bạn' : 'đối thủ'} (${L.length} lá)`); t.classList.remove('min'); const m = t.querySelector('.hd button'); m.textContent = 'Đóng'; m.onclick = () => { this.view = null; this.ui(); };
+    const A = q?.k === 'idle' ? q.acts.map((a, n) => ({ ...a, n })) : []; L.forEach((c) => { const ac = A.filter((a) => a.u === c.u), b = this.tcard(c, false, (el) => { cs.querySelectorAll('.on').forEach((x) => x.classList.remove('on')); el.classList.add('on'); bt.innerHTML = ''; ac.forEach((a) => { const y = h('<button class="btn gold">Dùng hiệu ứng</button>'); y.onclick = () => this.send([a.n]); bt.append(y); if (c.id) this.detail(c.id, undefined, a.i); }); }); if (ac.length) b.classList.add('can'); cs.append(b); });
+  }
+  pause(v) { if (this.paused === v) return; this.paused = v; this.ui(); }
+}

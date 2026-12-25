@@ -1,0 +1,46 @@
+import { E, A, P, PC, FL, EQ, draw, odraw, dmg, dmgP, heal, healP, dest, destAll, destHalf, bounce, bounceAll, ban, spin, find, bury, salv, ss, ssSelf, tok, pump, half, give, turnPos, hide, steal, neg, negAtk, mill, omill, odisc, opick, disc, ctr, setST, fuse, rite, eqp, extraNS, lock, noAtk, silence, when, one, coin, maslow, M, FU, RI, S, T } from '../dsl.js';
+const a = { a: 1 };
+const LK = { name: 'Linh Kiện', icon: 'gears', atk: 400, def: 400, lv: 1, attr: 'Quang', race: 'Máy' };
+// Kỷ Nguyên Phát Minh: chế tạo máy móc, chuyên Dung hợp.
+export default {
+  key: 'pm', name: 'Kỷ Nguyên Phát Minh', boss: 'Nikola Tesla', motif: 'blueprint', hue: ['#15407a', '#8fe3ff', '#061a36'],
+  desc: 'Các nhà phát minh chế linh kiện, ghép máy và Dung hợp thành những cỗ máy đổi thời đại.', style: 'Dung hợp', diff: 2,
+  main: [
+    M('Nikola Tesla', 'tesla', 'Quang', 'Học Giả', 8, 2800, 2300, E('hand', { trib: 2, tribF: {} }, ssSelf()), E('ign', dest('opp', 'm', {}, 1)), P(200, 0, 'me', 'm', { race: 'Máy' }), { boss: 1 }),
+    M('Thomas Edison', 'light-bulb', 'Quang', 'Học Giả', 6, 2200, 2100, E('sum', find({ nm: 'Bản Thiết Kế Dung Hợp' })), E('ign', draw(1), disc(1))),
+    M('Leonardo da Vinci', 'vitruvian-man', 'Quang', 'Học Giả', 7, 2500, 2400, E('sum', find({ a: 1, k: 'any' })), A('mine', 300, 0, { race: 'Máy' })),
+    M('James Watt', 'steam', 'Hỏa', 'Học Giả', 4, 1500, 1600, E('sum', tok(1, LK))),
+    M('Anh Em Nhà Wright', 'biplane', 'Phong', 'Học Giả', 4, 1500, 1200, FL('direct'), E('hurt', draw(1))),
+    M('Alfred Nobel', 'dynamite', 'Hỏa', 'Học Giả', 4, 1700, 1000, E('die', dest('opp', 'm', {}, 1))),
+    M('Alexander Graham Bell', 'candlestick-phone', 'Phong', 'Học Giả', 3, 1100, 1500, E('sum', find({ a: 1, k: 'M', lvx: 4 }))),
+    M('Johannes Gutenberg', 'newspaper', 'Thổ', 'Học Giả', 3, 1200, 1700, E('sum', salv({ k: 'S' }))),
+    M('Ada Lovelace', 'processor', 'Quang', 'Học Giả', 4, 1400, 1500, E('sum', find({ a: 1, k: 'S' }))),
+    M('Marie Curie', 'radioactive', 'Quang', 'Học Giả', 4, 1600, 1600, E('ign', dmg(300)), E('atkd', half('atker', 'turn'))),
+    M('Archimedes', 'pulley-hook', 'Thủy', 'Học Giả', 4, 1300, 2000, E('ign', { trib: 1, tribF: { tk: 1 } }, dest('opp', 'ms', {}, 1))),
+    M('Galileo Galilei', 'telescope', 'Quang', 'Học Giả', 4, 1500, 1500, E('nsum', bury({ a: 1, k: 'M' }), draw(1))),
+    M('Đầu Máy Hơi Nước', 'steam-locomotive', 'Hỏa', 'Máy', 4, 1800, 1100, FL('pierce')),
+    M('Người Máy Đời Đầu', 'vintage-robot', 'Thổ', 'Máy', 3, 1400, 1000, FL('wild'), E('gy', { }, tok(1, LK))),
+    M('Xe Tăng Của Da Vinci', 'battle-tank', 'Thổ', 'Máy', 5, 2200, 2200, FL('free', 'self', {}, { if: { have: ['me', 'm', { race: 'Máy' }] } }), E('kill', dmg(300))),
+    M('Chiếc Mô Tô Đầu Tiên', 'aero-bike', 'Phong', 'Máy', 3, 1300, 700, E('hand', { if: { have: ['me', 'm', a] } }, ssSelf())),
+    S('normal', 'Bản Thiết Kế Dung Hợp', 'architect-mask', E('act', fuse('hm'))),
+    S('normal', 'Phòng Thí Nghiệm Cháy Đêm', 'materials-science', E('act', fuse('hmg')), { cb: 1 }),
+    S('normal', 'Dây Chuyền Lắp Ráp', 'factory-arm', E('act', tok(2, LK))),
+    S('field', 'Triển Lãm Thế Giới', 'factory', A('mine', 200, 200, { race: 'Máy' }), A('mine', 200, 0, { a: 1, race: 'Học Giả' }), E('ign', { disc: 1 }, find({ a: 1, k: 'M' }))),
+    S('equip', 'Cuộn Dây Tesla', 'tesla-coil', EQ(500, 0, 'pierce'), E('eqHurt', dmg(300))),
+    S('normal', 'Bằng Sáng Chế', 'diploma', E('act', { if: { have: ['me', 'm', a] } }, draw(2), disc(1))),
+    S('continuous', 'Kho Phế Liệu', 'gear-hammer', E('ign', { banG: 1 }, tok(1, LK)), E('stby', heal(200))),
+    S('quick', 'Quá Tải Điện Áp', 'electric', E('act', pump('t', 800, 0, 'turn', { a: 1 }), when({ have: ['me', 'm', { sub: 'fusion' }] }, [give('last', 'once', 'turn')]))),
+    T('normal', 'Đoản Mạch', 'electrical-resistance', E('act', { on: 'atk' }, dest('atker'))),
+    T('normal', 'Phát Minh Thất Bại', 'mine-explosion', E('act', { on: 'sum', f: { an: 1500 } }, dest('summoned'))),
+    T('counter', 'Tranh Chấp Bản Quyền', 'gavel', E('act', { on: 'chain', f: { k: 'ST' }, disc: 1 }, neg())),
+    T('normal', 'Lồng Faraday', 'lightning-dome', E('act', { on: 'atk' }, negAtk(1), tok(1, LK))),
+    T('normal', 'Mười Nghìn Lần Thử', 'recycle', E('act', salv({ a: 1, k: 'M' }), heal(500))),
+    T('normal', 'Tia Chớp Wardenclyffe', 'radio-tower', E('act', { on: 'free', if: 'lpLess' }, dest('opp', 'm', {}, 1), tok(1, LK)), { cb: 1 }),
+  ],
+  extra: [
+    FU('Chiến Tranh Dòng Điện', 'lightning-arc', 'Quang', 'Học Giả', 9, 3500, 2800, [{ nm: 'Nikola Tesla' }, { nm: 'Thomas Edison' }], FL('all'), E('ign', dest('opp', 'ms', {}, 1)), E('sum', dmg(800))),
+    FU('Cỗ Máy Thời Đại', 'battle-mech', 'Hỏa', 'Máy', 8, 2900, 2400, [{ a: 1, race: 'Học Giả' }, { race: 'Máy' }, {}], FL('twice'), E('die', tok(2, LK))),
+    FU('Người Khổng Lồ Hơi Nước', 'megabot', 'Hỏa', 'Máy', 7, 2700, 2300, [{ a: 1 }, { race: 'Máy' }], FL('pierce'), E('sum', dest('opp', 's', {}, 1))),
+    FU('Cỗ Máy Bay Của Da Vinci', 'hang-glider', 'Phong', 'Máy', 6, 2200, 1900, [{ a: 1 }, {}], E('sum', draw(1)), E('ign', give('self', 'direct', 'turn'), half('self', 'turn'))),
+  ],
+};

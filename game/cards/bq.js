@@ -1,0 +1,46 @@
+import { E, A, P, PC, FL, EQ, draw, odraw, dmg, dmgP, heal, healP, dest, destAll, destHalf, bounce, bounceAll, ban, spin, find, bury, salv, ss, ssSelf, tok, pump, half, give, turnPos, hide, steal, neg, negAtk, mill, omill, odisc, opick, disc, ctr, setST, fuse, rite, eqp, extraNS, lock, noAtk, silence, when, one, coin, maslow, M, FU, RI, S, T } from '../dsl.js';
+const a = { a: 1 };
+const HON = { name: 'Oan Hồn', icon: 'ghost', atk: 600, def: 600, lv: 1, attr: 'Ám', race: 'Yêu' };
+// Bách Quỷ Dạ Hành: Mộ càng đầy càng mạnh, yêu quái liên tục trở về.
+export default {
+  key: 'bq', name: 'Bách Quỷ Dạ Hành', boss: 'Yamata no Orochi', motif: 'seigaiha', hue: ['#4a1c5e', '#e6a8ff', '#1b0a26'],
+  desc: 'Tự lấp đầy Mộ rồi gọi yêu quái trở về hết đợt này đến đợt khác.', style: 'Hồi sinh từ Mộ', diff: 3,
+  main: [
+    M('Yamata no Orochi', 'hydra', 'Thủy', 'Rồng', 8, 2700, 2300, P(100, 0, 'me', 'g', { k: 'M', a: 1 }), FL('all'), E('grave', { banG: 4, banF: a, if: 'oppM' }, ssSelf()), { boss: 1 }),
+    M('Amaterasu, Nữ Thần Mặt Trời', 'sunrise', 'Quang', 'Thần', 7, 2500, 2500, E('sum', salv(a)), E('ign', { banG: 1 }, heal(800))),
+    M('Susanoo, Thần Bão Tố', 'entangled-typhoon', 'Phong', 'Thần', 7, 2600, 1900, E('sum', dest('opp', 's', {}, 1)), FL('pierce')),
+    M('Tsukuyomi, Thần Mặt Trăng', 'eclipse', 'Ám', 'Thần', 5, 2100, 2000, E('sum', hide('opp', {}, 1))),
+    M('Izanami, Mẹ Của Cái Chết', 'grim-reaper', 'Ám', 'Thần', 6, 2200, 2300, E('ign', { disc: 1 }, ss('g', { a: 1, lvx: 4 }))),
+    M('Raijin, Quỷ Sấm', 'thunder-skull', 'Quang', 'Yêu', 4, 1700, 1100, E('gy', dmg(300))),
+    M('Fujin, Quỷ Gió', 'tornado', 'Phong', 'Yêu', 4, 1500, 1300, E('gy', bounce('opp', 's', {}, 1))),
+    M('Cửu Vĩ Hồ', 'fox-tail', 'Hỏa', 'Yêu', 4, 1700, 1000, E('grave', { banG: 3 }, ssSelf())),
+    M('Yuki-onna, Nữ Yêu Tuyết', 'snowflake-1', 'Thủy', 'Yêu', 4, 1400, 1500, E('sum', give('to', 'noatk', 'next')), E('gy', turnPos('opp', {}, 1))),
+    M('Kappa Lòng Sông', 'frog', 'Thủy', 'Yêu', 3, 1200, 1500, E('sum', bury({ a: 1, k: 'M' }))),
+    M('Tengu Mũi Dài', 'bird-mask', 'Phong', 'Yêu', 4, 1600, 1200, E('nsum', find({ a: 1, k: 'M', lvx: 4 }), mill(1))),
+    M('Quỷ Oni Vung Chùy', 'oni', 'Hỏa', 'Yêu', 4, 1700, 800, E('atk', mill(1))),
+    M('Kitsune Con', 'fox-head', 'Hỏa', 'Yêu', 2, 900, 700, E('sum', mill(2)), E('gy', tok(1, HON))),
+    M('Tanuki Bụng Bự', 'raccoon-head', 'Thổ', 'Yêu', 3, 1000, 1800, E('gy', draw(1))),
+    M('Đèn Lồng Chochin', 'paper-lantern', 'Hỏa', 'Yêu', 2, 700, 700, E('flip', dest('opp', 'm', {}, 1)), E('gy', heal(300))),
+    M('Võ Sĩ Không Đầu', 'samurai-helmet', 'Ám', 'Yêu', 4, 1600, 1600, E('die', { }, ss('g', { a: 1, lvx: 3 }))),
+    S('normal', 'Đêm Trăm Quỷ', 'haunting', E('act', mill(2), ss('g', { a: 1, lvx: 4 }))),
+    S('continuous', 'Cổng Torii Đỏ', 'shinto-shrine', E('ign', mill(1), heal(300)), A('mine', 100, 0, a)),
+    S('field', 'Yomi, Cõi Của Người Chết', 'cave-entrance', A('mine', 200, 0, a), E('myDie', { f: a }, mill(1)), E('ign', { banG: 2 }, draw(1))),
+    S('equip', 'Kiếm Kusanagi', 'katana', EQ(600, 0, 'once')),
+    S('equip', 'Mặt Nạ Hannya', 'ceremonial-mask', EQ(500, -300, 'pierce'), E('gy', { banG: 1 }, salv({ nm: 'Mặt Nạ Hannya' }))),
+    S('normal', 'Bùa Chú Onmyoji', 'rune-stone', E('act', bury(a), draw(1))),
+    S('quick', 'Lửa Ma Trơi', 'fluffy-flame', E('act', dest('opp', 's', {}, 1)), E('grave', { self: 'ban' }, dmg(400))),
+    S('normal', 'Trở Về Từ Cõi Yomi', 'raise-skeleton', E('act', { lp: 1500, if: 'lpLess' }, ss('g', a), ss('g', { a: 1, lvx: 4 })), { cb: 1 }),
+    T('normal', 'Đường Hầm Ma Ám', 'dungeon-gate', E('act', { on: 'atk' }, dest('atker'), mill(1))),
+    T('continuous', 'Lời Nguyền Trăng Máu', 'evil-moon', E('stby', ss('g', { a: 1, lvx: 4 }, { end: 1, sil: 1 })), E('ign', { self: 'gy' }, draw(1))),
+    T('normal', 'Bàn Tay Kéo Xuống Đất', 'raise-zombie', E('act', { on: 'sum', f: {} }, half('summoned', 'perm')), E('grave', { self: 'ban' }, mill(2))),
+    T('counter', 'Gương Yata Phản Chiếu', 'shinto-shrine-mirror', E('act', { on: 'chain', f: { k: 'any' }, banG: 2 }, neg())),
+    T('normal', 'Tiệc Trà Của Yêu Quái', 'teapot-leaves', E('act', { banG: 3 }, draw(2))),
+    T('normal', 'Sóng Thần Kanagawa', 'wave-surfer', E('act', { on: 'atk' }, negAtk(1), when({ have: ['me', 'g', a, 5] }, [bounce('atker')])), { cb: 1 }),
+  ],
+  extra: [
+    FU('Orochi Thức Tỉnh', 'sea-serpent', 'Thủy', 'Rồng', 9, 3200, 2600, [{ a: 1, lvn: 5 }, { a: 1 }], P(100, 0, 'me', 'g', { k: 'M', a: 1 }), E('kill', mill(2)), E('die', ss('g', { a: 1, lvx: 4 }))),
+    FU('Gashadokuro, Bộ Xương Khổng Lồ', 'dread-skull', 'Ám', 'Yêu', 7, 2500, 2000, [{ a: 1 }, { a: 1 }], E('sum', ban('opp', 'g', { k: 'any' }, 1), dmg(400)), FL('nobd')),
+    FU('Phong Lôi Song Quỷ', 'lightning-dissipation', 'Quang', 'Yêu', 8, 2700, 2200, [{ a: 1, race: 'Yêu' }, { a: 1, race: 'Yêu' }, { a: 1 }], FL('twice')),
+    FU('Tam Đại Thần Khí', 'gem-pendant', 'Quang', 'Thần', 6, 2300, 2500, [{ a: 1 }, {}], E('sum', find({ a: 1, k: 'S' })), E('gy', draw(1))),
+  ],
+};

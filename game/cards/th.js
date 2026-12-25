@@ -1,0 +1,46 @@
+import { E, A, P, PC, FL, EQ, draw, odraw, dmg, dmgP, heal, healP, dest, destAll, destHalf, bounce, bounceAll, ban, spin, find, bury, salv, ss, ssSelf, tok, pump, half, give, turnPos, hide, steal, neg, negAtk, mill, omill, odisc, opick, disc, ctr, setST, fuse, rite, eqp, extraNS, lock, noAtk, silence, when, one, coin, maslow, M, FU, RI, S, T } from '../dsl.js';
+const a = { a: 1 };
+const LINH = { name: 'Lính Tốt', icon: 'pikeman', atk: 700, def: 700, lv: 1, attr: 'Thổ', race: 'Chiến Tướng' };
+// Thiên Hạ Tranh Hùng: mưu kế, cướp quái, đánh vào bài trên tay.
+export default {
+  key: 'th', name: 'Thiên Hạ Tranh Hùng', boss: 'Tần Thủy Hoàng', motif: 'lattice', hue: ['#6e1414', '#f0b34a', '#260606'],
+  desc: 'Dùng mưu kế cướp quái, phá bài và xoay cả bàn cờ theo ý mình.', style: 'Mưu kế, cướp quái', diff: 3,
+  main: [
+    M('Tần Thủy Hoàng', 'throne-king', 'Thổ', 'Đế Vương', 8, 2900, 2600, E('hand', { trib: 1, tribF: { a: 1 }, if: { have: ['me', 'g', a, 2] } }, ssSelf()), E('ign', { trib: 1 }, steal({})), A('others', 300, 0, a), { boss: 1 }),
+    M('Gia Cát Lượng', 'handheld-fan', 'Phong', 'Quân Sư', 6, 2100, 2500, E('sum', setST('d', { a: 1, k: 'T' })), E('quick', { on: 'chain', f: { k: 'T' }, disc: 1 }, neg())),
+    M('Tào Tháo', 'sword-brandish', 'Ám', 'Đế Vương', 6, 2300, 2000, E('sum', opick())),
+    M('Lữ Bố', 'sharp-halberd', 'Hỏa', 'Chiến Tướng', 7, 2900, 1400, FL('all'), FL('must')),
+    M('Hạng Vũ, Tây Sở Bá Vương', 'muscle-up', 'Hỏa', 'Chiến Tướng', 7, 2700, 1800, P(300, 0, 'opp', 'm'), E('kill', dmg(300))),
+    M('Quan Vũ', 'glaive', 'Thổ', 'Chiến Tướng', 5, 2300, 1600, FL('pierce'), FL('noed')),
+    M('Trương Phi', 'shouting', 'Hỏa', 'Chiến Tướng', 4, 1900, 900, E('sum', turnPos('opp', {}, 1))),
+    M('Triệu Vân', 'spear-hook', 'Phong', 'Chiến Tướng', 4, 1800, 1500, FL('once')),
+    M('Lưu Bị', 'three-friends', 'Thổ', 'Đế Vương', 4, 1500, 1700, E('sum', ss('h', { a: 1, k: 'M', lvx: 4 }))),
+    M('Tôn Tử Viết Binh Pháp', 'secret-book', 'Quang', 'Quân Sư', 3, 1000, 1800, E('sum', find({ a: 1, k: 'T' }))),
+    M('Điêu Thuyền', 'ample-dress', 'Quang', 'Mỹ Nhân', 3, 1100, 1300, E('sum', { lp: 800 }, steal({ ax: 1800, up: 1 }))),
+    M('Tư Mã Ý', 'cowled', 'Ám', 'Quân Sư', 4, 1500, 1900, E('oppAtk', half('atker', 'turn')), E('die', odisc(1))),
+    M('Võ Tắc Thiên', 'jewel-crown', 'Quang', 'Đế Vương', 5, 2100, 2100, E('ign', { trib: 1 }, odisc(1), draw(1))),
+    M('Hoa Mộc Lan', 'bow-arrow', 'Thổ', 'Chiến Tướng', 4, 1600, 1400, E('flip', dest('opp', 'm', {}, 1)), E('kill', draw(1))),
+    M('Kinh Kha Hành Thích', 'backstab', 'Ám', 'Chiến Tướng', 3, 1200, 600, FL('direct'), E('hurt', odisc(1))),
+    M('Đội Quân Đất Nung', 'stone-bust', 'Thổ', 'Chiến Tướng', 4, 1500, 2000, E('grave', { banG: 2, banF: a }, ssSelf())),
+    S('normal', 'Mượn Đao Giết Người', 'cloak-dagger', E('act', { disc: 1 }, steal({}))),
+    S('field', 'Vạn Lý Trường Thành', 'defensive-wall', A('mine', 0, 500, a), A('opps', -200, 0), E('ign', { disc: 1 }, find({ a: 1, k: 'T' }))),
+    S('normal', 'Kết Nghĩa Vườn Đào', 'fruiting', E('act', ss('d', { a: 1, k: 'M', lvx: 4, race: 'Chiến Tướng' }), noAtk())),
+    S('equip', 'Ngựa Xích Thố', 'horseshoe', EQ(400, 0, 'twice'), { eqF: { a: 1 } }),
+    S('normal', 'Mượn Tên Thuyền Cỏ', 'arrow-cluster', E('act', { if: 'oppM' }, draw(2), disc(1))),
+    S('normal', 'Đốt Sách Chôn Nho', 'burning-book', E('act', { disc: 1 }, opick(), dest('opp', 's', {}, 1))),
+    S('equip', 'Ngọc Tỷ Truyền Quốc', 'stamper', EQ(300, 300, 'notgt'), E('stby', heal(300))),
+    S('quick', 'Hỏa Thiêu Xích Bích', 'burning-forest', E('act', { lp: 1000, if: 'oppMore' }, dest('opp', 'm', {}, 2)), { cb: 1 }),
+    T('normal', 'Không Thành Kế', 'pagoda', E('act', { on: 'atk', if: 'noM' }, negAtk(1), draw(1)), { cb: 1 }),
+    T('normal', 'Khổ Nhục Kế', 'whip', E('act', { lp: 800, on: 'atk' }, negAtk(), give('atker', 'noatk', 'perm'), draw(1))),
+    T('normal', 'Mỹ Nhân Kế', 'lips', E('act', { on: 'sum', f: { } }, half('summoned', 'turn'), give('summoned', 'noatk', 'next'))),
+    T('counter', 'Biết Người Biết Ta', 'yin-yang', E('act', { on: 'chain', f: { k: 'any' }, disc: 1 }, neg())),
+    T('continuous', 'Hợp Tung Liên Hoành', 'linked-rings', A('mine', 200, 200, a), E('ign', { self: 'gy' }, tok(2, LINH))),
+    T('normal', 'Điệu Hổ Ly Sơn', 'tiger-head', E('act', bounce('opp', 'm', { up: 1 }, 1))),
+  ],
+  extra: [
+    FU('Tam Quốc Phân Tranh', 'three-pointed-shuriken', 'Hỏa', 'Đế Vương', 9, 3200, 2700, [{ a: 1, race: 'Đế Vương' }, { a: 1, race: 'Quân Sư' }, { a: 1 }], E('ign', steal({})), FL('noed')),
+    FU('Ngũ Hổ Tướng', 'tiger', 'Thổ', 'Chiến Tướng', 8, 3000, 2200, [{ a: 1, race: 'Chiến Tướng' }, { a: 1, race: 'Chiến Tướng' }], FL('all'), FL('pierce')),
+    FU('Ngọa Long Tái Thế', 'double-dragon', 'Phong', 'Quân Sư', 7, 2500, 2600, [{ a: 1 }, { a: 1 }], E('sum', opick()), E('ign', setST('d', { a: 1, k: 'T' }))),
+    FU('Loan Giá Hoàng Đế', 'chariot', 'Thổ', 'Đế Vương', 6, 2300, 2300, [{ a: 1 }, {}], E('sum', tok(1, LINH)), A('others', 400, 0)),
+  ],
+};

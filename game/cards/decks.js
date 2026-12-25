@@ -1,0 +1,14 @@
+// 20 lá dùng chung của từng bộ (tên lá trong kho chung → số bản).
+const base = { 'Cuồng Phong Quét Sạch': 2, 'Hai Con Đường': 1, 'Nghịch Thiên Cải Mệnh': 1, 'Hố Bẫy Không Đáy': 1, 'Khiên Ánh Sáng': 1, 'Tiếng Gọi Người Đã Khuất': 1, 'Hợp Nhất Huyền Thoại': 2, 'Gọi Hồn': 1 };
+export const COMMON = {
+  oly: { ...base, 'Hiệp Khách Lang Thang': 1, 'Kẻ Phá Khiên': 1, 'Thế Thân Vạn Năng': 1, 'Vật Tế Thần': 1, 'Bộc Phá Sức Mạnh': 1, 'Phản Lực': 1, 'Cầu Viện': 1, 'Phá Phép': 1, 'Ngọn Cờ Khởi Nghĩa': 1, 'Lộc Trời Cho': 1 },
+  tc: { ...base, 'Vật Tế Thần': 1, 'Hiệp Khách Lang Thang': 1, 'Kẻ Phá Khiên': 1, 'Ngọn Cờ Khởi Nghĩa': 1, 'Trả Giá': 1, 'Phản Lực': 1, 'Trao Đổi Sinh Mệnh': 1, 'Thêm Một Lời Thề': 1, 'Lệnh Đình Chiến': 1, 'Mặc Cả Với Định Mệnh': 1 },
+  lh: { ...base, 'Hợp Nhất Huyền Thoại': 1, 'Thế Thân Vạn Năng': 1, 'Người Gác Cổng Thiên Mệnh': 1, 'Nàng Tiên Chữa Lành': 1, 'Tận Thế Giáng Lâm': 1, 'Vật Tế Thần': 1, 'Chim Đưa Tin': 1, 'Sấm Truyền Đơn Độc': 1, 'Lục Lọi Kho Báu': 1, 'Phản Lực': 1, 'Rút Cạn Sức Lực': 1, 'Bình Thuốc Hồi Sinh': 1 },
+  bq: { ...base, 'Vật Tế Thần': 1, 'Bầy Sói Hoang': 2, 'Quái Trứng Bẫy': 1, 'Hợp Nhất Từ Tàn Tro': 1, 'Hợp Nhất Huyền Thoại': 1, 'Trả Giá': 1, 'Phản Lực': 1, 'Trao Đổi Sinh Mệnh': 1, 'Sấm Truyền Đơn Độc': 1, 'Thầy Bói Mù': 1, 'Đảo Thế Trận': 1 },
+  th: { ...base, 'Hiệp Khách Lang Thang': 1, 'Kẻ Trộm Bóng Đêm': 1, 'Vật Tế Thần': 1, 'Kẻ Phá Khiên': 1, 'Trả Giá': 1, 'Đổi Phe': 1, 'Dây Xích Trói Buộc': 1, 'Phản Lực': 1, 'Thuốc Độc Trong Rượu': 1, 'Gỡ Bẫy': 1 },
+  dv: { ...base, 'Người Gác Cổng Thiên Mệnh': 1, 'Hiệp Khách Lang Thang': 1, 'Thầy Bói Mù': 1, 'Kẻ Khổng Lồ Ngủ Say': 1, 'Phản Lực': 1, 'Thiên Mệnh Khước Từ': 1, 'Lộc Trời Cho': 1, 'Phép Lạ Cuối Cùng': 1, 'Cơn Lốc Bất Ngờ': 1, 'Vùng Trọng Lực': 1 },
+  vm: { ...base, 'Cuồng Phong Quét Sạch': 1, 'Bão Cát Vô Tình': 1, 'Hiệp Khách Lang Thang': 1, 'Kẻ Phá Khiên': 1, 'Thanh Gươm Lang Bạt': 1, 'Vuốt Cuồng Thú': 1, 'Áo Giáp Kiên Cường': 1, 'Bộc Phá Sức Mạnh': 1, 'Lục Lọi Kho Báu': 1, 'Phá Phép': 1, 'Lá Chắn Tức Thời': 1, 'Vật Tế Thần': 1 },
+  tt: { ...base, 'Người Gác Cổng Thiên Mệnh': 1, 'Phù Thủy Gương': 1, 'Thầy Bói Mù': 1, 'Suối Nguồn Bất Tận': 1, 'Đảo Thế Trận': 1, 'Phong Ấn Hiệu Ứng': 1, 'Dây Xích Trói Buộc': 1, 'Rút Cạn Sức Lực': 1, 'Che Giấu': 1, 'Đất Lở': 1 },
+  pm: { ...base, 'Thế Thân Vạn Năng': 1, 'Hiệp Khách Lang Thang': 1, 'Vật Tế Thần': 1, 'Triệu Gọi Vệ Binh': 1, 'Hợp Nhất Từ Tàn Tro': 1, 'Hợp Nhất Huyền Thoại': 1, 'Trả Giá': 1, 'Lá Chắn Sống': 1, 'Phục Binh Bốn Phía': 1, 'Phá Phép': 1, 'Cầu Viện': 1, 'Lục Lọi Kho Báu': 1 },
+  mv: { ...base, 'Hợp Nhất Huyền Thoại': 1, 'Hợp Nhất Từ Tàn Tro': 1, 'Thế Thân Vạn Năng': 1, 'Kẻ Phá Khiên': 1, 'Hiệp Khách Lang Thang': 1, 'Vật Tế Thần': 1, 'Bộc Phá Sức Mạnh': 1, 'Thiêu Rụi': 1, 'Phá Phép': 1, 'Cầu Viện': 1, 'Lá Chắn Tức Thời': 1, 'Thêm Một Lời Thề': 1 },
+};

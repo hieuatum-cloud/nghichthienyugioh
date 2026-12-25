@@ -1,0 +1,866 @@
+// Bộ máy luật. Toàn bộ trận đấu là một generator: mỗi lần cần người chơi quyết định thì `yield` một yêu cầu.
+// Trận đấu được lưu dưới dạng (hạt giống + danh sách câu trả lời) và dựng lại bằng cách chạy lại từ đầu,
+// nên engine phải tất định: không dùng Date/Math.random ở đây.
+import { CARDS, DECKLIST } from './index.js';
+import { condText, isPassive, opText, FLAGS } from './dsl.js';
+
+export const ENGINE = 1; // tăng số này khi sửa luật hoặc lá bài khiến trận cũ không thể dựng lại
+export const START_LP = 8000, HAND = 5, HAND_MAX = 6, ATK_CAP = 5000, FX_DMG_CAP = 1000;
+class Over extends Error {}
+const isRef = (s) => s === 'atker' || s === 'summoned' || s === 'last' || s === 'battled';
+
+export class Duel {
+  constructor({ decks, seed, first = 0 }) {
+    this.seed = seed >>> 0; this.turn = 0; this.tp = first; this.phase = 'start';
+    this.cards = []; this.ev = []; this.pending = []; this.chain = []; this.battle = null; this.over = null; this.req = null; this.steps = 0;
+    this.P = decks.map((k, p) => {
+      const L = DECKLIST[k];
+      const s = { key: k, lp: START_LP, d: [], h: [], g: [], x: [], e: [], m: [null, null, null, null, null], s: [null, null, null, null, null], f: null, ns: 0, noAtk: 0, lockTurn: 0, attacked: 0 };
+      s.d = this.shuffle(L.main.map((id) => ({ id })));
+      s.e = L.extra.map((id) => ({ id }));
+      return { ...s, p };
+    });
+    // uid cấp sau khi xáo để không lộ vị trí lá
+    for (const P of this.P) for (const z of ['d', 'e']) P[z] = P[z].map((o) => this.mk(o.id, P.p, z));
+    this.it = this.main();
+    this.step();
+  }
+  rnd() { let t = (this.seed = (this.seed + 0x6d2b79f5) >>> 0); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+  shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  mk(id, own, z) {
+    const c = { u: this.cards.length + 1, id, D: CARDS[id], own, ctl: own, z, i: 0 };
+    this.fresh(c); c.used = {}; this.cards.push(c); return c;
+  }
+  fresh(c) { c.up = false; c.pos = 'a'; c.ts = 0; c.atks = 0; c.hit = []; c.posCh = 0; c.ctr = 0; c.eq = 0; c.mods = []; c.fl = []; c.back = 0; c.endKill = 0; c.dmgT = 0; c.dmgN = 0; c.onceT = 0; }
+
+  // ---------- vòng chạy ----------
+  step(ans) {
+    try {
+      const r = this.it.next(ans);
+      this.req = r.done ? null : r.value;
+      this.steps++;
+    } catch (e) { if (!(e instanceof Over)) throw e; this.req = null; }
+  }
+  /** Kiểm tra câu trả lời có hợp lệ với yêu cầu hiện tại không. */
+  valid(p, a) {
+    const q = this.req;
+    if (!q || this.over || q.p !== p || !Array.isArray(a)) return false;
+    if (a.length < q.min || a.length > q.max || new Set(a).size !== a.length) return false;
+    return a.every((i) => Number.isInteger(i) && i >= 0 && i < q.n);
+  }
+  answer(p, a) { if (!this.valid(p, a)) return false; this.step(a); return true; }
+  surrender(p) { if (this.over) return; this.end(1 - p, 'surrender', false); }
+  end(w, why, thr = true) { this.over = { w, why }; this.emit({ t: 'over', w, why }); if (thr) throw new Over(); this.req = null; }
+  emit(e) { e.q = this.ev.length + 1; this.ev.push(e); return e; }
+
+  // ---------- truy vấn ----------
+  mon(p) { return this.P[p].m.filter(Boolean); }
+  st(p) { return this.P[p].s.filter(Boolean); }
+  field(p) { const P = this.P[p]; return [...P.m, ...P.s, P.f].filter(Boolean); }
+  allField() { return [...this.field(0), ...this.field(1)]; }
+  live() { return this.allField().filter((c) => c.up); }
+  onField(c) { return c.z === 'm' || c.z === 's' || c.z === 'f'; }
+  room(p) { return this.P[p].m.filter((x) => !x).length; }
+  roomS(p) { return this.P[p].s.filter((x) => !x).length; }
+  silenced(c) { return c.z === 'm' && c.fl.some((f) => f.f === 'sil'); }
+
+  match(c, f = {}, raw) {
+    const d = c.D;
+    if (f.k ? f.k === 'any' ? false : f.k === 'ST' ? d.kind === 'M' : d.kind !== f.k : f.nm ? false : d.kind !== 'M') return false;
+    if (f.nm && d.name !== f.nm) return false;
+    if (f.deck && d.deck !== f.deck) return false;
+    if (f.tag && d.tag !== f.tag && !(d.tag2 && d.tag2.includes(f.tag))) return false;
+    if (f.race && d.race !== f.race) return false;
+    if (f.attr && d.attr !== f.attr) return false;
+    if (f.sub && d.sub !== f.sub) return false;
+    if (f.lv && d.lv !== f.lv) return false;
+    if (f.lvx && !(d.lv <= f.lvx)) return false;
+    if (f.lvn && !(d.lv >= f.lvn)) return false;
+    if (f.up && !c.up) return false;
+    if (f.dn && c.up) return false;
+    if (f.tk && d.sub !== 'token') return false;
+    if (f.nt && d.sub === 'token') return false;
+    const atk = f.ax || f.an ? (raw || !this.onField(c) ? d.atk : this.atk(c)) : 0;
+    if (f.ax && !(atk <= f.ax)) return false;
+    if (f.an && !(atk >= f.an)) return false;
+    return true;
+  }
+  zone(p, z) {
+    const P = this.P[p];
+    switch (z) {
+      case 'm': return this.mon(p); case 's': return [...this.st(p), P.f].filter(Boolean); case 'ms': return this.field(p);
+      case 'g': return P.g; case 'h': return P.h; case 'd': return P.d; case 'x': return P.x;
+      case 'hg': return [...P.h, ...P.g]; case 'hd': return [...P.h, ...P.d]; case 'gd': case 'dg': return [...P.d, ...P.g];
+    }
+    return [];
+  }
+  /** Các lá thỏa bộ lọc; side tính theo người p. */
+  sel(p, side, z, f = {}) {
+    const ps = side === 'any' ? [p, 1 - p] : [side === 'me' ? p : 1 - p];
+    const ff = !f.k && !f.nm && z !== 'm' && (z === 's' || z === 'ms') ? { ...f, k: z === 's' ? 'ST' : 'any' } : f;
+    return ps.flatMap((q) => this.zone(q, z)).filter((c) => this.match(c, ff));
+  }
+  cond(c, p, x) {
+    if (!c) return true;
+    if (Array.isArray(c)) return c.every((y) => this.cond(y, p, x));
+    const P = this.P[p], O = this.P[1 - p];
+    switch (c) {
+      case 'lpLess': return P.lp < O.lp;
+      case 'oppMore': return this.mon(1 - p).length > this.mon(p).length;
+      case 'noM': return !this.mon(p).length;
+      case 'oppM': return !!this.mon(1 - p).length;
+      case 'alone': return this.mon(p).length === 1;
+      case 'duo': return ['DC', 'Marvel'].every((t) => this.mon(p).some((m) => m.up && this.match(m, { tag: t })));
+      case 'eqd': return this.live().some((e) => e.eq === x?.u);
+    }
+    if (c.lpMax) return P.lp <= c.lpMax;
+    if (c.ctr) return (x?.ctr || 0) >= c.ctr;
+    if (c.have) { const [s, z, f, n = 1] = c.have; return this.sel(p, s, z, f).filter((y) => (z !== 'm' || y.up) && !(x && y === x && x.z === 'g')).length >= n; }
+    return false;
+  }
+  /** Lá src có đang áp hiệu ứng bị động e lên quái c không? */
+  applies(src, e, c) {
+    const same = src.ctl === c.ctl;
+    switch (e.who) {
+      case 'self': return src === c;
+      case 'eq': return src.eq === c.u;
+      case 'mine': if (!same) return false; break;
+      case 'others': if (!same || src === c) return false; break;
+      case 'opps': if (same) return false; break;
+      case 'all': break;
+      default: return false;
+    }
+    return this.match(c, e.f, true);
+  }
+  *passives(type) { for (const s of this.live()) { if (this.silenced(s)) continue; for (const e of s.D.fx) if (e.t === type) yield [s, e]; } }
+  stats(c) {
+    let a = c.D.atk, d = c.D.def;
+    if (c.z !== 'm' || !c.up) return [a, d];
+    for (const [s, e] of this.passives('aura')) {
+      if (!this.applies(s, e, c) || (e.if && !this.cond(e.if, s.ctl, s))) continue;
+      let n = 1;
+      if (e.per) n = this.sel(s.ctl, e.per.side, e.per.z, e.per.f).length;
+      if (e.perCtr) n = s.ctr;
+      a += (e.atk || 0) * n; d += (e.def || 0) * n;
+    }
+    for (const m of c.mods) if (!m.h) { a += m.a || 0; d += m.d || 0; }
+    for (const m of c.mods) if (m.h) a = Math.ceil(a / 2 / 50) * 50;
+    return [Math.max(0, Math.min(ATK_CAP, a)), Math.max(0, Math.min(ATK_CAP, d))];
+  }
+  atk(c) { return this.stats(c)[0]; }
+  def(c) { return this.stats(c)[1]; }
+  has(c, flag) {
+    if (!c.up && this.onField(c) && c.z === 'm') return false;
+    if (c.fl.some((f) => f.f === flag)) return true;
+    if (c.z === 'm') { for (const [s, e] of this.passives('flag')) if (e.flag === flag && this.applies(s, e, c) && (!e.if || this.cond(e.if, s.ctl, s))) return true; return false; }
+    return c.D.fx.some((e) => e.t === 'flag' && e.flag === flag && e.who === 'self' && (!e.if || this.cond(e.if, c.ctl, c)));
+  }
+  flags(c) { return Object.keys(FLAGS).filter((k) => this.has(c, k)); }
+
+  // ---------- di chuyển ----------
+  detach(c) {
+    const P = this.P[c.ctl];
+    if (c.z === 'm' || c.z === 's') { if (P[c.z][c.i] === c) P[c.z][c.i] = null; }
+    else if (c.z === 'f') { if (P.f === c) P.f = null; }
+    else if (c.z !== 'none') { const L = this.P[c.own][c.z]; const i = L.indexOf(c); if (i >= 0) L.splice(i, 1); }
+  }
+  /** Chuyển lá đến vùng khác. o: {p,up,pos,why,reveal,top} */
+  move(c, z, o = {}) {
+    const from = { p: this.onField(c) ? c.ctl : c.own, z: c.z, i: c.i };
+    const wasField = this.onField(c), wasUp = c.up, wasM = c.z === 'm';
+    this.detach(c);
+    const leaving = wasField && !(z === 'm' || z === 's' || z === 'f');
+    if (leaving) { this.fresh(c); }
+    if (z === 'm' || z === 's' || z === 'f') {
+      const p = o.p ?? c.ctl; c.ctl = p;
+      if (z === 'f') { if (this.P[p].f) this.move(this.P[p].f, 'g', { why: 'rule' }); this.P[p].f = c; c.i = 0; }
+      else { const i = this.P[p][z].indexOf(null); if (i < 0) throw new Error('hết ô'); this.P[p][z][i] = c; c.i = i; }
+      if (!wasField) { this.fresh(c); }
+      c.up = o.up ?? true; if (o.pos) c.pos = o.pos;
+      if (!wasField) c.ts = this.turn;
+      c.z = z;
+    } else if (c.D.sub === 'token') { c.z = 'none'; }
+    else {
+      c.ctl = c.own; let zz = z;
+      if (z !== 'g' && z !== 'x' && c.D.sub === 'fusion') zz = 'e'; // quái Dung hợp về Extra Deck
+      c.z = zz; const L = this.P[c.own][zz];
+      L.push(c);
+      if (zz !== 'g' && zz !== 'x') c.proper = 0;
+      c.up = zz === 'g' || zz === 'x';
+    }
+    const pub = c.z === 'g' || c.z === 'x' || c.z === 'none' || (this.onField(c) && c.up) || o.reveal || (wasField && wasUp && c.z !== 'd');
+    const vis = [0, 1].map((v) => !!(pub || (this.onField(c) ? c.ctl === v : c.z === 'h' ? c.own === v : false)));
+    this.emit({ t: 'mv', u: c.u, id: c.id, vis, from, to: { p: this.onField(c) ? c.ctl : c.own, z: c.z, i: c.i }, up: c.up, pos: c.pos, why: o.why });
+    if (leaving && wasM) this.dropEquips(c);
+    if (c.z === 'g' && o.why !== 'rule0') this.raise('gy', c);
+    return c;
+  }
+  dropEquips(m) { for (const e of this.live()) if (e.eq === m.u) { e.eq = 0; this.move(e, 'g', { why: 'rule' }); } }
+  toDeck(c) { this.move(c, 'd'); if (c.z === 'd') this.shuffle(this.P[c.own].d); }
+  drawN(p, n) {
+    const P = this.P[p];
+    for (let i = 0; i < n; i++) { if (!P.d.length) this.end(1 - p, 'deck'); this.move(P.d[P.d.length - 1], 'h', { why: 'draw' }); }
+  }
+  millN(p, n) { const P = this.P[p]; for (let i = 0; i < n && P.d.length; i++) this.move(P.d[P.d.length - 1], 'g', { why: 'mill' }); }
+  lp(p, n, why) {
+    const P = this.P[p]; if (!n) return;
+    P.lp = Math.max(0, P.lp + n);
+    this.emit({ t: 'lp', p, n, lp: P.lp, why });
+    if (P.lp <= 0) this.end(1 - p, 'lp');
+    if (n < 0 && why !== 'cost') this.raise('hit', null, { p });
+  }
+  /** Sát thương hiệu ứng: tối đa 1000 mỗi lá mỗi lượt. */
+  fxDmg(src, p, n) {
+    if (src.dmgT !== this.turn) { src.dmgT = this.turn; src.dmgN = 0; }
+    const m = Math.min(n, FX_DMG_CAP - src.dmgN); if (m <= 0) return;
+    src.dmgN += m; this.lp(p, -m, 'fx');
+  }
+  destroy(c, by = {}) {
+    if (!this.onField(c)) return false;
+    const oppFx = by.fx && by.p !== c.ctl;
+    if (by.fx && oppFx && this.has(c, 'noed')) { this.emit({ t: 'guard', u: c.u }); return false; }
+    if (by.battle && this.has(c, 'nobd')) { this.emit({ t: 'guard', u: c.u }); return false; }
+    if (by.battle && this.has(c, 'once') || by.fx && oppFx && this.has(c, 'once')) { if (c.onceT !== this.turn) { c.onceT = this.turn; this.emit({ t: 'guard', u: c.u }); return false; } }
+    const p = c.ctl, isM = c.z === 'm';
+    const snap = { p, isM };
+    this.emit({ t: 'die', u: c.u });
+    const eligible = c.up || by.battle;
+    this.move(c, 'g', { why: 'die' });
+    if (isM) { if (eligible) this.raise('die', c, { p }); this.raise('myDie', c, snap); this.raise('oppDie', c, snap); }
+    return true;
+  }
+  mod(c, m) { c.mods.push(m); const [a, d] = this.stats(c); this.emit({ t: 'stat', u: c.u, a, d, n: m.h ? -1 : (m.a || m.d) }); }
+  until(dur) { return dur === 'perm' ? 1e9 : dur === 'next' ? this.turn + 1 : this.turn; }
+  flag(c, f, dur) { c.fl.push({ f, u: this.until(dur) }); this.emit({ t: 'flag', u: c.u, f }); }
+  setPos(c, pos, up = true) { c.pos = pos; c.up = up; this.emit({ t: 'pos', u: c.u, pos, up, id: c.id, vis: [0, 1].map((v) => up || c.ctl === v) }); if (!up) { this.dropEquips(c); c.mods = []; c.fl = []; } }
+
+  // ---------- hiệu ứng kích hoạt theo sự kiện ----------
+  raise(type, card, x = {}) {
+    const self = { sum: 1, nsum: 1, ssum: 1, flip: 1, die: 1, gy: 1, kill: 1, hurt: 1, atk: 1, atkd: 1 };
+    const add = (c, i, p) => this.pending.push({ c, i, p, x: { ...x, card } });
+    if (self[type]) { card.D.fx.forEach((e, i) => { if (e.t === type && !this.silenced(card)) add(card, i, type === 'die' ? x.p : card.ctl); }); }
+    for (const c of this.live()) {
+      if (this.silenced(c)) continue;
+      c.D.fx.forEach((e, i) => {
+        if (self[e.t] || e.t !== type) { if (!((type === 'kill' && e.t === 'eqKill') || (type === 'hurt' && (e.t === 'eqHurt' || e.t === 'myHurt')) || (type === 'sum' && (e.t === 'mySum' || e.t === 'oppSum')) || (type === 'ssum' && e.t === 'mySS'))) return; }
+        const p = c.ctl;
+        if (e.t === 'eqKill' || e.t === 'eqHurt') { if (c.eq !== card.u) return; }
+        else if (e.t === 'stby' || e.t === 'end') { if (p !== this.tp) return; }
+        else if (e.t === 'hit' || e.t === 'mySpell' || e.t === 'myTrap') { if (x.p !== p) return; }
+        else if (e.t === 'oppAtk') { if (card.ctl === p) return; }
+        else if (e.t === 'myDie') { if (x.p !== p || card === c || !this.match(card, e.f, true)) return; }
+        else if (e.t === 'oppDie') { if (x.p === p || !this.match(card, e.f, true)) return; }
+        else if (e.t === 'mySum' || e.t === 'mySS' || e.t === 'myHurt') { if (card.ctl !== p || !this.match(card, e.f, true)) return; }
+        else if (e.t === 'oppSum') { if (card.ctl === p || !card.up || !this.match(card, e.f, true)) return; }
+        else if (e.t === 'oppPos') { if (card.ctl === p) return; }
+        add(c, i, p);
+      });
+    }
+  }
+  usedKey(c, i) { return `${c.id}:${i}`; }
+  used(p, c, i) { return this.P[p].use?.[this.usedKey(c, i)] === this.turn; }
+  mark(p, c, i) { (this.P[p].use ??= {})[this.usedKey(c, i)] = this.turn; }
+
+  // ---------- điều kiện kích hoạt ----------
+  costOk(c, e, p) {
+    const P = this.P[p];
+    if (e.lp && P.lp <= e.lp) return false;
+    if (e.disc && P.h.filter((x) => x !== c && this.match(x, e.discF || { k: 'any' })).length < e.disc) return false;
+    if (e.trib) { const T = this.tribs(c, e, p); if (T.length < e.trib) return false; }
+    if (e.banG && P.g.filter((x) => x !== c && this.match(x, e.banF || {})).length < e.banG) return false;
+    if (e.ctr && c.ctr < e.ctr) return false;
+    if (e.mill && P.d.length < e.mill) return false;
+    if (e.noAtk && P.attacked === this.turn) return false;
+    return true;
+  }
+  tribs(c, e, p) { return this.mon(p).filter((x) => x !== c && this.match(x, e.tribF || {})); }
+  targets(o, p, c, x) {
+    if (isRef(o.side)) { const r = this.ref(o.side, x); return r ? [r] : []; }
+    let L = this.sel(p, o.side, o.z || 'm', o.f || {});
+    if (o.z === 'g' && !o.f) L = this.sel(p, o.side, 'g', { k: 'any' });
+    return L.filter((t) => t !== c && !(t.ctl !== p && this.onField(t) && this.has(t, 'notgt')));
+  }
+  ref(k, x) {
+    if (k === 'atker') { const a = this.battle?.a; return a && a.z === 'm' ? a : null; }
+    if (k === 'summoned') { const s = x?.card; return s && s.z === 'm' ? s : null; }
+    if (k === 'last') { const l = x?.last; return l && l.z === 'm' ? l : null; }
+    return null;
+  }
+  whoTargets(o, p, c) {
+    const f = o.f || {};
+    if (o.who === 't') return this.sel(p, 'me', 'm', { ...f, up: 1 });
+    if (o.who === 'to') return this.sel(p, 'opp', 'm', { ...f, up: 1 }).filter((t) => !this.has(t, 'notgt'));
+    if (o.who === 'ta') return this.sel(p, 'any', 'm', { ...f, up: 1 }).filter((t) => t.ctl === p || !this.has(t, 'notgt'));
+    return null;
+  }
+  ssable(c, p) { return c.D.kind === 'M' && c.D.sub !== 'token' && ((c.D.sub !== 'ritual' && c.D.sub !== 'fusion') || c.proper); }
+  /** Hiệu ứng o có làm được gì không (dùng để biết có cho kích hoạt)? free = số ô quái sẽ trống thêm sau khi trả giá. */
+  can(o, p, c, x, free = 0) {
+    const P = this.P[p], O = this.P[1 - p];
+    switch (o.op) {
+      case 'draw': return P.d.length >= (o.n || 1);
+      case 'dest': case 'bounce': case 'ban': case 'spin': return this.targets(o, p, c, x).length > 0;
+      case 'destAll': case 'bounceAll': return this.sel(p, o.side, o.z, o.f).length > 0;
+      case 'destHalf': return this.mon(0).length + this.mon(1).length > 0;
+      case 'turnPos': return this.targets({ ...o, z: 'm' }, p, c, x).some((t) => t.up);
+      case 'hide': return o.side === 'self' ? c.up : this.targets({ ...o, z: 'm' }, p, c, x).some((t) => t.up && t.D.sub !== 'token');
+      case 'silence': return this.targets({ ...o, z: 'm' }, p, c, x).some((t) => t.up);
+      case 'steal': return this.room(p) + free > 0 && this.sel(p, 'opp', 'm', o.f).some((t) => !this.has(t, 'notgt'));
+      case 'find': case 'bury': return P.d.some((y) => this.match(y, o.f));
+      case 'salv': return P.g.some((y) => y !== c && y.D.sub !== 'fusion' && this.match(y, o.f));
+      case 'ss': return this.room(p) + free > 0 && this.ssPool(o, p, c).length > 0;
+      case 'ssSelf': return this.room(p) + free > 0;
+      case 'tok': return this.room(p) + free > 0;
+      case 'pump': case 'half': case 'give': {
+        if (isRef(o.who)) return o.who === 'last' || !!this.ref(o.who, x);
+        const T = this.whoTargets(o, p, c); if (T) return T.length > 0;
+        if (o.who === 'self') return c.z === 'm';
+        return this.sel(p, o.who === 'opps' ? 'opp' : o.who === 'all' ? 'any' : 'me', 'm', o.f).some((y) => y.up);
+      }
+      case 'neg': return true;
+      case 'negAtk': return !!this.battle && !this.battle.neg;
+      case 'odisc': case 'opick': return O.h.length > 0;
+      case 'setST': return this.roomS(p) > 0 && this.zone(p, o.from).some((y) => this.match(y, o.f));
+      case 'fuse': return this.fusions(p, o.from, c).length > 0;
+      case 'rite': return this.rites(p, o.f, c).length > 0;
+      case 'eqp': return this.roomS(p) > 0 && this.zone(p, o.from).some((y) => this.match(y, o.f));
+      case 'one': return this.can(o.a[0], p, c, x, free) || this.can(o.b[0], p, c, x, free);
+      case 'maslow': return c.ctr < 5;
+      case 'noAtk': return P.attacked !== this.turn;
+      default: return true;
+    }
+  }
+  ssPool(o, p, c) {
+    const x = o.x || {};
+    const ps = x.side === 'any' ? [p, 1 - p] : x.side === 'opp' ? [1 - p] : [p];
+    return ps.flatMap((q) => this.zone(q, o.from)).filter((y) => y !== c && this.match(y, o.f) && this.ssable(y, p));
+  }
+  /** Có thể kích hoạt hiệu ứng thứ i của lá c không? */
+  canFx(c, i, p, x) {
+    const e = c.D.fx[i];
+    if (e.t !== 'act' && this.used(p, c, i)) return false; // Phép/Bẫy không giới hạn, hiệu ứng khác 1 lần/lượt theo tên lá
+    if (e.if && !this.cond(e.if, p, c)) return false;
+    if (!this.costOk(c, e, p)) return false;
+    const free = (e.trib || 0) + (e.self === 'trib' ? 1 : 0);
+    if (!e.ops.length) return true;
+    if (e.ops[0].op === 'when') return true;
+    // mục tiêu của phép phải còn lại sau khi hiến tế: chỉ cần hiệu ứng đầu khả thi
+    return this.can(e.ops[0], p, c, x, free);
+  }
+  /** Hiệu ứng "act" của Phép/Bẫy; lá không khai báo thì coi như kích hoạt trống. */
+  actIdx(c) { return c.D.fx.findIndex((e) => e.t === 'act'); }
+  canAct(c, p, x) {
+    const d = c.D, i = this.actIdx(c);
+    if (c.z === 'h' && d.sub !== 'field' && !this.roomS(p)) return false;
+    if (d.sub === 'equip') return this.sel(p, 'me', 'm', { ...(d.eqF || {}), up: 1 }).length > 0;
+    if (i < 0) return true;
+    return this.canFx(c, i, p, x);
+  }
+  speed(c, e) { return c.D.sub === 'counter' ? 3 : c.D.kind === 'T' || c.D.sub === 'quick' || e?.t === 'quick' || e?.t === 'hq' ? 2 : 1; }
+  /** Hiệu ứng nhanh mà p có thể dùng để phản ứng trong cửa sổ win. */
+  fast(p, win) {
+    const L = [], last = this.chain[this.chain.length - 1];
+    const winOk = (c, e) => {
+      const on = e?.on || 'free', bat = e?.ops?.[0];
+      if (last && last.spd === 3 && this.speed(c, e) < 3) return false;
+      if (on === 'atk') return win?.t === 'atk' && win.card.ctl !== p && !this.battle?.neg && win.card.z === 'm' && !this.chain.some((l) => l.p === p && l.e?.on === 'atk');
+      if (on === 'sum') return win?.t === 'sum' && win.p !== p && win.card.z === 'm' && win.card.up && this.match(win.card, e.f || {}) && !this.chain.some((l) => l.p === p && l.e?.on === 'sum');
+      if (on === 'chain') return !!last && last.p !== p && !last.neg && this.match(last.c, e.f || { k: 'any' });
+      if (last) return last.p !== p;
+      if (!win) return false;
+      if (win.t === 'atk' && bat && (bat.op === 'pump' || bat.op === 'give') && (bat.who === 't' || bat.who === 'mine')) return true; // tăng lực khi giao chiến
+      return win.p !== p;
+    };
+    const P = this.P[p];
+    for (const c of P.s) {
+      if (!c || c.up || c.ts >= this.turn) continue;
+      if (c.D.kind !== 'T' && c.D.sub !== 'quick') continue;
+      const e = c.D.fx[this.actIdx(c)];
+      if (winOk(c, e) && this.canAct(c, p, win)) L.push({ c, i: this.actIdx(c) });
+    }
+    for (const c of P.h) {
+      if (c.D.sub === 'quick' && this.tp === p) { const i = this.actIdx(c); if (winOk(c, c.D.fx[i]) && this.canAct(c, p, win)) L.push({ c, i }); }
+      c.D.fx.forEach((e, i) => { if (e.t === 'hq' && winOk(c, e) && this.canFx(c, i, p, win)) L.push({ c, i }); });
+    }
+    for (const c of this.mon(p)) if (c.up && !this.silenced(c)) c.D.fx.forEach((e, i) => { if (e.t === 'quick' && winOk(c, e) && !this.chain.some((l) => l.c === c) && this.canFx(c, i, p, win)) L.push({ c, i }); });
+    return L;
+  }
+
+  // ---------- hỏi người chơi ----------
+  brief(c) { return { u: c.u, id: c.id, z: c.z, p: this.onField(c) ? c.ctl : c.own }; }
+  *pick(p, L, min, max, prompt, hint = 'good', src) {
+    max = Math.min(max, L.length); min = Math.min(min, max);
+    if (!max) return [];
+    if (L.length === min) return [...L];
+    const a = yield { p, k: 'sel', n: L.length, min, max, prompt, hint, src: src?.id, cards: L.map((c) => this.brief(c)) };
+    return a.map((i) => L[i]);
+  }
+  *opt(p, opts, prompt, src, x = {}) { const [i] = yield { p, k: 'opt', n: opts.length, min: 1, max: 1, prompt, opts, src: src?.id, su: src?.u, ...x }; return i; }
+
+  // ---------- chuỗi hiệu ứng ----------
+  *settle(win) {
+    for (let guard = 0; guard < 40; guard++) {
+      const trig = this.pending.splice(0);
+      this.chain = []; this.ssd = null;
+      for (const q of [this.tp, 1 - this.tp]) {
+        for (const t of trig) {
+          if (t.p !== q || !this.trigOk(t)) continue;
+          const e = t.c.D.fx[t.i];
+          if (this.optional(e) && (yield* this.opt(q, ['Kích hoạt', 'Bỏ qua'], `Kích hoạt hiệu ứng của “${t.c.D.name}”?`, t.c, { yes: 1, fx: t.i })) === 1) continue;
+          if (!this.trigOk(t)) continue;
+          yield* this.link(t.c, t.i, q, t.x);
+        }
+      }
+      if (this.chain.length || win) yield* this.respond(win);
+      if (this.chain.length) yield* this.resolve();
+      this.cleanup();
+      win = this.sumWin(); // quái vừa được triệu hồi đặc biệt cũng mở cửa sổ phản ứng
+      if (!this.pending.length && !win) break;
+    }
+    this.chain = [];
+  }
+  sumWin() { const s = this.ssd; this.ssd = null; return s && s.z === 'm' && s.up ? { t: 'sum', p: s.ctl, card: s } : null; }
+  trigOk(t) {
+    const { c, i, p, x } = t, ty = c.D.fx[i].t;
+    if (ty === 'gy' || ty === 'die') { if (c.z !== 'g') return false; }
+    else if (!this.onField(c) || !c.up || c.ctl !== p || this.silenced(c)) return false;
+    if (this.chain.some((l) => l.c === c && l.i === i)) return false;
+    return this.canFx(c, i, p, x);
+  }
+  optional(e) {
+    if (e.lp || e.disc || e.trib || e.banG || e.self || e.mill) return true;
+    const auto = { draw: 1, dmg: 1, dmgP: 1, heal: 1, healP: 1, pump: 1, ctr: 1, maslow: 1, omill: 1, odisc: 1, opick: 1, find: 1, half: 1, give: 1, salv: 1, tok: 1, when: 1, ssSelf: 1, extraNS: 1, setST: 1, turnPos: 0 };
+    return !e.ops.every((o) => auto[o.op]);
+  }
+  /** Đưa một hiệu ứng lên chuỗi: lật lá, trả giá, chọn mục tiêu. */
+  *link(c, i, p, x = {}) {
+    const e = i >= 0 ? c.D.fx[i] : { t: 'act', ops: [] };
+    const L = { c, i, p, e, x: { ...x }, tg: [], neg: false, spd: this.speed(c, e), act: e.t === 'act' };
+    if (i >= 0 && !L.act) this.mark(p, c, i);
+    if (L.act) {
+      if (c.z === 'h') this.move(c, c.D.sub === 'field' ? 'f' : 's', { p, up: true, why: 'act' });
+      else if (!c.up) { c.up = true; this.emit({ t: 'pos', u: c.u, pos: 'a', up: true, id: c.id, vis: [true, true] }); }
+    }
+    this.chain.push(L);
+    this.emit({ t: 'act', u: c.u, id: c.id, p, n: this.chain.length, fx: i });
+    // trả giá
+    const P = this.P[p];
+    if (e.lp) this.lp(p, -e.lp, 'cost');
+    if (e.mill) this.millN(p, e.mill);
+    if (e.ctr) c.ctr -= e.ctr;
+    if (e.disc) for (const y of yield* this.pick(p, P.h.filter((h) => h !== c && this.match(h, e.discF || { k: 'any' })), e.disc, e.disc, `Chọn ${e.disc} lá để bỏ`, 'cost', c)) this.move(y, 'g', { why: 'cost' });
+    if (e.trib) for (const y of yield* this.pick(p, this.tribs(c, e, p), e.trib, e.trib, `Chọn ${e.trib} quái để hiến tế`, 'cost', c)) this.move(y, 'g', { why: 'trib' });
+    if (e.banG) for (const y of yield* this.pick(p, P.g.filter((h) => h !== c && this.match(h, e.banF || {})), e.banG, e.banG, `Chọn ${e.banG} quái trong Mộ để trục xuất`, 'cost', c)) this.move(y, 'x', { why: 'cost' });
+    if (e.noAtk) P.noAtk = this.turn;
+    if (e.self === 'trib' || e.self === 'gy' || e.self === 'disc') this.move(c, 'g', { why: 'cost' });
+    if (e.self === 'ban') this.move(c, 'x', { why: 'cost' });
+    // chọn mục tiêu
+    if (c.D.sub === 'equip' && L.act) { const [t] = yield* this.pick(p, this.sel(p, 'me', 'm', { ...(c.D.eqF || {}), up: 1 }), 1, 1, 'Chọn quái để trang bị', 'buff', c); L.eq = t; if (t) this.emit({ t: 'tgt', u: [t.u], src: c.u }); }
+    for (let k = 0; k < e.ops.length; k++) {
+      const o = e.ops[k]; let T = null, hint = 'kill', txt;
+      if (['dest', 'bounce', 'ban', 'spin', 'turnPos', 'hide', 'silence', 'steal'].includes(o.op) && !isRef(o.side) && o.side !== 'self' && !(o.z === 'h' || o.z === 'd')) {
+        T = this.targets({ z: 'm', side: 'opp', ...o }, p, c, L.x);
+        if (o.op === 'turnPos' || o.op === 'silence' || o.op === 'hide') T = T.filter((t) => t.up && !(o.op === 'hide' && t.D.sub === 'token'));
+      } else if (['pump', 'half', 'give'].includes(o.op)) { T = this.whoTargets(o, p, c); hint = o.who === 't' ? 'buff' : 'kill'; }
+      if (T) {
+        txt = opText(o); T = T.filter((t) => !L.tg.some((g) => g?.includes(t)) || T.length === 1);
+        L.tg[k] = yield* this.pick(p, T, o.n || 1, o.n || 1, 'Chọn mục tiêu: ' + txt, hint, c);
+        if (L.tg[k].length) this.emit({ t: 'tgt', u: L.tg[k].map((t) => t.u), src: c.u });
+        if (!L.x.last) L.x.last = L.tg[k][0];
+      }
+    }
+    if (L.act) L.raiseAct = c.D.kind === 'S' ? 'mySpell' : 'myTrap';
+  }
+  *respond(win) {
+    let p = this.chain.length ? 1 - this.chain[this.chain.length - 1].p : this.tp, passes = 0;
+    while (passes < 2 && this.chain.length < 12) {
+      const F = this.fast(p, win);
+      if (F.length) {
+        const last = this.chain[this.chain.length - 1];
+        const why = last ? `Đối thủ kích hoạt “${last.c.D.name}”` : win?.t === 'atk' ? (win.p === p ? 'Quái của bạn đang tấn công' : `“${win.card.D.name}” đang tấn công`) : win?.t === 'sum' ? `Đối thủ triệu hồi “${win.card.up ? win.card.D.name : 'quái úp'}”` : 'Cuối lượt của đối thủ';
+        const mine = last && last.p === p;
+        const a = yield { p, k: 'chain', n: F.length, min: 0, max: 1, prompt: (mine ? 'Tiếp tục chuỗi' : why) + '. Bạn có muốn phản ứng không?', cards: F.map((f) => this.brief(f.c)), fxs: F.map((f) => f.i), on: win?.card?.u, last: last?.c.u };
+        if (a.length) { const f = F[a[0]]; yield* this.link(f.c, f.i, p, win ? { card: win.card } : {}); passes = 0; p = 1 - p; continue; }
+      }
+      passes++; p = 1 - p;
+    }
+  }
+  *resolve() {
+    const links = this.chain;
+    for (let n = links.length - 1; n >= 0; n--) {
+      const L = links[n], c = L.c, d = c.D;
+      const stays = L.act && ['continuous', 'field', 'equip'].includes(d.sub);
+      this.emit({ t: 'res', u: c.u, n: n + 1, neg: L.neg });
+      if (!L.neg && !(stays && !this.onField(c)) && !(this.silenced(c) && c.z === 'm')) {
+        if (L.eq !== undefined) { if (L.eq?.z === 'm' && L.eq.up) { c.eq = L.eq.u; this.emit({ t: 'eq', u: c.u, to: L.eq.u }); } }
+        for (let k = 0; k < L.e.ops.length; k++) yield* this.run(L.e.ops[k], L, L.tg[k]);
+      }
+      if (L.act && c.z === 's' && c.up && (!stays || (d.sub === 'equip' && !c.eq))) this.move(c, 'g', { why: 'rule' });
+      if (L.raiseAct && !L.neg) this.raise(L.raiseAct, null, { p: L.p });
+    }
+    this.chain = [];
+  }
+  /** Dọn trang bị mất chủ. */
+  cleanup() { for (const e of this.live()) if (e.eq) { const m = this.cards[e.eq - 1]; if (m.z !== 'm' || !m.up) { e.eq = 0; this.move(e, 'g', { why: 'rule' }); } } }
+
+  // ---------- thực thi hiệu ứng ----------
+  *summon(c, p, o = {}) {
+    if (!this.room(p)) return false;
+    let pos = o.pos;
+    if (!pos) pos = (yield* this.opt(p, ['Thế Công', 'Thế Thủ'], `Đặt “${c.D.name}” ở thế nào?`, c, { posq: 1 })) ? 'd' : 'a';
+    this.move(c, 'm', { p, up: true, pos, why: o.why || 'ss' });
+    c.ctl = p;
+    if (o.sil) this.flag(c, 'sil', 'perm');
+    if (o.end) c.endKill = this.turn;
+    this.emit({ t: 'sum', u: c.u, id: c.id, p, how: o.why || 'ss', boss: c.D.boss || c.D.sub === 'fusion' || c.D.sub === 'ritual' ? 1 : 0 });
+    this.raise('sum', c); this.raise('ssum', c);
+    this.ssd = c;
+    return true;
+  }
+  *run(o, L, tg) {
+    const { c, p, x } = L, P = this.P[p], q = 1 - p, by = { fx: 1, p };
+    const alive = (tg || []).filter((t) => (o.z === 'g' ? t.z === 'g' : this.onField(t)));
+    const refT = () => (isRef(o.side) ? [this.ref(o.side, x)].filter(Boolean) : alive);
+    switch (o.op) {
+      case 'draw': this.drawN(p, o.n || 1); break;
+      case 'odraw': this.drawN(q, o.n || 1); break;
+      case 'dmg': this.fxDmg(c, q, o.n); break;
+      case 'dmgP': this.fxDmg(c, q, Math.min(1000, o.n * this.sel(p, o.side, o.z, o.f).length)); break;
+      case 'heal': this.lp(p, o.n, 'heal'); break;
+      case 'healP': this.lp(p, o.n * this.sel(p, o.side, o.z, o.f).length, 'heal'); break;
+      case 'dest': for (const t of refT()) this.destroy(t, by); break;
+      case 'destAll': for (const t of this.sel(p, o.side, o.z, o.f)) if (t !== c) this.destroy(t, by); break;
+      case 'destHalf': { const A = this.shuffle([...this.mon(0), ...this.mon(1)]); for (const t of A.slice(0, Math.ceil(A.length / 2))) this.destroy(t, by); break; }
+      case 'bounce': for (const t of refT()) this.move(t, 'h', { why: 'bounce' }); break;
+      case 'bounceAll': for (const t of this.sel(p, o.side, o.z, o.f)) this.move(t, 'h', { why: 'bounce' }); break;
+      case 'ban': for (const t of refT()) this.move(t, 'x', { why: 'ban' }); break;
+      case 'spin': for (const t of refT()) this.toDeck(t); break;
+      case 'find': {
+        const T = yield* this.pick(p, P.d.filter((y) => this.match(y, o.f)), o.n || 1, o.n || 1, `Chọn ${o.n || 1} lá từ bộ bài để thêm lên tay`, 'good', c);
+        for (const t of T) this.move(t, 'h', { reveal: 1, why: 'find' }); this.shuffle(P.d); break;
+      }
+      case 'bury': { const T = yield* this.pick(p, P.d.filter((y) => this.match(y, o.f)), 1, o.n || 1, 'Chọn lá từ bộ bài để đưa xuống Mộ', 'bury', c); for (const t of T) this.move(t, 'g', { why: 'bury' }); this.shuffle(P.d); break; }
+      case 'salv': { const T = yield* this.pick(p, P.g.filter((y) => y !== c && y.D.sub !== 'fusion' && this.match(y, o.f)), o.n || 1, o.n || 1, 'Chọn lá trong Mộ để đưa lên tay', 'good', c); for (const t of T) this.move(t, 'h', { why: 'salv', reveal: 1 }); break; }
+      case 'ss': {
+        const xx = o.x || {};
+        for (let k = 0; k < (xx.n || 1); k++) {
+          if (!this.room(p)) break;
+          const [t] = yield* this.pick(p, this.ssPool(o, p, c), 1, 1, 'Chọn quái để triệu hồi đặc biệt', 'good', c);
+          if (!t) break;
+          const fromDeck = t.z === 'd'; yield* this.summon(t, p, { sil: xx.sil, end: xx.end }); if (fromDeck) this.shuffle(P.d); x.last = t;
+        }
+        break;
+      }
+      case 'ssSelf': if (c.z === 'h' || c.z === 'g') yield* this.summon(c, p); break;
+      case 'tok': for (let k = 0; k < o.n && this.room(p); k++) { const t = this.mk(o.id, p, 'none'); yield* this.summon(t, p, { pos: o.k.atk >= 1000 ? undefined : 'd', why: 'tok' }); } break;
+      case 'pump': for (const t of this.whom(o, L, tg)) this.mod(t, { a: o.atk || 0, d: o.def || 0, u: this.until(o.dur || 'turn') }); break;
+      case 'half': for (const t of this.whom(o, L, tg)) this.mod(t, { h: 1, u: this.until(o.dur || 'turn') }); break;
+      case 'give': for (const t of this.whom(o, L, tg)) this.flag(t, o.flag, o.dur || 'turn'); break;
+      case 'turnPos': for (const t of refT()) if (t.up) { this.setPos(t, t.pos === 'a' ? 'd' : 'a'); this.raise('oppPos', t); } break;
+      case 'hide': for (const t of o.side === 'self' ? [c] : refT()) if (t.z === 'm' && t.up && t.D.sub !== 'token') { this.setPos(t, 'd', false); this.raise('oppPos', t); } break;
+      case 'steal': for (const t of alive) if (t.z === 'm' && t.ctl === q && this.room(p)) {
+        this.detach(t); const i = P.m.indexOf(null); const from = { p: t.ctl, z: 'm', i: t.i }; P.m[i] = t; t.ctl = p; t.i = i; t.back = this.turn; t.atks = 0; t.hit = []; t.posCh = 0;
+        this.emit({ t: 'mv', u: t.u, id: t.id, vis: [t.up || p === 0, t.up || p === 1], from, to: { p, z: 'm', i }, up: t.up, pos: t.pos, why: 'steal' });
+        if (t.up && t.pos === 'd') this.setPos(t, 'a');
+      } break;
+      case 'neg': { const i = this.chain.indexOf(L), T = this.chain[i - 1]; if (T && !T.neg) { T.neg = true; this.emit({ t: 'neg', u: T.c.u }); if (this.onField(T.c)) this.destroy(T.c, by); } break; }
+      case 'negAtk': if (this.battle) { this.battle.neg = true; if (o.end) this.battle.end = true; this.emit({ t: 'negatk', u: this.battle.a.u }); } break;
+      case 'mill': this.millN(p, o.n); break;
+      case 'omill': this.millN(q, o.n); break;
+      case 'odisc': for (let k = 0; k < (o.n || 1); k++) { const H = this.P[q].h; if (H.length) this.move(H[Math.floor(this.rnd() * H.length)], 'g', { why: 'disc' }); } break;
+      case 'opick': { const [t] = yield* this.pick(p, [...this.P[q].h], this.P[q].h.length ? 1 : 0, 1, 'Bài trên tay đối thủ. Chọn 1 lá để bỏ xuống Mộ', 'kill', c); if (t) this.move(t, 'g', { why: 'disc' }); break; }
+      case 'disc': for (const t of yield* this.pick(p, [...P.h], o.n || 1, o.n || 1, `Chọn ${o.n || 1} lá để bỏ`, 'cost', c)) this.move(t, 'g', { why: 'disc' }); break;
+      case 'ctr': if (this.onField(c)) { c.ctr += o.n || 1; this.emit({ t: 'ctr', u: c.u, n: c.ctr }); } break;
+      case 'maslow': if (this.onField(c) && c.ctr < 5) {
+        c.ctr++; this.emit({ t: 'ctr', u: c.u, n: c.ctr });
+        const f = { deck: 'tt' };
+        if (c.ctr === 1) this.lp(p, 800, 'heal');
+        else if (c.ctr === 2) for (const t of this.sel(p, 'me', 'm', { ...f, up: 1 })) this.mod(t, { a: 0, d: 800, u: this.until('next') });
+        else if (c.ctr === 3) yield* this.run({ op: 'salv', f }, L);
+        else this.drawN(p, 1);
+      } break;
+      case 'setST': { if (!this.roomS(p)) break; const [t] = yield* this.pick(p, this.zone(p, o.from).filter((y) => this.match(y, o.f)), 1, 1, 'Chọn lá để úp lên sân', 'good', c); if (t) { const fd = t.z === 'd'; this.move(t, 's', { p, up: false, why: 'set' }); if (fd) this.shuffle(P.d); } break; }
+      case 'eqp': { if (c.z !== 'm' || !this.roomS(p)) break; const [t] = yield* this.pick(p, this.zone(p, o.from).filter((y) => this.match(y, o.f)), 1, 1, 'Chọn Phép Trang bị', 'good', c); if (t) { const fd = t.z === 'd'; this.move(t, 's', { p, up: true, why: 'act' }); t.eq = c.u; this.emit({ t: 'eq', u: t.u, to: c.u }); if (fd) this.shuffle(P.d); } break; }
+      case 'extraNS': P.ns -= 1; break;
+      case 'lock': this.P[q].lockTurn = this.tp === q ? this.turn + 2 : this.turn + 1; this.emit({ t: 'lock', p: q }); break;
+      case 'noAtk': P.noAtk = this.turn; break;
+      case 'silence': for (const t of refT()) this.flag(t, 'sil', 'turn'); break;
+      case 'when': if (this.cond(o.c, p, c)) for (const y of o.a) yield* this.runLate(y, L); break;
+      case 'one': {
+        const ca = this.can(o.a[0], p, c, x), cb = this.can(o.b[0], p, c, x);
+        const i = ca && cb ? yield* this.opt(p, [o.a, o.b].map((a) => { const s = a.map(opText).join(', rồi '); return s[0].toUpperCase() + s.slice(1); }), 'Chọn hiệu ứng', c, { ch: 1 }) : ca ? 0 : 1;
+        for (const y of i ? o.b : o.a) yield* this.runLate(y, L); break;
+      }
+      case 'coin': { const h = this.rnd() < 0.5; this.emit({ t: 'coin', h, p }); for (const y of h ? o.a : o.b) yield* this.runLate(y, L); break; }
+      case 'fuse': yield* this.fusion(o.from, L); break;
+      case 'rite': yield* this.ritual(o.f, L); break;
+      default: throw new Error('op? ' + o.op);
+    }
+  }
+  /** Hiệu ứng lồng (trong when/one/coin): mục tiêu được chọn lúc thực thi. */
+  *runLate(o, L) {
+    let tg = null; const { c, p, x } = L;
+    if (['dest', 'bounce', 'ban', 'spin', 'turnPos', 'hide', 'silence', 'steal'].includes(o.op) && !isRef(o.side)) tg = yield* this.pick(p, this.targets({ z: 'm', side: 'opp', ...o }, p, c, x), o.n || 1, o.n || 1, 'Chọn mục tiêu: ' + opText(o), 'kill', c);
+    else if (['pump', 'half', 'give'].includes(o.op)) { const T = this.whoTargets(o, p, c); if (T) tg = yield* this.pick(p, T, 1, 1, 'Chọn mục tiêu: ' + opText(o), o.who === 't' ? 'buff' : 'kill', c); }
+    yield* this.run(o, L, tg);
+  }
+  whom(o, L, tg) {
+    const { c, p, x } = L, f = { ...(o.f || {}), up: 1 };
+    switch (o.who) {
+      case 'self': return c.z === 'm' && c.up ? [c] : [];
+      case 'mine': return this.sel(p, 'me', 'm', f);
+      case 'others': return this.sel(p, 'me', 'm', f).filter((y) => y !== c);
+      case 'opps': return this.sel(p, 'opp', 'm', f);
+      case 'all': return this.sel(p, 'any', 'm', f);
+      case 'atker': case 'summoned': case 'last': { const r = this.ref(o.who, x); return r && r.up ? [r] : []; }
+      default: return (tg || []).filter((t) => t.z === 'm' && t.up);
+    }
+  }
+
+  // ---------- Dung hợp & Nghi lễ ----------
+  matPool(p, from) {
+    const P = this.P[p];
+    if (from === 'field') return this.mon(p).filter((c) => c.up || true);
+    return [...this.mon(p), ...P.h.filter((c) => c.D.kind === 'M'), ...(from === 'hmg' ? P.g.filter((c) => c.D.kind === 'M') : [])];
+  }
+  matOk(c, m) { return this.match(c, m, true) || (c.D.fx.some((e) => e.t === 'flag' && e.flag === 'wild')); }
+  /** Có thể ghép pool vào các ô nguyên liệu không? (tối đa 1 lá thay thế vạn năng) */
+  assign(mats, pool, wild = 1) {
+    if (!mats.length) return true;
+    const [m, ...rest] = mats;
+    for (let i = 0; i < pool.length; i++) {
+      const ok = this.match(pool[i], m, true), w = !ok && wild && pool[i].D.fx.some((e) => e.t === 'flag' && e.flag === 'wild');
+      if ((ok || w) && this.assign(rest, pool.filter((_, j) => j !== i), wild - (w ? 1 : 0))) return true;
+    }
+    return false;
+  }
+  fusions(p, from, src) {
+    const pool = this.matPool(p, from).filter((c) => c !== src);
+    const freeing = this.room(p) > 0 || this.mon(p).length > 0;
+    if (!freeing) return [];
+    return this.P[p].e.filter((f) => f.D.mats && this.assign(f.D.mats, pool) && (this.room(p) > 0 || this.fuseWithField(f, pool)));
+  }
+  fuseWithField(f, pool) { return pool.some((c) => c.z === 'm' && f.D.mats.some((m, i) => this.matOk(c, m) && this.assign(f.D.mats.filter((_, j) => j !== i), pool.filter((y) => y !== c)))); }
+  *fusion(from, L) {
+    const { p, c } = L;
+    const [f] = yield* this.pick(p, this.fusions(p, from, c), 1, 1, 'Chọn quái Dung hợp', 'good', c);
+    if (!f) return;
+    let pool = this.matPool(p, from).filter((y) => y !== c); const used = [];
+    let mats = [...f.D.mats], wild = 1;
+    // ô khó nhất trước
+    for (let k = 0; k < mats.length; k++) {
+      const m = mats[k], rest = mats.slice(k + 1);
+      const needField = !this.room(p) && !used.some((u) => u.z === 'm');
+      const cand = pool.filter((y) => {
+        const ok = this.match(y, m, true), w = !ok && wild && this.matOk(y, m); if (!ok && !w) return false;
+        const left = pool.filter((z) => z !== y); if (!this.assign(rest, left, wild - (w ? 1 : 0))) return false;
+        return !(needField && y.z !== 'm' && !left.some((z) => z.z === 'm' && rest.some((r) => this.matOk(z, r))));
+      });
+      const [t] = yield* this.pick(p, cand, 1, 1, `Nguyên liệu ${k + 1}/${mats.length} cho “${f.D.name}”`, 'mat', c);
+      if (!t) return;
+      if (!this.match(t, m, true)) wild--;
+      used.push(t); pool = pool.filter((y) => y !== t);
+    }
+    if (!this.room(p) && !used.some((u) => u.z === 'm')) return;
+    for (const t of used) this.move(t, t.z === 'g' ? 'x' : 'g', { why: 'mat' });
+    f.proper = 1; yield* this.summon(f, p, { why: 'fusion' });
+  }
+  ritLv(c) { return c.D.fx.some((e) => e.t === 'flag' && e.flag === 'rite') ? 99 : c.D.lv; }
+  ritPool(p, r) { return [...this.mon(p), ...this.P[p].h.filter((c) => c.D.kind === 'M' && c !== r)]; }
+  rites(p, f) {
+    return this.P[p].h.filter((r) => r.D.sub === 'ritual' && r.D.kind === 'M' && this.match(r, f) && this.ritPool(p, r).reduce((s, c) => s + this.ritLv(c), 0) >= r.D.lv && (this.room(p) > 0 || this.mon(p).length > 0));
+  }
+  *ritual(f, L) {
+    const { p, c } = L;
+    const [r] = yield* this.pick(p, this.rites(p, f), 1, 1, 'Chọn quái Nghi lễ', 'good', c);
+    if (!r) return;
+    let sum = 0; const used = [];
+    while (sum < r.D.lv) {
+      let pool = this.ritPool(p, r).filter((y) => !used.includes(y));
+      const need = r.D.lv - sum;
+      if (!this.room(p) && !used.some((u) => u.z === 'm')) { const fld = pool.filter((y) => y.z === 'm'); if (fld.length) pool = fld; }
+      const [t] = yield* this.pick(p, pool, 1, 1, `Hiến tế cho “${r.D.name}”: cần thêm ${need} Cấp`, 'mat', c);
+      if (!t) return; used.push(t); sum += this.ritLv(t);
+    }
+    for (const t of used) this.move(t, 'g', { why: 'trib' });
+    r.proper = 1; yield* this.summon(r, p, { why: 'ritual' });
+  }
+
+  // ---------- lượt chơi ----------
+  *main() {
+    for (const p of [this.tp, 1 - this.tp]) this.drawN(p, HAND);
+    for (;;) { yield* this.doTurn(); this.tp = 1 - this.tp; }
+  }
+  setPhase(ph) { this.phase = ph; this.emit({ t: 'ph', ph, p: this.tp, turn: this.turn }); }
+  *doTurn() {
+    this.turn++; const p = this.tp, P = this.P[p];
+    P.ns = 0; for (const c of this.field(p)) { c.atks = 0; c.hit = []; c.posCh = 0; }
+    this.emit({ t: 'turn', p, turn: this.turn });
+    this.setPhase('draw');
+    if (this.turn > 1) this.drawN(p, 1);
+    this.setPhase('stby'); this.raise('stby'); yield* this.settle(null);
+    this.setPhase('m1');
+    let next = yield* this.idle(true);
+    if (next === 'battle') {
+      this.setPhase('bp'); P.attacked = this.turn; yield* this.battlePhase();
+      this.setPhase('m2'); yield* this.idle(false);
+    }
+    this.setPhase('end'); this.raise('end'); yield* this.settle({ t: 'end', p });
+    for (const c of [...this.mon(0), ...this.mon(1)]) if (c.endKill === this.turn && c.z === 'm') this.destroy(c, { fx: 1, p: c.ctl });
+    for (const c of [...this.mon(0), ...this.mon(1)]) if (c.back === this.turn) {
+      const o = c.own; c.back = 0;
+      if (this.room(o)) { this.detach(c); const from = { p: c.ctl, z: 'm', i: c.i }, i = this.P[o].m.indexOf(null); this.P[o].m[i] = c; c.ctl = o; c.i = i; this.emit({ t: 'mv', u: c.u, id: c.id, vis: [c.up || o === 0, c.up || o === 1], from, to: { p: o, z: 'm', i }, up: c.up, pos: c.pos, why: 'back' }); }
+      else this.move(c, 'g', { why: 'rule' });
+    }
+    if (P.h.length > HAND_MAX) for (const c of yield* this.pick(p, [...P.h], P.h.length - HAND_MAX, P.h.length - HAND_MAX, `Tay chỉ giữ được ${HAND_MAX} lá. Chọn ${P.h.length - HAND_MAX} lá để bỏ`, 'cost')) this.move(c, 'g', { why: 'disc' });
+    if (this.pending.length) yield* this.settle(null);
+    for (const c of this.allField()) { c.mods = c.mods.filter((m) => m.u > this.turn); c.fl = c.fl.filter((f) => f.u > this.turn); }
+  }
+  tribNeed(c, p) { return this.hasHand(c, 'free', p) ? 0 : c.D.lv <= 4 ? 0 : c.D.lv <= 6 ? 1 : 2; }
+  hasHand(c, flag, p) { return c.D.fx.some((e) => e.t === 'flag' && e.flag === flag && (!e.if || this.cond(e.if, p, c))); }
+  tribVal(c) { return this.hasHand(c, 'trib2', c.ctl) && c.up ? 2 : 1; }
+  canNS(c, p) {
+    if (c.D.kind !== 'M' || c.D.sub === 'ritual' || this.P[p].ns >= 1) return false;
+    const n = this.tribNeed(c, p), M = this.mon(p);
+    return n ? M.reduce((s, m) => s + this.tribVal(m), 0) >= n : this.room(p) > 0;
+  }
+  attackers(p) {
+    if (this.turn === 1 || this.P[p].noAtk === this.turn || this.P[p].lockTurn === this.turn) return [];
+    return this.mon(p).filter((c) => c.up && c.pos === 'a' && !this.has(c, 'noatk') && this.atkTargets(c).length > 0);
+  }
+  atkTargets(a) {
+    const opp = this.mon(1 - a.ctl), all = this.has(a, 'all'), max = this.has(a, 'twice') ? 2 : 1;
+    let T = [];
+    if (all && a.hit.length && a.atks > 0 && !a.hit.includes(0)) T = opp.filter((t) => !a.hit.includes(t.u));
+    else if (a.atks >= max) return [];
+    else T = opp;
+    const fresh = a.atks < max;
+    const taunt = T.filter((t) => this.has(t, 'taunt'));
+    let R = taunt.length ? taunt : T.filter((t) => !(this.has(t, 'shy') && opp.length > 1));
+    if (fresh && !(all && a.hit.length)) { if (!opp.length || (this.has(a, 'direct') && !taunt.length)) R = [...R, null]; }
+    return R;
+  }
+  idleActs(p, m1) {
+    const P = this.P[p], A = [];
+    for (const c of P.h) {
+      if (this.canNS(c, p)) { A.push({ k: 'ns', c, tr: this.tribNeed(c, p) }); A.push({ k: 'set', c, tr: this.tribNeed(c, p) }); }
+      if (c.D.kind === 'S' && this.canAct(c, p)) A.push({ k: 'act', c, i: this.actIdx(c) });
+      if (c.D.kind !== 'M' && (c.D.sub === 'field' || this.roomS(p))) A.push({ k: 'sst', c });
+      c.D.fx.forEach((e, i) => { if (e.t === 'hand' && this.canFx(c, i, p)) A.push({ k: 'act', c, i }); });
+    }
+    for (const c of [...P.s, P.f]) {
+      if (!c) continue;
+      if (!c.up) {
+        const e = c.D.fx[this.actIdx(c)], on = e?.on || 'free';
+        const okT = c.D.kind === 'T' && c.ts < this.turn && on === 'free', okS = c.D.kind === 'S' && (c.D.sub !== 'quick' || c.ts < this.turn);
+        if ((okT || okS) && this.canAct(c, p)) A.push({ k: 'act', c, i: this.actIdx(c) });
+      } else c.D.fx.forEach((e, i) => { if (e.t === 'ign' && this.canFx(c, i, p)) A.push({ k: 'act', c, i }); });
+    }
+    for (const c of this.mon(p)) {
+      if (c.up && !this.silenced(c)) c.D.fx.forEach((e, i) => { if ((e.t === 'ign' || (e.t === 'quick' && (!e.on || e.on === 'free'))) && this.canFx(c, i, p)) A.push({ k: 'act', c, i }); });
+      if (c.ts < this.turn && !c.posCh && !c.atks && !this.has(c, 'nopos')) A.push({ k: c.up ? 'pos' : 'flip', c });
+    }
+    for (const c of P.g) c.D.fx.forEach((e, i) => { if (e.t === 'grave' && this.canFx(c, i, p)) A.push({ k: 'act', c, i }); });
+    const att = m1 ? this.attackers(p) : [];
+    if (m1 && this.turn > 1 && att.length) A.push({ k: 'battle' });
+    if (!(m1 && att.some((c) => this.has(c, 'must')))) A.push({ k: 'end' });
+    return A;
+  }
+  *idle(m1) {
+    for (;;) {
+      const p = this.tp, A = this.idleActs(p, m1);
+      const [n] = yield { p, k: 'idle', n: A.length, min: 1, max: 1, acts: A.map((a) => ({ k: a.k, u: a.c?.u, i: a.i, tr: a.tr })), prompt: m1 ? 'Giai đoạn Chính' : 'Giai đoạn Chính 2' };
+      const a = A[n];
+      if (a.k === 'end') return 'end';
+      if (a.k === 'battle') return 'battle';
+      yield* this.doIdle(a, p);
+    }
+  }
+  *doIdle(a, p) {
+    const c = a.c, P = this.P[p];
+    switch (a.k) {
+      case 'act': yield* this.link(c, a.i, p, {}); yield* this.settleChain(); break;
+      case 'sst': this.move(c, c.D.sub === 'field' ? 'f' : 's', { p, up: false, why: 'set' }); break;
+      case 'pos': c.posCh = 1; this.setPos(c, c.pos === 'a' ? 'd' : 'a'); break;
+      case 'flip': c.posCh = 1; this.setPos(c, 'a'); this.emit({ t: 'flip', u: c.u, id: c.id }); this.raise('flip', c); yield* this.settle({ t: 'sum', p, card: c }); break;
+      case 'ns': case 'set': {
+        let need = a.tr; const used = [];
+        while (need > 0) { const [t] = yield* this.pick(p, this.mon(p).filter((m) => !used.includes(m)), 1, 1, `Chọn quái để hiến tế (còn ${need})`, 'cost', c); used.push(t); need -= this.tribVal(t); }
+        for (const t of used) this.move(t, 'g', { why: 'trib' });
+        P.ns++;
+        const up = a.k === 'ns';
+        this.move(c, 'm', { p, up, pos: up ? 'a' : 'd', why: up ? 'ns' : 'set' });
+        if (up) { this.emit({ t: 'sum', u: c.u, id: c.id, p, how: 'ns', boss: c.D.boss }); this.raise('sum', c); this.raise('nsum', c); yield* this.settle({ t: 'sum', p, card: c }); }
+        else yield* this.settle(null);
+        break;
+      }
+    }
+  }
+  /** Chuỗi bắt đầu bằng một lần kích hoạt chủ động, sau đó giải quyết mọi hiệu ứng phát sinh. */
+  *settleChain() {
+    this.ssd = null;
+    yield* this.respond(null);
+    yield* this.resolve(); this.cleanup();
+    yield* this.settle(this.sumWin());
+  }
+  *battlePhase() {
+    const p = this.tp;
+    for (;;) {
+      const L = this.attackers(p); const A = [];
+      for (const c of L) for (const t of this.atkTargets(c)) A.push({ c, t });
+      if (!A.length) return;
+      const must = L.some((c) => this.has(c, 'must') && !c.atks);
+      const [n] = yield { p, k: 'battle', n: A.length + (must ? 0 : 1), min: 1, max: 1, prompt: must ? 'Có quái buộc phải tấn công' : 'Giai đoạn Chiến đấu', atks: A.map((a) => ({ a: a.c.u, t: a.t ? a.t.u : 0 })), stop: !must };
+      if (n === A.length) return;
+      yield* this.attack(A[n].c, A[n].t);
+      const b = this.battle; this.battle = null;
+      if (b?.end) return;
+    }
+  }
+  *attack(a, t) {
+    const p = a.ctl, q = 1 - p;
+    a.atks++; a.hit.push(t ? t.u : 0);
+    this.battle = { a, t, neg: false, end: false };
+    const B = this.battle;
+    for (let r = 0; r < 5; r++) {
+      this.emit({ t: 'atk', a: a.u, d: B.t ? B.t.u : 0, p });
+      if (!r) { this.raise('atk', a); if (B.t?.up) this.raise('atkd', B.t); this.raise('oppAtk', a); }
+      const n0 = this.mon(q).length;
+      yield* this.settle(r ? null : { t: 'atk', p, card: a });
+      if (B.neg || a.z !== 'm' || !a.up || a.ctl !== p || a.pos !== 'a' || this.has(a, 'noatk')) return;
+      const gone = B.t ? B.t.z !== 'm' || B.t.ctl !== q : this.mon(q).length > n0 && n0 === 0;
+      if (!gone) break;
+      // mục tiêu biến mất hoặc có quái mới xuất hiện: được chọn lại
+      a.atks--; a.hit.pop(); const T = this.atkTargets(a);
+      const ch = T.length ? yield* this.opt(p, [...T.map((x) => (x ? 'Tấn công ' + (x.up ? `“${x.D.name}”` : 'quái úp') : 'Tấn công trực tiếp')), 'Dừng tấn công'], 'Mục tiêu đã thay đổi. Chọn lại', a, { re: T.map((x) => (x ? x.u : 0)) }) : 0;
+      a.atks++; if (ch >= T.length) { a.hit.push(-1); return; }
+      B.t = T[ch]; a.hit.push(B.t ? B.t.u : 0);
+    }
+    t = B.t;
+    if (!t) { this.emit({ t: 'hitd', a: a.u, d: 0 }); const n = this.atk(a); if (n) { this.lp(q, -n, 'battle'); this.raise('hurt', a); } yield* this.settle(null); return; }
+    let flipped = false;
+    if (!t.up) { this.setPos(t, 'd'); this.emit({ t: 'flip', u: t.u, id: t.id }); flipped = true; }
+    const A = this.atk(a), D = t.pos === 'a' ? this.atk(t) : this.def(t);
+    this.emit({ t: 'hitd', a: a.u, d: t.u, A, D, pos: t.pos });
+    const nodmg = this.has(a, 'nodmg') || this.has(t, 'nodmg');
+    let killT = false, killA = false;
+    if (t.pos === 'a') {
+      if (A > D) { killT = true; if (!nodmg) { this.lp(q, D - A, 'battle'); this.raise('hurt', a); } }
+      else if (A < D) { killA = true; if (!nodmg) { this.lp(p, A - D, 'battle'); this.raise('hurt', t); } }
+      else if (A > 0) { killT = killA = true; }
+    } else if (A > D) { killT = true; if (this.has(a, 'pierce') && !nodmg) { this.lp(q, D - A, 'battle'); this.raise('hurt', a); } }
+    else if (A < D && !nodmg) this.lp(p, A - D, 'battle');
+    const dt = killT && this.destroy(t, { battle: 1, p }), da = killA && this.destroy(a, { battle: 1, p: q });
+    if (dt && a.z === 'm') this.raise('kill', a);
+    if (da && t.z === 'm') this.raise('kill', t);
+    if (flipped) this.pending.unshift(...t.D.fx.map((e, i) => (e.t === 'flip' ? { c: t, i, p: q, x: { card: t }, flip: 1 } : null)).filter(Boolean));
+    yield* this.settle(null);
+  }
+}
+// hiệu ứng LẬT vẫn chạy dù quái đã bị phá hủy trong đòn đánh lật nó
+const baseTrigOk = Duel.prototype.trigOk;
+Duel.prototype.trigOk = function trigOk(t) {
+  if (t.flip) return !this.chain.some((l) => l.c === t.c && l.i === t.i) && this.canFx(t.c, t.i, t.p, t.x);
+  return baseTrigOk.call(this, t);
+};
+export { condText, isPassive };

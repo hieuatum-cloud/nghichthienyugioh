@@ -1,0 +1,52 @@
+// Âm thanh tổng hợp bằng WebAudio, không dùng file nhạc.
+let ctx = null, out = null, on = localStorage.getItem('nt.mute') !== '1';
+export const soundOn = () => on;
+export function toggleSound() { on = !on; localStorage.setItem('nt.mute', on ? '0' : '1'); if (on) { unlock(); sfx.click(); } return on; }
+export function unlock() {
+  if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; ctx = new C(); const k = ctx.createDynamicsCompressor(); out = ctx.createGain(); out.gain.value = 0.5; out.connect(k); k.connect(ctx.destination); }
+  if (ctx.state === 'suspended') ctx.resume();
+}
+const ok = () => on && ctx && ctx.state === 'running';
+function tone(f, t = 0, d = 0.2, { type = 'sine', v = 0.3, to, a = 0.005 } = {}) {
+  const o = ctx.createOscillator(), g = ctx.createGain(), s = ctx.currentTime + t;
+  o.type = type; o.frequency.setValueAtTime(f, s); if (to) o.frequency.exponentialRampToValueAtTime(to, s + d);
+  g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(v, s + a); g.gain.exponentialRampToValueAtTime(0.0008, s + d);
+  o.connect(g); g.connect(out); o.start(s); o.stop(s + d + 0.02);
+}
+let nb = null;
+function noise(t = 0, d = 0.2, { v = 0.3, f = 1200, to, q = 0.8, type = 'bandpass' } = {}) {
+  if (!nb) { nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const x = nb.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = Math.random() * 2 - 1; }
+  const n = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(), s = ctx.currentTime + t;
+  n.buffer = nb; n.loop = true; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, s); if (to) b.frequency.exponentialRampToValueAtTime(to, s + d);
+  g.gain.setValueAtTime(v, s); g.gain.exponentialRampToValueAtTime(0.0008, s + d); n.connect(b); b.connect(g); g.connect(out); n.start(s, Math.random()); n.stop(s + d + 0.02);
+}
+const pluck = (f, t, v = 0.2) => { tone(f, t, 0.7, { type: 'triangle', v }); tone(f * 2, t, 0.35, { v: v * 0.35 }); };
+const gong = (f, t = 0, v = 0.35, d = 2.4) => { for (const [m, k] of [[1, 1], [1.48, 0.5], [2.09, 0.4], [2.74, 0.25], [3.9, 0.12]]) tone(f * m, t, d / Math.sqrt(m), { v: v * k }); noise(t, 0.12, { v: v * 0.5, f: f * 8 }); };
+const drum = (t = 0, v = 0.6, f = 110) => { tone(f, t, 0.35, { to: f * 0.42, v }); noise(t, 0.05, { v: v * 0.35, f: 900 }); };
+// giọng triệu hồi riêng của 10 trùm
+const BOSS = {
+  oly: () => { noise(0, 0.09, { v: 0.9, f: 5000, q: 0.3 }); noise(0.05, 1.6, { v: 0.6, f: 900, to: 60, q: 0.4 }); [196, 247, 294, 392].forEach((f, i) => tone(f, 0.35 + i * 0.05, 1.4, { type: 'sawtooth', v: 0.09 })); },
+  tc: () => { [0, 0.1, 0.2, 0.28, 0.35, 0.41].forEach((t) => noise(t, 0.05, { v: 0.4, f: 2400, q: 3 })); gong(330, 0.5, 0.35); [523, 587, 659, 784, 880].forEach((f, i) => pluck(f, 0.55 + i * 0.07, 0.16)); },
+  lh: () => { [0, 0.28, 0.56, 0.7, 0.84].forEach((t, i) => drum(t, 0.6, i > 2 ? 150 : 100)); gong(147, 0.98, 0.4, 2.8); },
+  bq: () => { [311, 293, 233, 196].forEach((f, i) => tone(f, i * 0.22, 0.9, { type: 'triangle', v: 0.2, to: f * 0.97 })); noise(0, 1.6, { v: 0.16, f: 400, to: 1800, q: 6 }); },
+  th: () => { gong(98, 0, 0.5, 3); [294, 330, 392, 440, 587].forEach((f, i) => pluck(f, 0.5 + i * 0.09, 0.2)); },
+  dv: () => { [0, 0.16, 0.32, 0.4, 0.48, 0.64].forEach((t) => drum(t, 0.7, 90)); [220, 262, 330].forEach((f) => tone(f, 0.75, 1.3, { type: 'sawtooth', v: 0.1 })); },
+  vm: () => { [392, 392, 392, 523, 659, 784].forEach((f, i) => tone(f, [0, 0.13, 0.26, 0.39, 0.62, 0.85][i], i > 2 ? 0.55 : 0.13, { type: 'sawtooth', v: 0.13 })); drum(1.1, 0.5); },
+  tt: () => { [0, 0.5, 1].forEach((t) => { tone(880, t, 0.06, { type: 'square', v: 0.07 }); tone(660, t + 0.25, 0.06, { type: 'square', v: 0.07 }); }); tone(110, 0, 1.7, { to: 220, v: 0.22 }); tone(113, 0, 1.7, { to: 233, v: 0.22 }); },
+  pm: () => { [0, 0.08, 0.15, 0.21, 0.26, 0.3, 0.34].forEach((t) => noise(t, 0.04, { v: 0.4, f: 3500, q: 2 })); tone(60, 0.3, 1.3, { type: 'sawtooth', v: 0.2, to: 480 }); noise(0.9, 0.7, { v: 0.4, f: 6000, to: 1500, q: 1 }); },
+  mv: () => { noise(0, 0.6, { v: 0.4, f: 300, to: 4000 }); drum(0.55, 0.9, 80); [262, 392, 523, 659].forEach((f, i) => tone(f, 0.6 + i * 0.08, 1.2, { type: 'sawtooth', v: 0.09 })); },
+  c: () => gong(196),
+};
+const S = {
+  click: () => tone(720, 0, 0.05, { type: 'triangle', v: 0.12 }), pick: () => tone(980, 0, 0.07, { type: 'triangle', v: 0.14 }),
+  draw: () => noise(0, 0.13, { v: 0.28, f: 2600, to: 5200, q: 1.2 }), place: () => { noise(0, 0.06, { v: 0.35, f: 700 }); tone(170, 0, 0.09, { v: 0.3 }); },
+  summon: () => { drum(0, 0.5, 130); [440, 660].forEach((f, i) => pluck(f, 0.05 + i * 0.07, 0.15)); }, boss: (k) => (BOSS[k] || BOSS.c)(),
+  act: () => { [587, 784, 988].forEach((f, i) => pluck(f, i * 0.05, 0.13)); }, trap: () => { tone(300, 0, 0.35, { type: 'sawtooth', v: 0.13, to: 120 }); noise(0, 0.18, { v: 0.22, f: 1800 }); }, chain: () => { noise(0, 0.05, { v: 0.35, f: 4200, q: 5 }); tone(520, 0.03, 0.16, { type: 'square', v: 0.06 }); },
+  neg: () => { tone(420, 0, 0.4, { type: 'sawtooth', v: 0.16, to: 70 }); noise(0.02, 0.3, { v: 0.35, f: 3000, to: 300 }); },
+  atk: () => noise(0, 0.26, { v: 0.45, f: 600, to: 3600, q: 1.4 }), hit: () => { drum(0, 0.9, 120); noise(0, 0.2, { v: 0.5, f: 1500, to: 200 }); }, big: () => { drum(0, 1, 90); noise(0, 0.55, { v: 0.6, f: 1100, to: 90, q: 0.4 }); },
+  die: () => { noise(0, 0.32, { v: 0.35, f: 3800, to: 500, q: 0.7 }); }, dmg: () => { tone(200, 0, 0.28, { type: 'square', v: 0.13, to: 70 }); }, heal: () => { [523, 659, 784].forEach((f, i) => tone(f, i * 0.07, 0.4, { v: 0.14 })); }, lp: () => tone(1100, 0, 0.03, { type: 'square', v: 0.03 }),
+  up: () => { tone(400, 0, 0.25, { type: 'triangle', v: 0.17, to: 850 }); }, down: () => { tone(500, 0, 0.28, { type: 'triangle', v: 0.17, to: 210 }); }, flip: () => noise(0, 0.09, { v: 0.3, f: 1500, to: 3200 }), guard: () => { tone(1250, 0, 0.35, { type: 'triangle', v: 0.2 }); tone(1875, 0, 0.25, { v: 0.1 }); }, coin: () => { [1568, 2093].forEach((f, i) => tone(f, i * 0.09, 0.4, { v: 0.14 })); },
+  turn: () => { gong(262, 0, 0.22, 1.3); }, ask: () => { [784, 1047].forEach((f, i) => tone(f, i * 0.1, 0.22, { type: 'triangle', v: 0.15 })); }, emote: () => { tone(660, 0, 0.12, { v: 0.2, to: 990 }); },
+  win: () => { [392, 494, 587, 784, 988, 1175].forEach((f, i) => pluck(f, i * 0.12, 0.24)); gong(196, 0.72, 0.4, 3); }, lose: () => { [392, 349, 311, 233].forEach((f, i) => tone(f, i * 0.28, 0.8, { type: 'triangle', v: 0.22 })); gong(82, 1.1, 0.4, 3); }, join: () => { [523, 784].forEach((f, i) => pluck(f, i * 0.12, 0.2)); }, pause: () => { [440, 330].forEach((f, i) => tone(f, i * 0.18, 0.4, { type: 'triangle', v: 0.18 })); },
+};
+export const sfx = new Proxy({}, { get: (_, k) => (...a) => { if (ok() && S[k]) try { S[k](...a); } catch { /* bỏ qua */ } } });

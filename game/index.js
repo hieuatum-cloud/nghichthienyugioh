@@ -1,0 +1,73 @@
+// Gom toàn bộ lá bài, gán mã, và dựng danh sách từng bộ.
+import oly from './cards/oly.js'; import tc from './cards/tc.js'; import lh from './cards/lh.js'; import bq from './cards/bq.js'; import th from './cards/th.js';
+import dv from './cards/dv.js'; import vm from './cards/vm.js'; import tt from './cards/tt.js'; import pm from './cards/pm.js'; import mv from './cards/mv.js';
+import common from './cards/common.js';
+import { COMMON } from './cards/decks.js';
+import { cardText, KIND } from './dsl.js';
+
+export const SETS = [oly, tc, lh, bq, th, dv, vm, tt, pm, mv];
+export const CARDS = {};
+const byName = {};
+
+// {a:1} trong định nghĩa nghĩa là "thuộc bộ này"
+function resolve(o, key) {
+  if (Array.isArray(o)) return o.map((x) => resolve(x, key));
+  if (o && typeof o === 'object') {
+    const r = {};
+    for (const [k, v] of Object.entries(o)) { if (k === 'a' && v === 1) r.deck = key; else r[k] = resolve(v, key); }
+    return r;
+  }
+  return o;
+}
+function tokens(card) {
+  let n = 0;
+  const walk = (o) => {
+    if (Array.isArray(o)) o.forEach(walk);
+    else if (o && typeof o === 'object') {
+      if (o.op === 'tok') {
+        const id = `k-${card.deck}-${o.k.name}`;
+        CARDS[id] ??= { id, deck: card.deck, kind: 'M', sub: 'token', fx: [], ...o.k };
+        o.id = id; n++;
+      }
+      Object.values(o).forEach(walk);
+    }
+  };
+  walk(card.fx);
+  return n;
+}
+for (const s of [...SETS, common]) {
+  const add = (d, pre) => (d0, i) => {
+    const c = resolve(d0, s.key);
+    c.id = `${s.key}${pre}${String(i + 1).padStart(2, '0')}`; c.deck = s.key;
+    if (byName[c.name]) throw new Error('Trùng tên lá: ' + c.name);
+    byName[c.name] = c; CARDS[c.id] = c; tokens(c);
+    return c.id;
+  };
+  s.mainIds = s.main.map(add(s, ''));
+  s.extraIds = s.extra.map(add(s, 'x'));
+}
+export const DECKLIST = {};
+for (const s of SETS) {
+  const main = [...s.mainIds];
+  for (const [nm, n] of Object.entries(COMMON[s.key])) {
+    if (!byName[nm] || byName[nm].deck !== 'c') throw new Error('Không có lá chung: ' + nm);
+    for (let i = 0; i < n; i++) main.push(byName[nm].id);
+  }
+  DECKLIST[s.key] = { main, extra: s.extraIds };
+}
+export const nameToId = (n) => byName[n]?.id;
+
+export function publicCards() {
+  const cards = {};
+  for (const c of Object.values(CARDS)) {
+    const tx = cardText(c);
+    cards[c.id] = { n: c.name, ic: c.icon, dk: c.deck, k: c.kind, sb: c.sub, kd: KIND(c), tx, fm: tx.map };
+    if (c.kind === 'M') Object.assign(cards[c.id], { at: c.attr, rc: c.race, lv: c.lv, a: c.atk, d: c.def });
+    if (c.bk) cards[c.id].bk = c.bk; if (c.tp) cards[c.id].tp = c.tp;
+    if (c.boss) cards[c.id].boss = 1;
+    if (c.tag || c.tag2) cards[c.id].tg = c.tag2 ? c.tag2.join('/') : c.tag;
+    if (c.cn) cards[c.id].cn = c.cn;
+  }
+  const decks = [...SETS, common].map((s) => ({ key: s.key, name: s.name, boss: byName[s.boss]?.id, motif: s.motif, hue: s.hue, desc: s.desc, style: s.style, diff: s.diff, main: DECKLIST[s.key]?.main, extra: s.extraIds }));
+  return { cards, decks };
+}

@@ -1,0 +1,285 @@
+// Ngôn ngữ mô tả hiệu ứng lá bài.
+// Mỗi hiệu ứng là dữ liệu thuần: engine chạy nó, và phần chữ trên lá bài cũng được sinh ra từ chính nó,
+// nên chữ ghi trên lá luôn khớp với những gì lá thực sự làm.
+
+export const DECKS = {
+  oly: 'Olympus', tc: 'Thiên Cung', lh: 'Lạc Hồng', bq: 'Bách Quỷ', th: 'Tranh Hùng',
+  dv: 'Đại Việt', vm: 'Vương Miện', tt: 'Tâm Trí', pm: 'Phát Minh', mv: 'Đa Vũ Trụ', c: 'Chung',
+};
+
+// ---------- Khai báo hiệu ứng ----------
+export const E = (on, ...rest) => {
+  const o = rest[0] && !rest[0].op ? rest.shift() : {};
+  return { t: on, ...o, ops: rest };
+};
+export const A = (who, atk, def, f = {}, x = {}) => ({ t: 'aura', who, atk, def, f, ...x });
+export const P = (atk, def, side, z, f = {}, x = {}) => ({ t: 'aura', who: 'self', atk, def, per: { side, z, f }, ...x });
+export const PC = (atk, def, x = {}) => ({ t: 'aura', who: 'self', atk, def, perCtr: 1, ...x });
+export const FL = (flag, who = 'self', f = {}, x = {}) => ({ t: 'flag', flag, who, f, ...x });
+export const EQ = (atk, def, ...flags) => [A('eq', atk, def), ...flags.map((g) => FL(g, 'eq'))];
+
+const op = (name, keys) => (...a) => { const o = { op: name }; keys.forEach((k, i) => { if (a[i] !== undefined) o[k] = a[i]; }); return o; };
+export const draw = op('draw', ['n']);
+export const odraw = op('odraw', ['n']);
+export const dmg = op('dmg', ['n']);
+export const dmgP = op('dmgP', ['n', 'side', 'z', 'f']);
+export const heal = op('heal', ['n']);
+export const healP = op('healP', ['n', 'side', 'z', 'f']);
+export const dest = op('dest', ['side', 'z', 'f', 'n']);
+export const destAll = op('destAll', ['side', 'z', 'f']);
+export const destHalf = op('destHalf', []);
+export const bounce = op('bounce', ['side', 'z', 'f', 'n']);
+export const bounceAll = op('bounceAll', ['side', 'z', 'f']);
+export const ban = op('ban', ['side', 'z', 'f', 'n']);
+export const spin = op('spin', ['side', 'z', 'f', 'n']);
+export const find = op('find', ['f', 'n']);
+export const bury = op('bury', ['f', 'n']);
+export const salv = op('salv', ['f', 'n']);
+export const ss = op('ss', ['from', 'f', 'x']);
+export const ssSelf = op('ssSelf', []);
+export const tok = op('tok', ['n', 'k']);
+export const pump = op('pump', ['who', 'atk', 'def', 'dur', 'f']);
+export const half = op('half', ['who', 'dur']);
+export const give = op('give', ['who', 'flag', 'dur', 'f']);
+export const turnPos = op('turnPos', ['side', 'f', 'n']);
+export const hide = op('hide', ['side', 'f', 'n']);
+export const steal = op('steal', ['f']);
+export const neg = op('neg', []);
+export const negAtk = op('negAtk', ['end']);
+export const mill = op('mill', ['n']);
+export const omill = op('omill', ['n']);
+export const odisc = op('odisc', ['n']);
+export const opick = op('opick', []);
+export const disc = op('disc', ['n']);
+export const ctr = op('ctr', ['n']);
+export const setST = op('setST', ['from', 'f']);
+export const fuse = op('fuse', ['from']);
+export const rite = op('rite', ['f']);
+export const eqp = op('eqp', ['from', 'f']);
+export const extraNS = op('extraNS', []);
+export const lock = op('lock', []);
+export const noAtk = op('noAtk', []);
+export const silence = op('silence', ['side', 'f']);
+export const when = op('when', ['c', 'a']);
+export const one = op('one', ['a', 'b']);
+export const coin = op('coin', ['a', 'b']);
+export const maslow = op('maslow', ['brief']);
+
+// ---------- Khai báo lá bài ----------
+const flat = (fx) => fx.flat().filter(Boolean);
+const split = (fx) => { const x = fx.length && fx[fx.length - 1] && !fx[fx.length - 1].t && !Array.isArray(fx[fx.length - 1]) ? fx.pop() : {}; return [flat(fx), x]; };
+export const M = (name, icon, attr, race, lv, atk, def, ...fx) => {
+  const [e, x] = split(fx);
+  return { name, icon, kind: 'M', sub: e.length ? 'effect' : 'normal', attr, race, lv, atk, def, fx: e, ...x };
+};
+export const FU = (name, icon, attr, race, lv, atk, def, mats, ...fx) => {
+  const [e, x] = split(fx);
+  return { name, icon, kind: 'M', sub: 'fusion', attr, race, lv, atk, def, mats, fx: e, ...x };
+};
+export const RI = (...a) => ({ ...M(...a), sub: 'ritual' });
+export const S = (sub, name, icon, ...fx) => { const [e, x] = split(fx); return { name, icon, kind: 'S', sub, fx: e, ...x }; };
+export const T = (sub, name, icon, ...fx) => { const [e, x] = split(fx); return { name, icon, kind: 'T', sub, fx: e, ...x }; };
+
+// ---------- Sinh chữ tiếng Việt ----------
+const SUBS = { equip: 'Trang bị', field: 'Môi trường', continuous: 'Duy trì', quick: 'Tốc chiến', normal: 'Thường', ritual: 'Nghi lễ', counter: 'Phản đòn' };
+const abs = Math.abs;
+const nice = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+export function fText(f = {}) {
+  if (f.nm) return `“${f.nm}”`;
+  let s;
+  if (f.k === 'S') s = 'Phép' + (f.sub ? ' ' + SUBS[f.sub] : '');
+  else if (f.k === 'T') s = 'Bẫy' + (f.sub ? ' ' + SUBS[f.sub] : '');
+  else if (f.k === 'ST') s = 'Phép/Bẫy';
+  else if (f.k === 'any') s = 'lá';
+  else if (f.tk) s = 'quái phụ';
+  else s = 'quái' + (f.sub === 'fusion' ? ' Dung hợp' : f.sub === 'ritual' ? ' Nghi lễ' : '');
+  if (f.deck) s += ` “${DECKS[f.deck]}”`;
+  if (f.tag) s += ` “${f.tag}”`;
+  if (f.race) s += ` tộc ${f.race}`;
+  if (f.attr) s += ` hệ ${f.attr}`;
+  if (f.lv) s += ` Cấp ${f.lv}`;
+  if (f.lvx) s += ` Cấp ${f.lvx} trở xuống`;
+  if (f.lvn) s += ` Cấp ${f.lvn} trở lên`;
+  if (f.ax) s += ` có CÔNG từ ${f.ax} trở xuống`;
+  if (f.an) s += ` có CÔNG từ ${f.an} trở lên`;
+  if (f.up) s += ' đang ngửa';
+  if (f.dn) s += ' đang úp';
+  if (f.df) s += ' ở Thế Thủ';
+  return s;
+}
+const own = { me: ' của bạn', opp: ' của đối thủ', any: '' };
+const zoneT = { m: ' trên sân', s: ' trên sân', ms: ' trên sân', g: ' trong Mộ', h: ' trên tay', d: ' trong bộ bài', x: ' đã bị trục xuất' };
+export function selText(side, z, f = {}, n) {
+  let ff = f;
+  if (!f.k && !f.nm && !f.tk) { if (z === 's') ff = { ...f, k: 'ST' }; if (z === 'ms') ff = { ...f, k: 'any' }; }
+  const where = z === 'm' || z === 's' || z === 'ms' ? (side === 'any' ? zoneT[z] : own[side]) : zoneT[z] + own[side];
+  return (n ? n + ' ' : '') + fText(ff) + where;
+}
+const FROM = { h: 'từ tay', d: 'từ bộ bài', g: 'từ Mộ', x: 'từ vùng trục xuất', hg: 'từ tay hoặc Mộ', hd: 'từ tay hoặc bộ bài', gd: 'từ Mộ hoặc bộ bài', dg: 'từ bộ bài hoặc Mộ' };
+const WHO = {
+  self: () => 'lá này', eq: () => 'quái được trang bị', mine: (f) => `mọi ${fText(f)} của bạn`, opps: (f) => `mọi ${fText(f)} của đối thủ`,
+  all: (f) => `mọi ${fText(f)} trên sân`, others: (f) => `mọi ${fText(f)} khác của bạn`,
+  t: (f) => `1 ${fText(f)} của bạn`, to: (f) => `1 ${fText(f)} của đối thủ`, ta: (f) => `1 ${fText(f)} trên sân`,
+  atker: () => 'quái đang tấn công', summoned: () => 'quái vừa được triệu hồi', last: () => 'quái đó',
+};
+const REF = { atker: 'quái đang tấn công', summoned: 'quái vừa được triệu hồi', battled: 'quái đã chiến đấu với lá này' };
+const who = (w, f) => WHO[w](f || {});
+const stat = (a, d) => {
+  const p = [];
+  if (a && d && a === d) return `${a > 0 ? 'tăng' : 'giảm'} ${abs(a)} CÔNG/THỦ`;
+  if (a) p.push(`${a > 0 ? 'tăng' : 'giảm'} ${abs(a)} CÔNG`);
+  if (d) p.push(`${d > 0 ? 'tăng' : 'giảm'} ${abs(d)} THỦ`);
+  return p.join(', ');
+};
+const DUR = { turn: ' đến hết lượt', perm: ' vĩnh viễn', next: ' đến hết lượt kế tiếp' };
+export const FLAGS = {
+  pierce: 'gây sát thương xuyên Thế Thủ', direct: 'có thể tấn công trực tiếp', twice: 'có thể tấn công 2 lần mỗi lượt',
+  all: 'có thể tấn công mọi quái của đối thủ, mỗi con 1 lần', nobd: 'không bị phá hủy trong chiến đấu',
+  noed: 'không bị hiệu ứng của đối thủ phá hủy', notgt: 'không thể bị hiệu ứng của đối thủ chọn làm mục tiêu',
+  once: 'được bảo vệ khỏi lần phá hủy đầu tiên mỗi lượt', nodmg: 'không khiến bạn mất LP khi chiến đấu',
+  taunt: 'buộc đối thủ phải tấn công nó trước', shy: 'không thể bị tấn công khi bạn còn quái khác',
+  noatk: 'không thể tấn công', must: 'phải tấn công nếu có thể', nopos: 'không thể đổi thế',
+  free: 'có thể được Triệu hồi thường không cần hiến tế', trib2: 'được tính là 2 vật hiến tế khi Triệu hồi thường',
+  rite: 'có thể một mình thay toàn bộ vật hiến tế cho Nghi lễ', wild: 'có thể thay thế 1 nguyên liệu Dung hợp bất kỳ',
+  sil: 'bị vô hiệu hiệu ứng',
+};
+const opsText = (ops) => ops.map(opText).join(', rồi ');
+const refOrSel = (o, verb) => (REF[o.side] ? `${verb} ${REF[o.side]}` : `${verb} ${selText(o.side, o.z, o.f, o.n || 1)}`);
+const OPT = {
+  draw: (o) => `rút ${o.n || 1} lá`,
+  odraw: (o) => `đối thủ rút ${o.n || 1} lá`,
+  dmg: (o) => `gây ${o.n} sát thương cho đối thủ`,
+  dmgP: (o) => `gây ${o.n} sát thương cho mỗi ${selText(o.side, o.z, o.f)} (tối đa 1000)`,
+  heal: (o) => `hồi ${o.n} LP`,
+  healP: (o) => `hồi ${o.n} LP cho mỗi ${selText(o.side, o.z, o.f)}`,
+  dest: (o) => refOrSel(o, 'phá hủy'),
+  destAll: (o) => `phá hủy tất cả ${selText(o.side, o.z, o.f)}`,
+  destHalf: () => 'phá hủy ngẫu nhiên một nửa số quái trên sân (làm tròn lên), tính cả hai bên',
+  bounce: (o) => `trả ${REF[o.side] || selText(o.side, o.z, o.f, o.n || 1)} về tay`,
+  bounceAll: (o) => `trả tất cả ${selText(o.side, o.z, o.f)} về tay`,
+  ban: (o) => (REF[o.side] ? `trục xuất ${REF[o.side]}` : `trục xuất ${selText(o.side, o.z, o.f || (o.z === 'g' ? { k: 'any' } : {}), o.n || 1)}`),
+  spin: (o) => (REF[o.side] ? `xáo ${REF[o.side]} vào bộ bài` : `xáo ${selText(o.side, o.z, o.f, o.n || 1)} vào bộ bài`),
+  find: (o) => `thêm ${o.n || 1} ${fText(o.f)} từ bộ bài lên tay`,
+  bury: (o) => `đưa ${o.n || 1} ${fText(o.f)} từ bộ bài xuống Mộ`,
+  salv: (o) => `đưa ${o.n || 1} ${fText(o.f)} từ Mộ của bạn lên tay`,
+  ss: (o) => { const x = o.x || {}; return `triệu hồi đặc biệt ${x.n || 1} ${fText(o.f)} ${x.side === 'any' ? 'từ Mộ của một trong hai người' : x.side === 'opp' ? 'từ Mộ đối thủ' : FROM[o.from]}${x.sil ? ' (bị vô hiệu hiệu ứng)' : ''}${x.end ? ' (bị phá hủy cuối lượt)' : ''}`; },
+  ssSelf: () => 'triệu hồi đặc biệt lá này',
+  tok: (o) => `triệu hồi đặc biệt ${o.n} quái phụ “${o.k.name}” (Cấp ${o.k.lv || 1}, ${o.k.atk} CÔNG/${o.k.def} THỦ)`,
+  pump: (o) => `${who(o.who, o.f)} ${stat(o.atk, o.def)}${DUR[o.dur || 'turn']}`,
+  half: (o) => `giảm một nửa CÔNG của ${who(o.who)}${DUR[o.dur || 'turn']}`,
+  give: (o) => (o.flag === 'once' ? `${who(o.who, o.f)} được bảo vệ khỏi 1 lần phá hủy${(o.dur || 'turn') === 'turn' ? ' trong lượt này' : ' mỗi lượt' + DUR[o.dur]}` : `${who(o.who, o.f)} ${FLAGS[o.flag]}${DUR[o.dur || 'turn']}`),
+  turnPos: (o) => `đổi thế ${REF[o.side] || selText(o.side, 'm', o.f, o.n || 1)}`,
+  hide: (o) => (o.side === 'self' ? 'úp lá này xuống Thế Thủ' : REF[o.side] ? `úp ${REF[o.side]} xuống Thế Thủ` : `úp ${selText(o.side, 'm', { ...o.f, up: 1 }, o.n || 1)} xuống Thế Thủ`),
+  steal: (o) => `giành quyền điều khiển 1 ${fText(o.f)} của đối thủ đến cuối lượt`,
+  neg: () => 'vô hiệu lần kích hoạt đó và phá hủy lá đó',
+  negAtk: (o) => `vô hiệu đòn tấn công${o.end ? ' và kết thúc Giai đoạn Chiến đấu' : ''}`,
+  mill: (o) => `đưa ${o.n} lá trên cùng bộ bài của bạn xuống Mộ`,
+  omill: (o) => `đưa ${o.n} lá trên cùng bộ bài đối thủ xuống Mộ`,
+  odisc: (o) => `đối thủ bỏ ngẫu nhiên ${o.n || 1} lá trên tay`,
+  opick: () => 'xem tay đối thủ và chọn 1 lá để bỏ xuống Mộ',
+  disc: (o) => `bỏ ${o.n || 1} lá trên tay`,
+  ctr: (o) => `đặt ${o.n || 1} dấu ấn lên lá này`,
+  setST: (o) => `úp 1 ${fText(o.f)} ${FROM[o.from]} lên sân của bạn`,
+  fuse: (o) => `Triệu hồi Dung hợp 1 quái từ Extra Deck, dùng nguyên liệu ${o.from === 'hmg' ? 'trên tay, trên sân, hoặc trục xuất từ Mộ' : 'trên tay hoặc trên sân'}`,
+  rite: (o) => `Triệu hồi Nghi lễ 1 ${fText({ ...o.f, sub: 'ritual' })} từ tay bằng cách hiến tế quái trên tay hoặc sân có tổng Cấp bằng hoặc cao hơn`,
+  eqp: (o) => `trang bị cho lá này 1 ${fText(o.f)} ${FROM[o.from]}`,
+  extraNS: () => 'bạn được Triệu hồi thường thêm 1 lần trong lượt này',
+  lock: () => 'quái của đối thủ không thể tấn công trong lượt kế tiếp của họ',
+  noAtk: () => 'bạn không thể tấn công trong lượt này',
+  silence: (o) => (o.side === 'last' || o.side === 'summoned' ? 'vô hiệu hiệu ứng của quái đó đến hết lượt' : `vô hiệu hiệu ứng của ${selText(o.side, 'm', { ...o.f, up: 1 }, 1)} đến hết lượt`),
+  when: (o) => `nếu ${condText(o.c)} thì ${opsText(o.a)}`,
+  one: (o) => `chọn 1 trong 2: ● ${opsText(o.a)} ● ${opsText(o.b)}`,
+  coin: (o) => `tung đồng xu; ngửa: ${opsText(o.a)}; sấp: ${opsText(o.b)}`,
+  maslow: (o) => o.brief ? 'xây thêm 1 tầng' : 'xây thêm 1 tầng (tối đa 5). Tầng 1 Sinh lý: hồi 800 LP. Tầng 2 An toàn: quái “Tâm Trí” của bạn tăng 800 THỦ đến hết lượt kế tiếp. Tầng 3 Yêu thương: đưa 1 quái “Tâm Trí” từ Mộ lên tay. Tầng 4 Tôn trọng: rút 1 lá. Tầng 5 Thể hiện bản thân: rút 1 lá',
+};
+export const opText = (o) => OPT[o.op](o);
+
+export function condText(c) {
+  if (Array.isArray(c)) return c.map(condText).join(' và ');
+  if (c === 'lpLess') return 'LP của bạn thấp hơn đối thủ';
+  if (c === 'oppMore') return 'đối thủ có nhiều quái hơn bạn';
+  if (c === 'noM') return 'bạn không có quái nào';
+  if (c === 'oppM') return 'đối thủ có quái';
+  if (c === 'duo') return 'bạn có cả quái “DC” và “Marvel” trên sân';
+  if (c === 'alone') return 'đây là quái duy nhất của bạn';
+  if (c === 'eqd') return 'lá này đang được trang bị';
+  if (c.lpMax) return `LP của bạn từ ${c.lpMax} trở xuống`;
+  if (c.ctr) return `tháp đã đủ ${c.ctr} tầng`;
+  if (c.have) { const [s, z, f, n = 1] = c.have; return s === 'opp' ? `đối thủ có từ ${n} ${selText('any', z, f)} trở lên` : n > 1 ? `bạn có từ ${n} ${selText('any', z, f)} trở lên` : `bạn có ${selText('any', z, f)}`; }
+  throw new Error('cond ' + JSON.stringify(c));
+}
+export function costText(e) {
+  const p = [];
+  if (e.lp) p.push(`trả ${e.lp} LP`);
+  if (e.disc) p.push(`bỏ ${e.disc} ${fText(e.discF || { k: 'any' })} trên tay`);
+  if (e.trib) p.push(`hiến tế ${e.trib} ${fText(e.tribF || {})}`);
+  if (e.banG) p.push(`trục xuất ${e.banG} ${fText(e.banF || {})} trong Mộ của bạn`);
+  if (e.ctr) p.push(`gỡ ${e.ctr} dấu ấn khỏi lá này`);
+  if (e.mill) p.push(`đưa ${e.mill} lá trên cùng bộ bài xuống Mộ`);
+  if (e.self === 'trib') p.push('hiến tế lá này');
+  if (e.self === 'gy') p.push('đưa lá này xuống Mộ');
+  if (e.self === 'disc') p.push('bỏ lá này từ tay');
+  if (e.self === 'ban') p.push('trục xuất lá này khỏi Mộ');
+  if (e.noAtk) p.push('từ bỏ tấn công trong lượt này');
+  return p.join(' và ');
+}
+const TRG = {
+  ign: (e, d) => (d.kind === 'M' || d.sub === 'continuous' || d.sub === 'field' || d.sub === 'equip' ? 'Mỗi lượt 1 lần' : ''),
+  quick: () => 'Mỗi lượt 1 lần, trong lượt của bất kỳ ai',
+  hand: () => 'Khi lá này ở trên tay, mỗi lượt 1 lần', hq: () => 'Từ tay, trong lượt của bất kỳ ai',
+  grave: () => 'Khi lá này ở trong Mộ, mỗi lượt 1 lần',
+  sum: () => 'Khi lá này được triệu hồi', nsum: () => 'Khi lá này được Triệu hồi thường', ssum: () => 'Khi lá này được triệu hồi đặc biệt',
+  flip: () => 'LẬT', die: () => 'Khi lá này trên sân bị phá hủy', gy: () => 'Khi lá này bị đưa xuống Mộ',
+  kill: () => 'Khi lá này tiêu diệt quái trong chiến đấu', hurt: () => 'Khi lá này gây sát thương chiến đấu cho đối thủ',
+  atk: () => 'Khi lá này tuyên bố tấn công', atkd: () => 'Khi lá này bị tấn công',
+  eqKill: () => 'Khi quái được trang bị tiêu diệt quái trong chiến đấu', eqHurt: () => 'Khi quái được trang bị gây sát thương chiến đấu cho đối thủ',
+  stby: () => 'Trong Giai đoạn Chuẩn bị của bạn', end: () => 'Cuối lượt của bạn',
+  mySum: (e) => `Khi bạn triệu hồi ${fText(e.f)}`, oppSum: (e) => `Khi đối thủ triệu hồi ${fText(e.f)}`,
+  mySS: (e) => `Khi bạn triệu hồi đặc biệt ${fText(e.f)}`,
+  myDie: (e) => `Khi ${fText(e.f)} khác của bạn bị phá hủy`, oppDie: (e) => `Khi ${fText(e.f)} của đối thủ bị phá hủy`,
+  mySpell: () => 'Khi bạn kích hoạt Phép', myTrap: () => 'Khi bạn kích hoạt Bẫy', oppAtk: () => 'Khi đối thủ tuyên bố tấn công',
+  myHurt: (e) => `Khi ${fText(e.f)} của bạn gây sát thương chiến đấu cho đối thủ`,
+  oppPos: () => 'Khi quái của đối thủ bị đổi thế bởi hiệu ứng', hit: () => 'Khi bạn mất LP',
+};
+const WIN = {
+  atk: () => 'Khi quái của đối thủ tuyên bố tấn công', sum: (e) => `Khi đối thủ triệu hồi ${fText(e.f)}`,
+  chain: (e) => `Khi đối thủ kích hoạt ${e.f && e.f.k === 'S' ? 'Phép' : e.f && e.f.k === 'T' ? 'Bẫy' : e.f && e.f.k === 'ST' ? 'Phép/Bẫy' : e.f && e.f.k === 'M' ? 'hiệu ứng quái' : 'một lá hoặc hiệu ứng'}`,
+  free: () => '', hurtw: () => 'Khi bạn nhận sát thương chiến đấu',
+};
+export const isPassive = (e) => e.t === 'aura' || e.t === 'flag';
+export function fxText(e, d) {
+  const cond = e.if ? condText(e.if) : '';
+  if (e.t === 'aura') {
+    let s = nice(who(e.who, e.f)) + ' ' + stat(e.atk, e.def);
+    if (e.per) s += ` cho mỗi ${selText(e.per.side, e.per.z, e.per.f)}`;
+    if (e.perCtr) s += ' cho mỗi dấu ấn trên lá này';
+    return (cond ? `Nếu ${cond}: ${s.charAt(0).toLowerCase() + s.slice(1)}` : s) + '.';
+  }
+  if (e.t === 'flag') {
+    const s = `${who(e.who, e.f)} ${FLAGS[e.flag]}`;
+    return (cond ? `Nếu ${cond}: ${s}` : nice(s)) + '.';
+  }
+  let head = '';
+  if (e.t === 'act') head = e.on ? WIN[e.on](e) : '';
+  else if ((e.t === 'quick' || e.t === 'hq') && e.on && e.on !== 'free') head = (e.t === 'hq' ? 'Từ tay: ' : 'Mỗi lượt 1 lần: ') + WIN[e.on](e).toLowerCase();
+  else head = TRG[e.t](e, d);
+  if (cond) head += head ? `, nếu ${cond}` : `Chỉ kích hoạt khi ${cond}`;
+  const cost = costText(e);
+  const body = (e.ops.length ? opsText(e.ops) : '');
+  let s = head ? head + ': ' : '';
+  if (cost) s += (s ? cost : nice(cost)) + ' để ' + body;
+  else s += s ? body : nice(body);
+  return s + '.';
+}
+export const KIND = (d) => (d.kind === 'M' ? { normal: 'Quái Thường', effect: 'Quái Hiệu ứng', fusion: 'Quái Dung hợp', ritual: 'Quái Nghi lễ', token: 'Quái Phụ' }[d.sub] : (d.kind === 'S' ? 'Phép ' : 'Bẫy ') + SUBS[d.sub]);
+
+export function cardText(d) {
+  const out = [];
+  if (d.mats) out.push('Nguyên liệu: ' + d.mats.map((m) => (m.nm ? `“${m.nm}”` : `1 ${fText(m)}`)).join(' + ') + (d.contact ? '. Có thể triệu hồi từ Extra Deck bằng cách đưa nguyên liệu trên sân của bạn xuống Mộ, không cần lá Dung hợp' : '') + '.');
+  if (d.sub === 'ritual' && d.kind === 'M') out.push('Chỉ có thể Triệu hồi Nghi lễ.');
+  if (d.sub === 'equip') out.push(`Trang bị cho 1 ${fText(d.eqF || {})} của bạn.`);
+  out.map = {}; // chỉ số hiệu ứng → dòng chữ
+  d.fx.forEach((e, i) => { const t = fxText(e, d); if (t !== '.') { out.map[i] = out.length; out.push(t); } });
+  return out;
+}

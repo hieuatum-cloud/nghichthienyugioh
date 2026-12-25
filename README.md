@@ -1,0 +1,64 @@
+# Nghịch Thiên
+
+Game đấu bài 2 người trên 2 thiết bị. Luật cổ điển, 400 lá bài, 10 bộ dựng sẵn (mỗi bộ 50 lá và 4 quái Dung hợp).
+
+## Đưa lên Vercel
+
+Không cần cài thư viện hay build gì. Cần một tài khoản Vercel và một database Redis (có gói miễn phí).
+
+### Bước 1. Đưa mã nguồn lên GitHub
+1. Vào https://github.com/new, đặt tên (ví dụ `nghich-thien`), chọn **Private**, bấm **Create repository**.
+2. Bấm **uploading an existing file**, kéo **toàn bộ nội dung bên trong** thư mục này vào (các thư mục `api`, `game`, `lib`, `public`... phải nằm ngay ngoài cùng), rồi bấm **Commit changes**.
+
+### Bước 2. Tạo dự án trên Vercel
+1. Vào https://vercel.com/new, chọn repository vừa tạo, bấm **Import**.
+2. Để nguyên mọi thiết lập, bấm **Deploy**.
+
+Trang sẽ mở được ngay, nhưng bấm **Tạo phòng** sẽ báo chưa nối Redis. Làm tiếp bước 3.
+
+### Bước 3. Nối Redis
+1. Trong dự án trên Vercel, mở thẻ **Storage**, bấm **Create Database**, chọn **Upstash**, loại **Redis**.
+2. Chọn vùng **Singapore** cho nhanh, chọn gói **Free**, tạo xong bấm **Connect** vào dự án này. Vercel tự thêm các biến môi trường.
+3. Mở thẻ **Deployments**, bấm dấu **...** ở bản mới nhất, chọn **Redeploy**.
+
+Xong. Mở đường dẫn, tạo phòng, gửi link cho người kia.
+
+*Cách khác nếu quen dùng dòng lệnh: chạy `npx vercel` trong thư mục này rồi làm bước 3.*
+
+## Chạy thử ở máy
+
+Cần Node.js 20 trở lên. Không cần Redis.
+
+```
+npm run dev
+```
+
+Mở `http://localhost:3000`. Điện thoại cùng wifi mở địa chỉ thứ hai mà lệnh in ra. Nếu thử 2 người trên một máy, mở người thứ hai bằng **cửa sổ ẩn danh**, vì game nhớ chỗ ngồi theo trình duyệt.
+
+## Khi một người out
+
+- Quá khoảng 13 giây không có tín hiệu (mất mạng, chuyển tab, tắt màn hình) thì trận tạm dừng và chờ không giới hạn.
+- Mở lại link trên cùng thiết bị và trình duyệt là đấu tiếp đúng chỗ cũ.
+- Phòng không ai đụng tới trong 30 ngày sẽ tự xóa.
+
+## Sửa lá bài
+
+- Lá của từng bộ nằm trong `game/cards/`, 20 lá dùng chung của mỗi bộ nằm trong `game/cards/decks.js`.
+- Chữ hiệu ứng trên lá được sinh tự động từ phần khai báo, nên chữ và luật luôn khớp nhau.
+- Sửa xong chạy: `npm run cards` (cập nhật dữ liệu cho giao diện), `npm test`, và `npm run balance` (cho máy tự đấu để xem tỉ lệ thắng từng bộ).
+- Khi thay đổi làm các trận đang dở không còn đúng, tăng số `ENGINE` trong `game/engine.js`. Các trận cũ sẽ quay về phòng chờ thay vì chạy sai.
+
+## Cấu trúc
+
+| Thư mục | Nội dung |
+|---|---|
+| `game/` | Luật chơi, lá bài, máy tự đấu dùng để kiểm thử |
+| `lib/`, `api/` | Máy chủ: phòng chơi, Redis |
+| `public/` | Giao diện |
+| `test/`, `scripts/` | Kiểm thử, cân bằng, sinh dữ liệu |
+
+## Nguồn và bản quyền
+
+- Biểu tượng: [game-icons.net](https://game-icons.net) (Lorc, Delapouite và cộng sự), giấy phép [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), đã tô màu và phối nền lại.
+- Phông chữ: Grenze Gotisch, Alegreya Sans, giấy phép SIL OFL (xem `public/fonts/`).
+- Tên nhân vật trong bộ **Đại Chiến Đa Vũ Trụ** thuộc về DC và Marvel. Bộ này chỉ nên dùng để chơi riêng với bạn bè, không phát hành rộng hay kiếm tiền. Muốn đổi sang nhân vật tự sáng tạo thì sửa `game/cards/mv.js`.

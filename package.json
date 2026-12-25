@@ -1,0 +1,13 @@
+{
+  "name": "nghich-thien",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "node dev-server.js",
+    "cards": "node scripts/gen-cards.js",
+    "test": "node --test",
+    "balance": "node scripts/balance.js"
+  }
+}

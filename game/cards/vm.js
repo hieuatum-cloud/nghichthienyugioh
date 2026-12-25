@@ -1,0 +1,46 @@
+import { E, A, P, PC, FL, EQ, draw, odraw, dmg, dmgP, heal, healP, dest, destAll, destHalf, bounce, bounceAll, ban, spin, find, bury, salv, ss, ssSelf, tok, pump, half, give, turnPos, hide, steal, neg, negAtk, mill, omill, odisc, opick, disc, ctr, setST, fuse, rite, eqp, extraNS, lock, noAtk, silence, when, one, coin, maslow, M, FU, RI, S, T } from '../dsl.js';
+const a = { a: 1 };
+const LB = { name: 'Lính Bộ Binh', icon: 'roman-shield', atk: 800, def: 1000, lv: 1, attr: 'Thổ', race: 'Chiến Tướng' };
+// Vương Miện Và Lưỡi Gươm: trang bị, đội hình, tấn công nhiều lần.
+export default {
+  key: 'vm', name: 'Vương Miện Và Lưỡi Gươm', boss: 'Napoléon Bonaparte', motif: 'lys', hue: ['#2b2f73', '#ffd76a', '#0d0f2e'],
+  desc: 'Trang bị vũ khí huyền thoại, dàn đội hình rồi tung nhiều đòn liên tiếp.', style: 'Trang bị, đánh áp sát', diff: 1,
+  main: [
+    M('Napoléon Bonaparte', 'cloaked-figure-on-horseback', 'Hỏa', 'Đế Vương', 8, 2900, 2200, E('hand', { trib: 2, tribF: {} }, ssSelf()), P(200, 0, 'me', 'm', { race: 'Chiến Tướng' }), E('ign', give('t', 'twice', 'turn', a)), { boss: 1 }),
+    M('Julius Caesar', 'caesar', 'Quang', 'Đế Vương', 7, 2600, 2300, E('sum', tok(2, LB)), E('ign', { trib: 1, tribF: { tk: 1 } }, dest('opp', 'ms', {}, 1))),
+    M('Alexander Đại Đế', 'cavalry', 'Quang', 'Đế Vương', 7, 2700, 2000, E('kill', pump('self', 300, 0, 'perm')), FL('all')),
+    M('Richard Sư Tử Tâm', 'lion', 'Hỏa', 'Đế Vương', 6, 2300, 2000, E('sum', eqp('gd', { sub: 'equip', k: 'S' }))),
+    M('Leonidas', 'spartan', 'Hỏa', 'Chiến Tướng', 5, 2200, 2100, FL('taunt'), P(200, 0, 'opp', 'm')),
+    M('Nữ Hoàng Elizabeth I', 'crown', 'Quang', 'Đế Vương', 5, 2100, 2300, E('ign', ss('h', { a: 1, k: 'M', lvx: 4 })), A('others', 200, 200, a)),
+    M("Jeanne d'Arc", 'templar-shield', 'Quang', 'Chiến Tướng', 4, 1800, 1600, FL('nobd', 'self', {}, { if: 'eqd' }), E('die', heal(800))),
+    M('Joachim Murat Kỵ Binh', 'saber-and-pistol', 'Phong', 'Chiến Tướng', 4, 1900, 1000, E('hurt', dmg(300))),
+    M('William Wallace', 'broadsword', 'Thổ', 'Chiến Tướng', 4, 1900, 1000),
+    M('El Cid', 'black-knight-helm', 'Thổ', 'Chiến Tướng', 4, 1700, 1700, E('nsum', find({ k: 'S', sub: 'equip' }))),
+    M('Spartacus', 'gladius', 'Hỏa', 'Chiến Tướng', 4, 1800, 1200, E('die', ss('d', { a: 1, k: 'M', lvx: 4, race: 'Chiến Tướng' }))),
+    M('Charlemagne', 'imperial-crown', 'Quang', 'Đế Vương', 5, 2100, 2200, E('sum', salv({ k: 'S', sub: 'equip' }))),
+    M('Leif Erikson Vượt Biển', 'viking-helmet', 'Thủy', 'Chiến Tướng', 4, 1700, 1500, E('sum', draw(1), disc(1))),
+    M('Hiệp Sĩ Đền Thánh', 'visored-helm', 'Quang', 'Chiến Tướng', 3, 1300, 1600, E('sum', give('t', 'once', 'next', a))),
+    M('Lính Ngự Lâm', 'fencer', 'Phong', 'Chiến Tướng', 3, 1500, 1000, E('hand', { if: { have: ['me', 'm', a] } }, ssSelf())),
+    M('Cleopatra Và Đoàn Thuyền', 'cleopatra', 'Thủy', 'Mỹ Nhân', 4, 1500, 1800, E('sum', give('to', 'noatk', 'next')), E('ign', heal(300))),
+    S('equip', 'Thanh Kiếm Excalibur', 'sword-in-stone', EQ(700, 0, 'noed')),
+    S('equip', 'Khiên Tháp La Mã', 'roman-shield', EQ(0, 800, 'nobd')),
+    S('equip', 'Thương Longinus', 'barbed-spear', EQ(500, 0, 'pierce'), E('eqKill', dmg(400))),
+    S('equip', 'Chiến Mã Marengo', 'unicorn', EQ(300, 0, 'twice'), { eqF: { a: 1 } }),
+    S('field', 'Đấu Trường Colosseum', 'coliseum', A('mine', 400, 200, a), E('ign', { disc: 1 }, find({ k: 'S', sub: 'equip' }))),
+    S('normal', 'Lễ Đăng Quang', 'coronation', E('act', find({ a: 1, k: 'M' }), heal(500))),
+    S('quick', 'Đội Hình Phalanx', 'spears', E('act', pump('mine', 300, 500, 'turn', a), give('mine', 'nobd', 'turn', a), draw(1))),
+    S('normal', 'Trận Austerlitz', 'cannon-shot', E('act', { if: 'oppMore' }, dest('opp', 'm', {}, 1), ss('h', { a: 1, k: 'M', lvx: 5 })), { cb: 1 }),
+    T('normal', 'Rút Lui Khỏi Moskva', 'snowing', E('act', { on: 'atk' }, negAtk(1), draw(1))),
+    T('normal', 'Đèo Thermopylae', 'mountain-road', E('act', { on: 'atk' }, dest('atker'))),
+    T('normal', 'Đại Pháo Khai Hỏa', 'cannon', E('act', { on: 'sum', f: { an: 1000 } }, dest('summoned'))),
+    T('counter', 'Đại Hiến Chương Magna Carta', 'wax-seal', E('act', { on: 'chain', f: { k: 'ST' }, lp: 800 }, neg())),
+    T('continuous', 'Bàn Tròn Hiệp Sĩ', 'round-table', E('stby', heal(300)), A('mine', 300, 300, { race: 'Chiến Tướng' }), E('ign', { self: 'gy' }, salv({ k: 'S', sub: 'equip' }))),
+    T('normal', 'Một Trăm Ngày Trở Lại', 'eagle-emblem', E('act', ss('g', a), when('lpLess', [pump('last', 500, 0, 'turn')])), { cb: 1 }),
+  ],
+  extra: [
+    FU('Đại Quân Bất Khả Chiến Bại', 'knight-banner', 'Hỏa', 'Đế Vương', 9, 3200, 2600, [{ a: 1, race: 'Đế Vương' }, { a: 1, race: 'Chiến Tướng' }], FL('twice'), E('ign', eqp('g', { sub: 'equip', k: 'S' }))),
+    FU('Thập Tự Quân', 'templar-heart', 'Quang', 'Chiến Tướng', 7, 2600, 2300, [{ a: 1 }, { a: 1 }], E('sum', dest('opp', 's', {}, 1)), FL('pierce')),
+    FU('Đại Bàng La Mã', 'hawk-emblem', 'Phong', 'Đế Vương', 8, 2800, 2500, [{ a: 1 }, { a: 1 }, {}], E('sum', tok(2, LB)), A('others', 500, 0)),
+    FU('Vua Của Các Kỵ Sĩ', 'crenel-crown', 'Thổ', 'Chiến Tướng', 6, 2600, 2000, [{ a: 1 }, {}], E('sum', eqp('gd', { sub: 'equip', k: 'S' }))),
+  ],
+};

@@ -1,0 +1,46 @@
+import { E, A, P, PC, FL, EQ, draw, odraw, dmg, dmgP, heal, healP, dest, destAll, destHalf, bounce, bounceAll, ban, spin, find, bury, salv, ss, ssSelf, tok, pump, half, give, turnPos, hide, steal, neg, negAtk, mill, omill, odisc, opick, disc, ctr, setST, fuse, rite, eqp, extraNS, lock, noAtk, silence, when, one, coin, maslow, M, FU, RI, S, T } from '../dsl.js';
+const a = { a: 1 };
+const PT = { name: 'Phân Thân', icon: 'monkey', atk: 1000, def: 1000, lv: 2, attr: 'Phong', race: 'Linh Thú' };
+// Đại Náo Thiên Cung: phân thân đầy sân, biến hóa, né hiệu ứng.
+export default {
+  key: 'tc', name: 'Đại Náo Thiên Cung', boss: 'Tề Thiên Đại Thánh', motif: 'cloud', hue: ['#8a2b12', '#ffcf5c', '#3a0f08'],
+  desc: 'Gọi phân thân đầy sân, biến hóa thành thần tướng và né mọi chiêu trò của đối thủ.', style: 'Ra quân nhanh, biến hóa', diff: 2,
+  main: [
+    M('Tề Thiên Đại Thánh', 'monkey', 'Phong', 'Linh Thú', 8, 2900, 2300, FL('notgt'), E('hand', { trib: 2 }, ssSelf()), E('ign', tok(1, PT)), E('atk', pump('self', 300, 0, 'turn')), { boss: 1, bk: 'bo', tp: 'jewel-crown' }),
+    M('Na Tra, Tam Thái Tử', 'fire-ring', 'Hỏa', 'Thần', 6, 2300, 1700, FL('twice'), E('die', heal(500))),
+    M('Nhị Lang Thần Dương Tiễn', 'third-eye', 'Quang', 'Thần', 7, 2600, 2100, E('ign', dest('opp', 'ms', { dn: 1 }, 1)), E('kill', draw(1))),
+    M('Nữ Oa Vá Trời', 'snake-spiral', 'Quang', 'Thần', 6, 2000, 2600, E('ssum', heal(800)), E('nsum', heal(800)), E('ign', salv({ a: 1, k: 'M', lvx: 4 }))),
+    M('Hậu Nghệ Bắn Mặt Trời', 'archer', 'Hỏa', 'Anh Hùng', 4, 1700, 1000, E('sum', dest('opp', 'm', { ax: 1500, up: 1 }, 1))),
+    M('Hằng Nga Cung Trăng', 'night-sky', 'Quang', 'Thần', 3, 1000, 1900, E('sum', find({ a: 1, k: 'M', lvx: 4 }))),
+    M('Trư Bát Giới', 'pig', 'Thủy', 'Yêu', 4, 1800, 1200, E('hurt', heal(500))),
+    M('Sa Tăng Lưu Sa Hà', 'prayer-beads', 'Thủy', 'Yêu', 4, 1400, 2000, FL('taunt'), E('die', draw(1))),
+    M('Đường Tam Tạng', 'monk-face', 'Quang', 'Học Giả', 2, 500, 1500, FL('shy'), E('ign', heal(400)), E('die', ss('d', { a: 1, k: 'M', lvx: 4 }))),
+    M('Bạch Long Mã', 'horse-head', 'Thủy', 'Rồng', 3, 1300, 900, E('hand', { if: { have: ['me', 'm', a] } }, ssSelf())),
+    M('Khỉ Con Hoa Quả Sơn', 'banana-bunch', 'Thổ', 'Linh Thú', 2, 800, 600, E('sum', tok(1, PT))),
+    M('Hồng Hài Nhi', 'fire-breath', 'Hỏa', 'Yêu', 4, 1600, 1000, E('sum', dmg(500))),
+    M('Bạch Cốt Tinh', 'skeleton', 'Ám', 'Yêu', 4, 1500, 1200, E('die', { banG: 1 }, ssSelf())),
+    M('Ngưu Ma Vương', 'bull-horns', 'Thổ', 'Yêu', 5, 2400, 1500, E('sum', turnPos('opp', {}, 1)), FL('pierce')),
+    M('Thiết Phiến Công Chúa', 'wind-hole', 'Phong', 'Yêu', 4, 1500, 1400, E('nsum', bounce('opp', 'm', { ax: 2000, up: 1 }, 1))),
+    M('Bàn Cổ Khai Thiên', 'axe-in-stump', 'Thổ', 'Thần', 7, 2700, 2500, FL('free', 'self', {}, { if: 'oppMore' }), FL('nobd', 'self', {}, { if: 'lpLess' }), { cb: 1 }),
+    S('equip', 'Gậy Như Ý', 'bo', EQ(700, 0, 'pierce')),
+    S('normal', 'Nhổ Lông Hóa Phép', 'feather', E('act', tok(2, PT))),
+    S('normal', 'Bảy Mươi Hai Phép Biến Hóa', 'magic-swirl', E('act', { trib: 1 }, ss('d', { a: 1, k: 'M', lvx: 6 }))),
+    S('quick', 'Cân Đẩu Vân', 'cloud-ring', E('act', give('t', 'direct', 'turn', { ax: 1700 }))),
+    S('normal', 'Bàn Đào Trường Sinh', 'peach', E('act', heal(1000), draw(1))),
+    S('field', 'Thủy Liêm Động', 'waterfall', A('mine', 200, 200, a), A('mine', 300, 0, { tk: 1 }), E('stby', { if: { have: ['me', 'm', { tk: 1 }] } }, heal(300))),
+    S('normal', 'Lò Bát Quái', 'furnace', E('act', { trib: 1 }, dest('opp', 'ms', {}, 1), pump('mine', 300, 0, 'turn', a))),
+    S('normal', 'Kinh Phật Chân Truyền', 'tied-scroll', E('act', find({ a: 1, k: 'M' }))),
+    T('normal', 'Bàn Tay Phật Tổ', 'hand-of-god', E('act', { on: 'atk' }, negAtk(), hide('atker'))),
+    T('normal', 'Kim Cô Siết Chặt', 'crown-of-thorns', E('act', { on: 'sum', f: {} }, half('summoned', 'perm'), silence('summoned'))),
+    T('counter', 'Hỏa Nhãn Kim Tinh', 'burning-eye', E('act', { on: 'chain', f: { k: 'ST' }, disc: 1 }, neg())),
+    T('normal', 'Thế Thân Thuật', 'body-swapping', E('act', { on: 'atk' }, negAtk(), tok(1, PT))),
+    T('continuous', 'Thiên La Địa Võng', 'fishing-net', A('opps', -300, 0), E('ign', { self: 'gy' }, bounce('opp', 'm', { up: 1 }, 1))),
+    T('normal', 'Ngũ Hành Sơn', 'mountains', E('act', { on: 'free' }, give('to', 'noatk', 'perm'), silence('last')), { cb: 1 }),
+  ],
+  extra: [
+    FU('Đấu Chiến Thắng Phật', 'meditation', 'Quang', 'Thần', 9, 3300, 2800, [{ a: 1, lvn: 5 }, { a: 1 }], FL('notgt'), FL('once'), E('ign', tok(1, PT))),
+    FU('Ba Đầu Sáu Tay', 'triple-claws', 'Hỏa', 'Thần', 7, 2600, 2000, [{ a: 1 }, { a: 1 }], FL('all'), E('sum', dmg(500))),
+    FU('Tứ Đại Thiên Vương', 'guards', 'Quang', 'Thần', 8, 2800, 3000, [{ a: 1 }, { a: 1 }, {}], A('others', 400, 400), E('sum', tok(2, PT))),
+    FU('Bình Thiên Ma Vương', 'daemon-skull', 'Ám', 'Yêu', 6, 2500, 1600, [{ race: 'Yêu' }, {}], E('kill', dmg(500)), E('sum', turnPos('opp', {}, 1))),
+  ],
+};
