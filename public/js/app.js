@@ -1,4 +1,4 @@
-import { art, card, deck, decks, esc, face, setArt } from './art.js';
+import { pic, card, deck, decks, esc, face, setArt, stars } from './art.js';
 import { api, ApiError, errText } from './net.js';
 import { Board } from './board.js';
 import { GUIDE } from './text.js';
@@ -14,12 +14,12 @@ addEventListener('pointerdown', unlock, { capture: true }); addEventListener('ke
 // ---------- trang chủ ----------
 function home(code = '') {
   stop(); S = null; board?.destroy(); board = null; document.body.classList.remove('dueling'); history.replaceState(null, '', code ? `/?p=${code}` : '/');
-  const R = Object.entries(store.rooms).sort((a, b) => b[1].at - a[1].at)[0], fan = ['oly', 'dv', 'mv', 'bq', 'tc'].map((k) => deck(k).boss), nm = localStorage.getItem('nt.name') || '';
+  const R = Object.entries(store.rooms).sort((a, b) => b[1].at - a[1].at)[0], fan = ['oly', 'kl', 'dv', 'rg', 'tc'].map((k) => deck(k).boss), nm = localStorage.getItem('nt.name') || '';
   app.innerHTML = `<div class="home"><div class="drum"></div><div><h1 class="logo"><span>Nghịch</span><span>Thiên</span></h1><p class="tag">Rút một lá, đổi cả thiên mệnh.</p>
     <form><label><span>Tên của bạn</span><input class="inp" name="n" maxlength="16" autocomplete="nickname" placeholder="Tên của bạn" value="${esc(nm)}"></label>
     ${code ? `<button class="btn gold" data-a="join">Vào phòng ${esc(code)}</button><button type="button" class="btn plain" data-a="back">Về trang chủ</button>` : `<button type="button" class="btn gold" data-a="create">Tạo phòng</button><div class="join"><input class="inp" name="c" maxlength="5" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Nhập mã phòng" aria-label="Mã phòng"><button class="btn" data-a="join">Vào phòng</button></div>`}</form>
     ${R && !code ? `<div class="resume" style="margin-top:12px"><span>Phòng gần nhất: <b>${R[0]}</b></span><button class="btn sm" data-a="resume">Quay lại</button></div>` : ''}
-    <div class="links"><button class="link" data-a="cards">Xem 400 lá bài</button><button class="link" data-a="guide">Luật chơi</button></div></div>
+    <div class="links"><button class="link" data-a="cards">Xem ${Object.values(ALL.cards).filter((c) => c.sb !== 'token').length} lá bài</button><button class="link" data-a="guide">Luật chơi</button></div></div>
     <div class="fan">${fan.map((id, i) => `<div class="fc" style="--i:${i - 2};--n:${i}">${face(id)}</div>`).join('')}</div></div>`;
   const f = $('form', app), name = () => { const n = f.n.value.trim(); localStorage.setItem('nt.name', n); return n; };
   const enter = async (fn, b) => { b.disabled = true; try { const r = await fn(); store.save(r.code, r.token); open(r.code, r.token); } catch (e) { toast(errText(e.code)); b.disabled = false; } };
@@ -79,7 +79,7 @@ function lobbyHead() {
 function lobby() {
   const w = S.w, P = w.pl[w.me]; S.look = S.look || P.deck || localStorage.getItem('nt.deck') || 'oly'; if (!deck(S.look)) S.look = 'oly';
   if (!$('.lobby')) {
-    modal.innerHTML = ''; app.innerHTML = `<div class="lobby"><header class="lhead"><button class="btn sm plain" data-a="leave">Rời phòng</button><span>Mã phòng <span class="code">${S.code}</span></span><button class="btn sm" data-a="share">Mời bạn</button><div class="who"></div></header><div class="lmain"><div class="decks">${decks().map((d) => `<button class="dk" data-d="${d.key}" style="--a:${d.hue[0]};--k:${d.hue[2]}"><img src="${art(d.boss)}" alt=""><b>${esc(d.name)}</b></button>`).join('')}</div><section class="dinfo"></section></div></div>`;
+    modal.innerHTML = ''; app.innerHTML = `<div class="lobby"><header class="lhead"><button class="btn sm plain" data-a="leave">Rời phòng</button><span>Mã phòng <span class="code">${S.code}</span></span><button class="btn sm" data-a="share">Mời bạn</button><div class="who"></div></header><div class="lmain"><div class="decks">${decks().map((d) => `<button class="dk" data-d="${d.key}" style="--a:${d.hue[0]};--k:${d.hue[2]}">${pic(d.boss)}<b>${esc(d.name)}</b></button>`).join('')}</div><section class="dinfo"></section></div></div>`;
     app.onclick = (e) => { const d = e.target.closest('[data-d]'), a = e.target.closest('[data-a]')?.dataset.a, c = e.target.closest('[data-c]'); if (d || a || c) sfx.click();
       if (d) { if (S.w.pl[S.w.me].ready) return toast('Bấm “Chọn lại” trước khi đổi bộ bài.'); S.look = d.dataset.d; lobby(); } if (c) browse(S.look, c.dataset.c);
       if (a === 'leave') home(); if (a === 'share') share(); if (a === 'view') browse(S.look); if (a === 'guide') guide();
@@ -94,7 +94,14 @@ function full() { if (matchMedia('(pointer: coarse)').matches && document.docume
 // ---------- cửa sổ ----------
 const close = () => { modal.innerHTML = ''; };
 addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (modal.firstChild) close(); else board?.clearPick(); } });
-function guide() { modal.innerHTML = `<div class="mo"><header><h2>Luật chơi</h2><button class="btn sm">Đóng</button></header><div class="guide">${GUIDE}</div></div>`; $('header .btn', modal).onclick = close; }
+function guide() { modal.innerHTML = `<div class="mo"><header><h2>Luật chơi</h2><button class="btn sm">Đóng</button></header><div class="guide">${GUIDE}</div></div>`; $('header .btn', modal).onclick = close; $('[data-a=credits]', modal).onclick = credits; }
+// nguồn từng tranh: giấy phép CC BY / BY-SA yêu cầu ghi tên tác giả
+let CRED = null; const loadCred = async () => (CRED ||= await fetch('art/credits.json').then((r) => r.json()).catch(() => ({})));
+const credLine = (c) => c && `<a href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(c[0])}" target="_blank" rel="noopener">${esc(c[0].replace(/_/g, ' ').replace(/\.[a-z]+$/i, ''))}</a>${c[1] ? `, ${esc(c[1])}` : ''} (${esc(c[2])})`;
+async function credits() {
+  modal.innerHTML = `<div class="mo"><header><h2>Nguồn tranh</h2><button class="btn sm">Đóng</button></header><div class="guide"><div><p>Tranh lá bài lấy từ Wikimedia Commons. Mọi tranh đều đã được cắt khung và chỉnh màu. Vài tranh khủng long được ghép nền phong cảnh từ các ảnh khác trong danh sách này. Các bản chỉnh từ ảnh CC BY-SA được phát hành lại theo đúng giấy phép CC BY-SA của ảnh gốc.</p><ul class="cr"></ul></div></div></div>`; $('header .btn', modal).onclick = close;
+  const C = await loadCred(); const u = $('.cr', modal); if (u) u.innerHTML = Object.entries(C).map(([i, c]) => `<li><b>${esc(card(i)?.n || i)}</b>: ${credLine(c)}</li>`).join('');
+}
 function dialog(t, L) { modal.innerHTML = `<div class="dlg"><div role="dialog" aria-modal="true"><h2>${t}</h2><div style="display:grid;gap:9px"></div></div></div>`; const b = $('.dlg div div', modal); L.forEach(([n, c, f]) => { const x = h(`<button class="btn ${c}">${n}</button>`); x.onclick = () => { close(); f?.(); }; b.append(x); }); $('.dlg', modal).onclick = (e) => { if (e.target.className === 'dlg') close(); }; }
 function menu() {
   const L = [['Đấu tiếp', 'gold'], ['Luật chơi', '', guide], ['Xem bộ bài của tôi', '', () => browse(S.w.pl[S.w.me].deck)], ['Rời phòng, quay lại sau', '', () => dialog('Rời phòng?', [['Ở lại', 'gold'], ['Rời phòng. Trận sẽ tạm dừng chờ tôi', '', () => home()]])]];
@@ -102,7 +109,7 @@ function menu() {
 }
 function browse(key = 'oly', focus) {
   modal.innerHTML = `<div class="mo"><header><div class="tabs">${[...decks(), deck('c')].map((d) => `<button data-k="${d.key}">${esc(d.name)}</button>`).join('')}</div><button class="btn sm" data-x>Đóng</button></header><div class="browse"><div class="grid"></div><section class="detail"></section></div></div>`;
-  const G = $('.grid', modal), show = (id) => { const k = card(id); G.querySelectorAll('.on').forEach((x) => x.classList.remove('on')); G.querySelector(`[data-i="${id}"]`)?.classList.add('on'); $('.detail', modal).innerHTML = `<div class="top"><div class="im"><img src="${art(id)}" alt=""></div><div><h3>${esc(k.n)}</h3><p class="k">${k.kd}${k.k === 'M' ? `, Cấp ${k.lv}` : ''}</p>${k.k === 'M' ? `<p class="k">${k.rc}, hệ ${k.at}${k.tg ? `, ${k.tg}` : ''}</p><p class="num"><span>CÔNG ${k.a}</span> <span>THỦ ${k.d}</span></p>` : ''}</div></div><div class="tx">${k.tx.map((t) => `<p>${esc(t)}</p>`).join('') || '<p class="empty">Quái Thường, không có hiệu ứng.</p>'}</div>`; };
+  const G = $('.grid', modal), show = (id) => { const k = card(id); G.querySelectorAll('.on').forEach((x) => x.classList.remove('on')); G.querySelector(`[data-i="${id}"]`)?.classList.add('on'); $('.detail', modal).innerHTML = `<div class="top"><div class="im">${pic(id)}</div><div><h3>${esc(k.n)}</h3>${k.k === 'M' ? stars(k.lv) : ''}<p class="k">${k.kd}${k.k === 'M' ? `, Cấp ${k.lv}` : ''}</p>${k.k === 'M' ? `<p class="k">${k.rc}, hệ ${k.at}${k.tg ? `, ${k.tg}` : ''}</p><p class="num"><span>CÔNG ${k.a}</span> <span>THỦ ${k.d}</span></p>` : ''}</div></div><div class="tx">${k.tx.map((t) => `<p>${esc(t)}</p>`).join('') || '<p class="empty">Quái Thường, không có hiệu ứng.</p>'}</div><p class="src"></p>`; loadCred().then((C) => { const e = $('.src', modal); if (e && C[id] && G.querySelector('.on')?.dataset.i === id) e.innerHTML = 'Tranh: ' + credLine(C[id]); }); };
   const tab = (k, f) => {
     modal.querySelectorAll('.tabs button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.k === k); if (b.dataset.k === k) b.scrollIntoView({ inline: 'center', block: 'nearest' }); });
     const d = deck(k), n = {}; (d.main || []).forEach((i) => { n[i] = (n[i] || 0) + 1; }); const ids = d.main ? Object.keys(n) : cardsOf('c'), sec = (t, L) => (L.length ? `<h3>${t}</h3>` + L.map((i) => `<button data-i="${i}" aria-label="${esc(card(i).n)}">${face(i)}${n[i] > 1 ? `<span class="x">×${n[i]}</span>` : ''}</button>`).join('') : '');
@@ -114,7 +121,7 @@ let ALL = null; const cardsOf = (k) => Object.keys(ALL.cards).filter((i) => ALL.
 
 // ---------- khởi động ----------
 (async () => {
-  try { const [c, i] = await Promise.all(['cards.json', 'icons.json'].map((f) => fetch(f).then((r) => { if (!r.ok) throw 0; return r.json(); }))); ALL = c; setArt(c, i); } catch { app.innerHTML = '<p class="boot">Không tải được dữ liệu bài. Hãy tải lại trang.</p>'; return; }
+  try { const [c, i, x] = await Promise.all(['cards.json', 'icons.json', 'art/index.json'].map((f) => fetch(f).then((r) => { if (!r.ok) throw 0; return r.json(); }))); ALL = c; setArt(c, i, x); } catch { app.innerHTML = '<p class="boot">Không tải được dữ liệu bài. Hãy tải lại trang.</p>'; return; }
   const code = (new URLSearchParams(location.search).get('p') || '').toUpperCase(), r = store.rooms[code]; if (/^[A-Z2-9]{5}$/.test(code)) r ? open(code, r.t) : home(code); else home();
 })();
 export { ApiError };

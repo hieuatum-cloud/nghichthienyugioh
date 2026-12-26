@@ -8,6 +8,7 @@ export function makeView(G, me) {
     if (c.own !== c.ctl) o.stolen = 1;
     if (see) o.id = c.id;
     if (c.z === 'm' && see) { [o.a, o.d] = c.up ? G.stats(c) : [c.D.atk, c.D.def]; if (c.up) o.fl = G.flags(c); }
+    if (c.dk) o.dk = 1;
     if (c.ctr) o.ct = c.ctr; if (c.eq) o.eq = c.eq;
     return o;
   };

@@ -1,0 +1,46 @@
+import { E, A, P, PC, FL, EQ, draw, odraw, dmg, dmgP, heal, healP, dest, destAll, destHalf, bounce, bounceAll, ban, spin, find, bury, salv, ss, ssSelf, tok, pump, half, give, turnPos, hide, steal, neg, negAtk, mill, omill, odisc, opick, disc, ctr, setST, fuse, rite, eqp, extraNS, lock, noAtk, silence, when, one, coin, maslow, exile, send, horn, loot, flipF, evo, LI, DA, M, FU, RI, S, T } from '../dsl.js';
+const a = { a: 1 };
+const ST = { st: 1 };
+// Hắc Kỳ Hải Tặc: cướp bài từ bộ bài đối thủ, đánh cược bằng đồng xu.
+export default {
+  key: 'ht', name: 'Hắc Kỳ Hải Tặc', boss: 'Râu Đen Edward Teach', motif: 'anchor', hue: ['#1b4a50', '#ffa766', '#08191c'],
+  desc: 'Cướp bài ngay từ bộ bài đối thủ, đánh cược với đồng xu và dùng chính quân của địch.', style: 'Cướp bài, đánh cược', diff: 2,
+  main: [
+    M('Râu Đen Edward Teach', 'pirate-captain', 'Hỏa', 'Hải Tặc', 8, 2800, 2200, E('hand', { trib: 1, tribF: a, if: 'oppM' }, ssSelf()), E('ign', loot(2)), P(200, 0, 'me', 'm', ST), { boss: 1 }),
+    M('Trịnh Nhất Tẩu', 'shooner-sailboat', 'Thủy', 'Hải Tặc', 7, 2500, 2300, E('sum', loot(3)), A('others', 200, 200)),
+    M('Kraken Nuốt Tàu', 'kraken-tentacle', 'Thủy', 'Quái Vật', 7, 2700, 2000, E('sum', bounce('opp', 'ms', {}, 1)), FL('all')),
+    M('Henry Morgan', 'pirate-cannon', 'Hỏa', 'Hải Tặc', 6, 2200, 2000, E('ign', coin([dest('opp', 'ms', {}, 1)], [dmg(400)]))),
+    M('Tàu Ma Người Hà Lan Bay', 'galleon', 'Ám', 'Yêu', 6, 2300, 2200, FL('nobd'), E('hurt', loot(1))),
+    M('Thuyền Trưởng Kidd', 'open-chest', 'Thổ', 'Hải Tặc', 5, 2200, 1700, E('kill', loot(1))),
+    M('Bartholomew Roberts', 'pirate-hat', 'Hỏa', 'Hải Tặc', 5, 2100, 2000, FL('free', 'self', {}, { if: 'oppMore' }), E('atk', pump('self', 200, 0, 'turn'))),
+    M('Anne Bonny', 'crossed-pistols', 'Hỏa', 'Hải Tặc', 4, 1800, 1000, E('hurt', loot(2))),
+    M('Mary Read', 'pirate-coat', 'Phong', 'Hải Tặc', 4, 1600, 1500, E('sum', ss('h', { k: 'M', lvx: 3 }))),
+    M('Calico Jack', 'pirate-flag', 'Phong', 'Hải Tặc', 4, 1700, 1200, E('sum', find({ a: 1, k: 'M', lvx: 4 }))),
+    M('Nàng Tiên Cá Mê Hoặc', 'mermaid', 'Thủy', 'Mỹ Nhân', 4, 1300, 1700, E('sum', { lp: 800 }, steal({ ax: 1800, up: 1 }))),
+    M('Thủy Thủ Ma', 'pirate-skull', 'Ám', 'Yêu', 4, 1600, 1200, E('grave', { banG: 2 }, ssSelf())),
+    M('Hoa Tiêu Say Rượu', 'compass', 'Phong', 'Hải Tặc', 3, 1300, 1300, E('sum', coin([draw(1)], [heal(500)]))),
+    M('Bạch Tuộc Giữ Kho', 'octopus', 'Thủy', 'Linh Thú', 3, 1100, 1900, FL('taunt'), E('die', loot(1))),
+    M('Vẹt Nhiều Chuyện', 'parrot-head', 'Phong', 'Linh Thú', 2, 700, 600, E('sum', loot(1))),
+    M('Cướp Biển Tập Sự', 'pirate-hook', 'Hỏa', 'Hải Tặc', 3, 1400, 900, E('hand', { if: { have: ['me', 'm', a] } }, ssSelf())),
+    S('field', 'Đảo Giấu Vàng', 'island', A('mine', 200, 100, a), A('mine', 400, 0, ST), E('ign', { disc: 1 }, loot(3))),
+    S('normal', 'Bản Đồ Kho Báu', 'treasure-map', E('act', find({ a: 1, k: 'M' }))),
+    S('normal', 'Đột Kích Boong Tàu', 'grapple', E('act', loot(3))),
+    S('normal', 'Rương Vàng Dưới Đáy Biển', 'chest', E('act', draw(2), disc(1))),
+    S('equip', 'Kiếm Cong Thủy Thủ', 'sparkling-sabre', EQ(400, 0), E('eqHurt', loot(1))),
+    S('quick', 'Ống Nhòm Thuyền Trưởng', 'spyglass', E('act', dest('opp', 's', {}, 1), when({ have: ['me', 'm', ST] }, [draw(1)]))),
+    S('normal', 'Rượu Rum Cuối Cùng', 'brandy-bottle', E('act', heal(300), coin([draw(2)], [heal(500)]))),
+    S('normal', 'Tất Tay Với Quỷ Biển', 'rolling-dices', E('act', { lp: 800, if: 'lpLess' }, dest('opp', 'm', {}, 1), coin([dest('opp', 'ms', {}, 1)], [loot(3)])), { cb: 1 }),
+    T('normal', 'Loạt Đại Bác Mạn Tàu', 'field-gun', E('act', { on: 'atk' }, dest('atker'))),
+    T('normal', 'Xoáy Nước Tử Thần', 'whirlpool-shuriken', E('act', { on: 'atk' }, bounce('atker'))),
+    T('normal', 'Đi Ván Tàu', 'shark-jaws', E('act', { on: 'sum', f: { an: 1500 } }, dest('summoned'))),
+    T('counter', 'Luật Của Cướp Biển', 'skull-crossed-bones', E('act', { on: 'chain', f: { k: 'any' }, lp: 1000 }, neg())),
+    T('continuous', 'Cờ Sọ Xương Tung Bay', 'black-flag', A('mine', 200, 0), E('oppDie', { f: {} }, heal(300))),
+    T('normal', 'Lời Nguyền Vàng Aztec', 'aztec-calendar-sun', E('act', ss('g', a), when('lpLess', [loot(2)])), { cb: 1 }),
+  ],
+  extra: [
+    FU('Hạm Đội Hắc Kỳ', 'ship-bow', 'Hỏa', 'Hải Tặc', 9, 3000, 2600, [{ a: 1, lvn: 5 }, { a: 1 }], FL('once'), E('ign', loot(1))),
+    FU('Thủy Quái Leviathan', 'sperm-whale', 'Thủy', 'Quái Vật', 8, 3000, 2400, [{ a: 1 }, { a: 1 }, {}], E('sum', bounceAll('opp', 's')), FL('pierce')),
+    FU('Davy Jones, Chúa Tể Đáy Biển', 'octoman', 'Ám', 'Yêu', 7, 2600, 2300, [{ a: 1 }, { a: 1 }], E('sum', loot(3)), E('kill', loot(1))),
+    FU('Tàu Tốc Chiến', 'caravel', 'Phong', 'Hải Tặc', 6, 2300, 1800, [{ a: 1 }, {}], E('sum', dest('opp', 's', {}, 1)), P(100, 0, 'me', 'm', ST)),
+  ],
+};

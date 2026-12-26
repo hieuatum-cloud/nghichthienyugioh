@@ -4,7 +4,7 @@
 import { CARDS, DECKLIST } from './index.js';
 import { condText, isPassive, opText, FLAGS } from './dsl.js';
 
-export const ENGINE = 1; // tăng số này khi sửa luật hoặc lá bài khiến trận cũ không thể dựng lại
+export const ENGINE = 2; // tăng số này khi sửa luật hoặc lá bài khiến trận cũ không thể dựng lại
 export const START_LP = 8000, HAND = 5, HAND_MAX = 6, ATK_CAP = 5000, FX_DMG_CAP = 1000;
 class Over extends Error {}
 const isRef = (s) => s === 'atker' || s === 'summoned' || s === 'last' || s === 'battled';
@@ -28,10 +28,10 @@ export class Duel {
   rnd() { let t = (this.seed = (this.seed + 0x6d2b79f5) >>> 0); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
   shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
   mk(id, own, z) {
-    const c = { u: this.cards.length + 1, id, D: CARDS[id], own, ctl: own, z, i: 0 };
+    const c = { u: this.cards.length + 1, id, D: CARDS[id], own, orig: own, ctl: own, z, i: 0 };
     this.fresh(c); c.used = {}; this.cards.push(c); return c;
   }
-  fresh(c) { c.up = false; c.pos = 'a'; c.ts = 0; c.atks = 0; c.hit = []; c.posCh = 0; c.ctr = 0; c.eq = 0; c.mods = []; c.fl = []; c.back = 0; c.endKill = 0; c.dmgT = 0; c.dmgN = 0; c.onceT = 0; }
+  fresh(c) { c.up = false; c.pos = 'a'; c.ts = 0; c.atks = 0; c.hit = []; c.posCh = 0; c.ctr = 0; c.eq = 0; c.dk = 0; c.mods = []; c.fl = []; c.back = 0; c.endKill = 0; c.dmgT = 0; c.dmgN = 0; c.onceT = 0; }
 
   // ---------- vòng chạy ----------
   step(ans) {
@@ -62,6 +62,8 @@ export class Duel {
   onField(c) { return c.z === 'm' || c.z === 's' || c.z === 'f'; }
   room(p) { return this.P[p].m.filter((x) => !x).length; }
   roomS(p) { return this.P[p].s.filter((x) => !x).length; }
+  /** Hiệu ứng e có thuộc mặt đang ngửa (sáng/tối) của lá không? */
+  faceOk(c, e) { return !e.face || (e.face === 'd') === !!c.dk; }
   silenced(c) { return c.z === 'm' && c.fl.some((f) => f.f === 'sil'); }
 
   match(c, f = {}, raw) {
@@ -80,6 +82,9 @@ export class Duel {
     if (f.dn && c.up) return false;
     if (f.tk && d.sub !== 'token') return false;
     if (f.nt && d.sub === 'token') return false;
+    if (f.cu && !c.fl.some((x) => x.f === 'curse')) return false;
+    if (f.st && c.orig === c.own) return false;
+    if (f.du && !d.dk) return false;
     const atk = f.ax || f.an ? (raw || !this.onField(c) ? d.atk : this.atk(c)) : 0;
     if (f.ax && !(atk <= f.ax)) return false;
     if (f.an && !(atk >= f.an)) return false;
@@ -132,9 +137,9 @@ export class Duel {
     }
     return this.match(c, e.f, true);
   }
-  *passives(type) { for (const s of this.live()) { if (this.silenced(s)) continue; for (const e of s.D.fx) if (e.t === type) yield [s, e]; } }
+  *passives(type) { for (const s of this.live()) { if (this.silenced(s)) continue; for (const e of s.D.fx) if (e.t === type && this.faceOk(s, e)) yield [s, e]; } }
   stats(c) {
-    let a = c.D.atk, d = c.D.def;
+    let [a, d] = c.dk ? c.D.dk : [c.D.atk, c.D.def];
     if (c.z !== 'm' || !c.up) return [a, d];
     for (const [s, e] of this.passives('aura')) {
       if (!this.applies(s, e, c) || (e.if && !this.cond(e.if, s.ctl, s))) continue;
@@ -168,7 +173,7 @@ export class Duel {
   move(c, z, o = {}) {
     const from = { p: this.onField(c) ? c.ctl : c.own, z: c.z, i: c.i };
     const wasField = this.onField(c), wasUp = c.up, wasM = c.z === 'm';
-    this.detach(c);
+    this.detach(c); if (o.take !== undefined) c.own = c.ctl = o.take; // cướp bài: đổi chủ hẳn
     const leaving = wasField && !(z === 'm' || z === 's' || z === 'f');
     if (leaving) { this.fresh(c); }
     if (z === 'm' || z === 's' || z === 'f') {
@@ -232,16 +237,17 @@ export class Duel {
   mod(c, m) { c.mods.push(m); const [a, d] = this.stats(c); this.emit({ t: 'stat', u: c.u, a, d, n: m.h ? -1 : (m.a || m.d) }); }
   until(dur) { return dur === 'perm' ? 1e9 : dur === 'next' ? this.turn + 1 : this.turn; }
   flag(c, f, dur) { c.fl.push({ f, u: this.until(dur) }); this.emit({ t: 'flag', u: c.u, f }); }
-  setPos(c, pos, up = true) { c.pos = pos; c.up = up; this.emit({ t: 'pos', u: c.u, pos, up, id: c.id, vis: [0, 1].map((v) => up || c.ctl === v) }); if (!up) { this.dropEquips(c); c.mods = []; c.fl = []; } }
+  setPos(c, pos, up = true) { c.pos = pos; c.up = up; this.emit({ t: 'pos', u: c.u, pos, up, id: c.id, vis: [0, 1].map((v) => up || c.ctl === v) }); if (!up) { this.dropEquips(c); c.mods = []; c.fl = []; c.dk = 0; } }
 
   // ---------- hiệu ứng kích hoạt theo sự kiện ----------
   raise(type, card, x = {}) {
-    const self = { sum: 1, nsum: 1, ssum: 1, flip: 1, die: 1, gy: 1, kill: 1, hurt: 1, atk: 1, atkd: 1 };
+    const self = { sum: 1, nsum: 1, ssum: 1, flip: 1, die: 1, gy: 1, kill: 1, hurt: 1, atk: 1, atkd: 1, evod: 1, turnD: 1, turnL: 1 };
     const add = (c, i, p) => this.pending.push({ c, i, p, x: { ...x, card } });
-    if (self[type]) { card.D.fx.forEach((e, i) => { if (e.t === type && !this.silenced(card)) add(card, i, type === 'die' ? x.p : card.ctl); }); }
+    if (self[type]) { card.D.fx.forEach((e, i) => { if (e.t === type && !this.silenced(card) && this.faceOk(card, e)) add(card, i, type === 'die' ? x.p : card.ctl); }); }
     for (const c of this.live()) {
       if (this.silenced(c)) continue;
       c.D.fx.forEach((e, i) => {
+        if (!this.faceOk(c, e)) return;
         if (self[e.t] || e.t !== type) { if (!((type === 'kill' && e.t === 'eqKill') || (type === 'hurt' && (e.t === 'eqHurt' || e.t === 'myHurt')) || (type === 'sum' && (e.t === 'mySum' || e.t === 'oppSum')) || (type === 'ssum' && e.t === 'mySS'))) return; }
         const p = c.ctl;
         if (e.t === 'eqKill' || e.t === 'eqHurt') { if (c.eq !== card.u) return; }
@@ -288,12 +294,14 @@ export class Duel {
   }
   whoTargets(o, p, c) {
     const f = o.f || {};
-    if (o.who === 't') return this.sel(p, 'me', 'm', { ...f, up: 1 });
+    if (o.who === 't') return this.sel(p, 'me', 'm', { ...f, up: 1 }).filter((t) => (o.op === 'evo' ? this.evoPool(t, p, o.n).length : o.op === 'flipF' ? t.D.dk : true));
     if (o.who === 'to') return this.sel(p, 'opp', 'm', { ...f, up: 1 }).filter((t) => !this.has(t, 'notgt'));
     if (o.who === 'ta') return this.sel(p, 'any', 'm', { ...f, up: 1 }).filter((t) => t.ctl === p || !this.has(t, 'notgt'));
     return null;
   }
   ssable(c, p) { return c.D.kind === 'M' && c.D.sub !== 'token' && ((c.D.sub !== 'ritual' && c.D.sub !== 'fusion') || c.proper); }
+  /** Các quái mà m có thể tiến hóa thành. */
+  evoPool(m, p, n) { return this.zone(p, 'hd').filter((y) => y !== m && y.D.kind === 'M' && y.D.deck === m.D.deck && this.ssable(y, p) && y.D.lv > m.D.lv && y.D.lv <= m.D.lv + n); }
   /** Hiệu ứng o có làm được gì không (dùng để biết có cho kích hoạt)? free = số ô quái sẽ trống thêm sau khi trả giá. */
   can(o, p, c, x, free = 0) {
     const P = this.P[p], O = this.P[1 - p];
@@ -326,6 +334,10 @@ export class Duel {
       case 'eqp': return this.roomS(p) > 0 && this.zone(p, o.from).some((y) => this.match(y, o.f));
       case 'one': return this.can(o.a[0], p, c, x, free) || this.can(o.b[0], p, c, x, free);
       case 'maslow': return c.ctr < 5;
+      case 'send': return P.d.some((y) => this.match(y, o.f));
+      case 'loot': return O.d.length > 0;
+      case 'evo': return o.who === 't' ? this.whoTargets(o, p, c).length > 0 : c.z === 'm' && this.evoPool(c, p, o.n).length > 0;
+      case 'flipF': return o.who === 't' ? this.whoTargets(o, p, c).length > 0 : o.who === 'self' ? c.z === 'm' : this.sel(p, 'me', 'm', { ...o.f, up: 1, du: 1 }).length > 0;
       case 'noAtk': return P.attacked !== this.turn;
       default: return true;
     }
@@ -338,6 +350,7 @@ export class Duel {
   /** Có thể kích hoạt hiệu ứng thứ i của lá c không? */
   canFx(c, i, p, x) {
     const e = c.D.fx[i];
+    if (!this.faceOk(c, e)) return false;
     if (e.t !== 'act' && this.used(p, c, i)) return false; // Phép/Bẫy không giới hạn, hiệu ứng khác 1 lần/lượt theo tên lá
     if (e.if && !this.cond(e.if, p, c)) return false;
     if (!this.costOk(c, e, p)) return false;
@@ -429,7 +442,7 @@ export class Duel {
   }
   optional(e) {
     if (e.lp || e.disc || e.trib || e.banG || e.self || e.mill) return true;
-    const auto = { draw: 1, dmg: 1, dmgP: 1, heal: 1, healP: 1, pump: 1, ctr: 1, maslow: 1, omill: 1, odisc: 1, opick: 1, find: 1, half: 1, give: 1, salv: 1, tok: 1, when: 1, ssSelf: 1, extraNS: 1, setST: 1, turnPos: 0 };
+    const auto = { draw: 1, dmg: 1, dmgP: 1, heal: 1, healP: 1, pump: 1, ctr: 1, maslow: 1, omill: 1, odisc: 1, opick: 1, find: 1, half: 1, give: 1, salv: 1, tok: 1, when: 1, ssSelf: 1, extraNS: 1, setST: 1, turnPos: 0, exile: 1, send: 1, horn: 1, loot: 1, flipF: 1 };
     return !e.ops.every((o) => auto[o.op]);
   }
   /** Đưa một hiệu ứng lên chuỗi: lật lá, trả giá, chọn mục tiêu. */
@@ -461,7 +474,7 @@ export class Duel {
       if (['dest', 'bounce', 'ban', 'spin', 'turnPos', 'hide', 'silence', 'steal'].includes(o.op) && !isRef(o.side) && o.side !== 'self' && !(o.z === 'h' || o.z === 'd')) {
         T = this.targets({ z: 'm', side: 'opp', ...o }, p, c, L.x);
         if (o.op === 'turnPos' || o.op === 'silence' || o.op === 'hide') T = T.filter((t) => t.up && !(o.op === 'hide' && t.D.sub === 'token'));
-      } else if (['pump', 'half', 'give'].includes(o.op)) { T = this.whoTargets(o, p, c); hint = o.who === 't' ? 'buff' : 'kill'; }
+      } else if (['pump', 'half', 'give', 'evo', 'flipF'].includes(o.op)) { T = this.whoTargets(o, p, c); hint = o.who === 't' ? 'buff' : 'kill'; }
       if (T) {
         txt = opText(o); T = T.filter((t) => !L.tg.some((g) => g?.includes(t)) || T.length === 1);
         L.tg[k] = yield* this.pick(p, T, o.n || 1, o.n || 1, 'Chọn mục tiêu: ' + txt, hint, c);
@@ -581,6 +594,18 @@ export class Duel {
       } break;
       case 'setST': { if (!this.roomS(p)) break; const [t] = yield* this.pick(p, this.zone(p, o.from).filter((y) => this.match(y, o.f)), 1, 1, 'Chọn lá để úp lên sân', 'good', c); if (t) { const fd = t.z === 'd'; this.move(t, 's', { p, up: false, why: 'set' }); if (fd) this.shuffle(P.d); } break; }
       case 'eqp': { if (c.z !== 'm' || !this.roomS(p)) break; const [t] = yield* this.pick(p, this.zone(p, o.from).filter((y) => this.match(y, o.f)), 1, 1, 'Chọn Phép Trang bị', 'good', c); if (t) { const fd = t.z === 'd'; this.move(t, 's', { p, up: true, why: 'act' }); t.eq = c.u; this.emit({ t: 'eq', u: t.u, to: c.u }); if (fd) this.shuffle(P.d); } break; }
+      case 'exile': if (c.z === 'g') this.move(c, 'x', { why: 'ban' }); break;
+      case 'send': { const T = yield* this.pick(p, P.d.filter((y) => this.match(y, o.f)), 1, 1, 'Chọn lá từ bộ bài để trục xuất', 'bury', c); for (const t of T) this.move(t, 'x', { why: 'ban' }); this.shuffle(P.d); break; }
+      case 'horn': if (this.onField(c)) {
+        c.ctr++; this.emit({ t: 'ctr', u: c.u, n: c.ctr });
+        if (c.ctr >= o.n) { c.ctr = 0; this.emit({ t: 'ctr', u: c.u, n: 0 }); this.emit({ t: 'horn', p }); yield* this.run({ op: 'ss', from: 'x', f: o.f, x: { n: 3 } }, L); }
+      } break;
+      case 'loot': { const D = this.P[q].d, [t] = yield* this.pick(p, D.slice(-o.n).reverse(), 1, 1, 'Bộ bài đối thủ. Chọn 1 lá để cướp', 'good', c); if (t) this.move(t, 'h', { take: p, reveal: 1, why: 'loot' }); break; }
+      case 'flipF': for (const t of this.whom(o, L, tg)) if (t.D.dk) {
+        t.dk = t.dk ? 0 : 1; const [a, d] = this.stats(t); this.emit({ t: 'face', u: t.u, dk: t.dk, a, d }); this.raise(t.dk ? 'turnD' : 'turnL', t);
+      } break;
+      case 'evo': { const m = o.who === 't' ? alive[0] : c; if (!m || m.z !== 'm' || m.ctl !== p) break; const [t] = yield* this.pick(p, this.evoPool(m, p, o.n), 1, 1, `“${m.D.name}” tiến hóa thành`, 'good', c); if (!t) break;
+        const fd = t.z === 'd'; this.move(m, 'g', { why: 'trib' }); this.emit({ t: 'evo', p }); yield* this.summon(t, p); if (fd) this.shuffle(P.d); this.raise('evod', t); break; }
       case 'extraNS': P.ns -= 1; break;
       case 'lock': this.P[q].lockTurn = this.tp === q ? this.turn + 2 : this.turn + 1; this.emit({ t: 'lock', p: q }); break;
       case 'noAtk': P.noAtk = this.turn; break;
@@ -698,7 +723,8 @@ export class Duel {
     this.emit({ t: 'turn', p, turn: this.turn });
     this.setPhase('draw');
     if (this.turn > 1) this.drawN(p, 1);
-    this.setPhase('stby'); this.raise('stby'); yield* this.settle(null);
+    this.setPhase('stby'); for (const m of this.mon(p)) if (m.fl.some((f) => f.f === 'curse')) this.mod(m, { a: -300, d: 0, u: this.until('perm') });
+    this.raise('stby'); yield* this.settle(null);
     this.setPhase('m1');
     let next = yield* this.idle(true);
     if (next === 'battle') {

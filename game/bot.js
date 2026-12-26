@@ -22,12 +22,15 @@ export function botAnswer(G, rnd) {
       case 'tok': return 4 * op.n; case 'setST': return 8; case 'fuse': case 'rite': return 28; case 'eqp': return 8;
       case 'pump': if (op.who === 'atker' || op.who === 'to' || op.who === 'opps') return 5; if (op.dur === 'perm') return 3; return canHit && pot && opps.length ? 5 : G.battle ? 6 : 0.5;
       case 'half': return op.who === 'self' ? -3 : canHit || G.battle || op.dur === 'perm' ? 8 : 3;
-      case 'give': if (op.flag === 'direct') return canHit ? best(mine.filter((m) => G.match(m, op.f || {})), mv) / 90 * (opps.length ? 1 : 0) : 0; if (op.flag === 'must') return oMax && best(mine, mv) > oMax ? 6 : 0.2; if (op.flag === 'twice') return canHit ? 8 : 0; if (op.who === 'to' || op.who === 'atker' || op.who === 'summoned') return 7; return 2;
+      case 'give': if (op.flag === 'curse') return op.who === 'opps' ? 5 * opps.length : 6; if (op.flag === 'direct') return canHit ? best(mine.filter((m) => G.match(m, op.f || {})), mv) / 90 * (opps.length ? 1 : 0) : 0; if (op.flag === 'must') return oMax && best(mine, mv) > oMax ? 6 : 0.2; if (op.flag === 'twice') return canHit ? 8 : 0; if (op.who === 'to' || op.who === 'atker' || op.who === 'summoned') return 7; return 2;
       case 'turnPos': return 4; case 'hide': return 7;
       case 'steal': return best(opps.filter((t) => !G.has(t, 'notgt') && G.match(t, op.f || {})), mv) / 90 + (canHit ? 3 : -8);
       case 'neg': { const l = G.chain[G.chain.length - 1]; return l ? 11 : 0; }
       case 'negAtk': return G.battle ? mv(G.battle.a) / 130 : 0;
       case 'odisc': return 7; case 'opick': return 9; case 'disc': return -5; case 'mill': return 1; case 'omill': return 1; case 'ctr': return 3; case 'maslow': return 8;
+      case 'exile': return 2; case 'send': return 4; case 'horn': return 4 + Math.min(3, G.sel(p, 'me', 'x', op.f).length) * 2; case 'loot': return 8;
+      case 'evo': { const m = op.who === 't' ? G.whoTargets(op, p, c) : [c]; return Math.max(-2, ...m.map((y) => (Math.max(0, ...G.evoPool(y, p, op.n).map((z) => z.D.atk)) - y.D.atk) / 100 + 4)); }
+      case 'flipF': { const T = op.who === 'self' ? [c] : op.who === 't' ? G.whoTargets(op, p, c) : G.sel(p, 'me', 'm', { du: 1, up: 1 }); const gain = (y) => ((y.dk ? -1 : 1) * (y.D.dk[0] - y.D.atk)) / 100, atkT = G.phase === 'm1' && G.tp === p && G.turn > 1; const L = T.map((y) => (y.pos === 'a' && atkT ? gain(y) : -gain(y) * 0.4) + (y.dk ? 0 : 2)); return op.who === 't' ? Math.max(0, ...L) : L.reduce((s, y) => s + y, 0); }
       case 'extraNS': return G.P[p].h.some((h) => h.D.kind === 'M' && h.D.lv <= 4) ? 4 : -4;
       case 'lock': return opps.length ? 5 + oMax / 400 : 0; case 'silence': return 3; case 'noAtk': return canHit ? -pot / 3 : 0;
       case 'when': return G.cond(op.c, p, c) ? op.a.reduce((s, y) => s + V(y, c, x), 0) : 0;

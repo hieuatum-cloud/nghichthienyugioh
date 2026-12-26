@@ -1,4 +1,4 @@
-// Cho máy tự đấu giữa 10 bộ để xem tỉ lệ thắng, chạy song song trên các nhân CPU.
+// Cho máy tự đấu giữa các bộ để xem tỉ lệ thắng, chạy song song trên các nhân CPU.
 // npm run balance -- [số trận mỗi cặp]   (MU=1: bảng từng cặp, CARDS=1: lá chưa từng dùng, TOP=oly,tc: tỉ lệ thắng theo lá)
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import os from 'node:os';
@@ -28,7 +28,7 @@ if (!isMainThread) parentPort.postMessage(run(workerData));
 else {
   const N = +process.argv[2] || 40, of = Math.max(1, Math.min(PAIRS.length, os.availableParallelism() - 1)), t0 = Date.now(), base = +process.env.SEED || 0;
   const parts = await Promise.all(Array.from({ length: of }, (_, part) => new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: { part, of, N, base } }); w.on('message', ok); w.on('error', no); })));
-  const W = Array(10).fill(0), G = Array(10).fill(0), MU = {}, why = {}, cards = {}; let first = 0, turns = 0, steps = 0, stuck = 0, total = 0;
+  const W = K.map(() => 0), G = K.map(() => 0), MU = {}, why = {}, cards = {}; let first = 0, turns = 0, steps = 0, stuck = 0, total = 0;
   for (const p of parts) {
     for (const [i, j, w, f, t, s, y] of p.games) { if (w < 0) { stuck++; continue; } total++; G[i]++; G[j]++; W[w ? j : i]++; (MU[`${K[i]}-${K[j]}`] ??= [0, 0])[w]++; if (w === f) first++; turns += t; steps += s; why[y] = (why[y] || 0) + 1; }
     for (const [id, [a, b]] of Object.entries(p.cards)) { const c = (cards[id] ??= [0, 0]); c[0] += a; c[1] += b; }

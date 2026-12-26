@@ -1,6 +1,6 @@
 # Nghịch Thiên
 
-Game đấu bài 2 người trên 2 thiết bị. Luật cổ điển, 400 lá bài, 10 bộ dựng sẵn (mỗi bộ 50 lá và 4 quái Dung hợp).
+Game đấu bài 2 người trên 2 thiết bị. Luật cổ điển, 570 lá bài, 15 bộ dựng sẵn (mỗi bộ 50 lá và 4 quái Dung hợp).
 
 ## Đưa lên Vercel
 
@@ -24,6 +24,10 @@ Trang sẽ mở được ngay, nhưng bấm **Tạo phòng** sẽ báo chưa n�
 Xong. Mở đường dẫn, tạo phòng, gửi link cho người kia.
 
 *Cách khác nếu quen dùng dòng lệnh: chạy `npx vercel` trong thư mục này rồi làm bước 3.*
+
+## Cập nhật phiên bản mới
+
+Mở repository trên GitHub, bấm **Add file → Upload files**, kéo toàn bộ nội dung bên trong thư mục mới vào rồi **Commit changes**. File trùng tên sẽ được ghi đè, Vercel tự deploy lại sau 1-2 phút. Không cần làm gì với Redis.
 
 ## Chạy thử ở máy
 
@@ -59,6 +63,7 @@ Mở `http://localhost:3000`. Điện thoại cùng wifi mở địa chỉ thứ
 
 ## Nguồn và bản quyền
 
-- Biểu tượng: [game-icons.net](https://game-icons.net) (Lorc, Delapouite và cộng sự), giấy phép [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), đã tô màu và phối nền lại.
+- Tranh lá bài: Wikimedia Commons, đã cắt khung và chỉnh màu. Tác giả và giấy phép của từng tranh nằm trong `public/art/credits.json`, xem được trong game ở mục Luật chơi → Nguồn. Bản chỉnh từ ảnh CC BY-SA giữ nguyên giấy phép CC BY-SA. **Không xóa phần ghi nguồn này.**
+- Biểu tượng dự phòng: [game-icons.net](https://game-icons.net) (Lorc, Delapouite và cộng sự), giấy phép [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), đã tô màu và phối nền lại.
 - Phông chữ: Grenze Gotisch, Alegreya Sans, giấy phép SIL OFL (xem `public/fonts/`).
 - Tên nhân vật trong bộ **Đại Chiến Đa Vũ Trụ** thuộc về DC và Marvel. Bộ này chỉ nên dùng để chơi riêng với bạn bè, không phát hành rộng hay kiếm tiền. Muốn đổi sang nhân vật tự sáng tạo thì sửa `game/cards/mv.js`.

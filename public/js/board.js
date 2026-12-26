@@ -1,5 +1,5 @@
 // Bàn đấu: vẽ quân bài, phát lại diễn biến và nhận thao tác của người chơi.
-import { art, card, deck, esc, face, motifSvg } from './art.js';
+import { pic, card, deck, esc, face, motifSvg, stars } from './art.js';
 import { sfx } from './sfx.js';
 import * as fx from './fx.js';
 import { FLAG_TEXT, PHASES } from './text.js';
@@ -85,9 +85,10 @@ export class Board {
     const { c, z, me } = L, show = c.id && (c.up || (me && (z === 'm' || z === 's'))), mset = show && !c.up;
     const key = `${show ? c.id : '-'}`; if (el.dataset.f !== key) { el.dataset.f = key; el.firstChild.innerHTML = `<span class="back"></span>${show ? face(c.id) : ''}`; el.setAttribute('aria-label', show ? card(c.id).n : 'Lá úp'); }
     const fld = z === 'm' || z === 's' || z === 'f';
-    el.className = `card ${z === 'h' ? 'hand' : ''} ${fld ? 'fld' : ''} ${z === 'm' && c.ps === 'd' ? 'd' : ''} ${mset ? 'mset' : ''}`;
+    el.className = `card ${z === 'h' ? 'hand' : ''} ${fld ? 'fld' : ''} ${z === 'm' && c.ps === 'd' ? 'd' : ''} ${mset ? 'mset' : ''} ${c.dk ? 'dark' : ''}`;
     let x = '';
-    if (z === 'm' && c.a !== undefined && show) { const b = card(c.id), k = (v, o) => (v > o ? 'u' : v < o ? 'w' : ''); x += `<span class="sta"><b class="${k(c.a, b.a)} ${c.ps === 'd' ? 'm' : ''}">${c.a}</b><b class="${k(c.d, b.d)} ${c.ps === 'a' ? 'm' : ''}">${c.d}</b></span>`; }
+    if (z === 'm' && c.a !== undefined && show) { const K = card(c.id), b = c.dk ? { a: K.dr[0], d: K.dr[1] } : K, k = (v, o) => (v > o ? 'u' : v < o ? 'w' : ''); x += `<span class="sta"><b class="${k(c.a, b.a)} ${c.ps === 'd' ? 'm' : ''}">${c.a}</b><b class="${k(c.d, b.d)} ${c.ps === 'a' ? 'm' : ''}">${c.d}</b></span>`; }
+    if (c.fl?.includes('curse')) x += '<span class="cur"></span>';
     if (c.ct) x += `<span class="ctn">${c.ct}</span>`; if (c.fl?.some((f) => f === 'noatk' || f === 'sil')) x += '<span class="bad"></span>';
     if (el.dataset.x !== x) { el.dataset.x = x; while (el.childNodes.length > 1) el.lastChild.remove(); if (x) el.insertAdjacentHTML('beforeend', x); }
   }
@@ -102,7 +103,7 @@ export class Board {
     if (!id) { this.d.detail.innerHTML = '<p class="empty">Chạm vào một lá bài để đọc hiệu ứng.</p>'; return; }
     const k = card(id), num = k.k === 'M' ? `<p class="num"><span>CÔNG ${c?.a ?? k.a}</span> <span>THỦ ${c?.d ?? k.d}</span></p>` : '', eq = c?.eq && this.live?.get(c.eq)?.c.id;
     const fl = (c?.fl || []).filter((f) => !(k.tx || []).some((t) => t.toLowerCase().includes(FLAG_TEXT[f]) && t.startsWith('Lá này')));
-    this.d.detail.innerHTML = `<div class="top"><div class="im"><img src="${art(id)}" alt=""></div><div><h3>${esc(k.n)}</h3><p class="k">${k.kd}${k.k === 'M' ? `, Cấp ${k.lv}` : ''}</p>${k.k === 'M' ? `<p class="k">${k.rc}, hệ ${k.at}${k.tg ? `, ${k.tg}` : ''}</p>` : ''}${num}</div></div><div class="tx">${k.tx.map((t, i) => `<p class="${hl !== undefined && k.fm[hl] === i ? 'hl' : ''}">${esc(t)}</p>`).join('') || '<p class="empty">Quái Thường, không có hiệu ứng.</p>'}</div>${eq ? `<p class="fl">Đang trang bị cho ${esc(card(eq).n)}</p>` : ''}${fl.length ? `<p class="fl">Đang chịu tác động: ${fl.map((f) => FLAG_TEXT[f]).join('; ')}</p>` : ''}`;
+    this.d.detail.innerHTML = `<div class="top"><div class="im">${pic(id)}</div><div><h3>${esc(k.n)}</h3>${k.k === 'M' ? stars(k.lv) : ''}<p class="k">${k.kd}${k.k === 'M' ? `, Cấp ${k.lv}` : ''}</p>${k.k === 'M' ? `<p class="k">${k.rc}, hệ ${k.at}${k.tg ? `, ${k.tg}` : ''}</p>` : ''}${num}</div></div><div class="tx">${k.tx.map((t, i) => `<p class="${hl !== undefined && k.fm[hl] === i ? 'hl' : ''}">${esc(t)}</p>`).join('') || '<p class="empty">Quái Thường, không có hiệu ứng.</p>'}</div>${c?.dk ? '<p class="fl">Đang ở mặt tối</p>' : ''}${eq ? `<p class="fl">Đang trang bị cho ${esc(card(eq).n)}</p>` : ''}${fl.length ? `<p class="fl">Đang chịu tác động: ${fl.map((f) => FLAG_TEXT[f]).join('; ')}</p>` : ''}`;
     this.d.detail.scrollTop = 0; const m = this.d.detail.querySelector('.hl'); if (m) m.scrollIntoView({ block: 'nearest' });
     this.els.forEach((e) => e.classList.remove('lit')); if (c?.eq) this.els.get(c.eq)?.classList.add('lit');
   }
@@ -124,7 +125,7 @@ export class Board {
       if (this.queue.length) continue;
       this.req = v.req; if (this.req && !this.req.wait) { if (this.lastAsk !== v.st && this.req.k !== 'idle' && this.req.k !== 'battle') sfx.ask(); this.lastAsk = v.st; const q = this.req; if (q.k === 'chain' && q.n === 1) this.sel = [0]; if (q.src) this.detail(q.src, undefined, q.fx); else if (q.last) { const c = this.live.get(q.last)?.c; if (c?.id) this.detail(c.id, c); } }
     }
-    this.busy = false; this.ui(); this.cb.settled?.();
+    this.unaim(); this.busy = false; this.ui(); this.cb.settled?.();
   }
   blank(v) { const g = structuredClone(v); for (const [p, P] of g.pl.entries()) Object.assign(P, { lp: 8000, dk: 50, h: [], g: [], x: [], m: [null, null, null, null, null], s: [null, null, null, null, null], f: null, e: p === v.me ? P.e : 4 }); return g; }
   take(u) {
@@ -148,7 +149,7 @@ export class Board {
         const c = { u: e.u, id: e.to.z === 'h' && e.to.p !== this.me && !e.id ? undefined : id, up: e.up ? 1 : 0, ps: e.pos };
         if (e.to.z === 'm') { const k = c.id && card(c.id); if (k) { c.a = old?.a ?? k.a; c.d = old?.d ?? k.d; } P.m[e.to.i] = c; } else if (e.to.z === 's') P.s[e.to.i] = c; else if (e.to.z === 'f') P.f = c;
         else if (e.to.z === 'h' || e.to.z === 'g' || e.to.z === 'x') P[e.to.z].push(c); else if (e.to.z === 'd') P.dk++; else if (e.to.z === 'e') Array.isArray(P.e) ? P.e.push(c) : P.e++;
-        this.draw(); if (e.why === 'draw' || e.why === 'find' || e.why === 'salv') sfx.draw(); else if (e.to.z === 'm' || e.to.z === 's' || e.to.z === 'f') sfx.place(); else sfx.draw();
+        this.draw(); if (e.why === 'loot') { sfx.loot(); this.status(`${e.to.p === this.me ? 'Bạn' : this.info[e.to.p].n} cướp ${e.id ? card(e.id).n : '1 lá'}`); return 620; } if (e.why === 'draw' || e.why === 'find' || e.why === 'salv') sfx.draw(); else if (e.to.z === 'm' || e.to.z === 's' || e.to.z === 'f') sfx.place(); else sfx.draw();
         return e.why === 'draw' ? 150 : e.why === 'die' ? 260 : 240;
       }
       case 'sum': { const c = this.fc(e.u); if (!c) return 0; if (e.boss) { this.bossShow(e.id); return 1900; } sfx.summon(); fx.ring(c.x, c.y, '#f9e09a', this.g.ch * 0.5); return 380; }
@@ -163,7 +164,10 @@ export class Board {
       case 'guard': { sfx.guard(); const [x, y] = this.xy(e.u); fx.ring(x, y, '#8fe3b0', this.g.ch * 0.5); this.float(x, y, 'Trụ vững', 'pos'); return 420; }
       case 'lp': { const P = G.pl[e.p], me = e.p === this.me; this.count(e.p, P.lp, e.lp); P.lp = e.lp; this.float(this.g.cx, me ? this.g.H * 0.74 : this.g.H * 0.2, (e.n > 0 ? '+' : '−') + Math.abs(e.n), e.n > 0 ? 'pos' : 'neg'); if (e.n > 0) sfx.heal(); else { sfx.dmg(); if (e.n <= -1500) this.quake(); } return e.why === 'cost' ? 300 : 460; }
       case 'stat': { for (const P of G.pl) for (const c of P.m) if (c?.u === e.u) { c.a = e.a; c.d = e.d; } this.draw(); (e.n > 0 ? sfx.up : sfx.down)(); const [x, y] = this.xy(e.u); fx.ring(x, y, e.n > 0 ? '#8fe3b0' : '#ff9c86', this.g.ch * 0.4); return 240; }
-      case 'flag': { const [x, y] = this.xy(e.u); fx.ring(x, y, '#f9e09a', this.g.ch * 0.4); return 150; }
+      case 'face': { for (const P of G.pl) for (const c of P.m) if (c?.u === e.u) { c.dk = e.dk; c.a = e.a; c.d = e.d; } this.draw(); sfx.face(); const [x, y] = this.xy(e.u); fx.burst(x, y, e.dk ? ['#2a0a35', '#ff6f9f', '#7a2f9b'] : ['#fff', '#ffc2dc', '#b9f3c6'], 26, 240); this.float(x, y, e.dk ? 'Mặt tối' : 'Mặt sáng', 'msg'); return 560; }
+      case 'horn': sfx.horn(); this.title('Tù và vang lên'); return 1050;
+      case 'evo': sfx.evo(); this.title('Tiến hóa'); return 700;
+      case 'flag': { if (e.f === 'curse') { for (const P of G.pl) for (const c of P.m) if (c?.u === e.u) c.fl = [...(c.fl || []), 'curse']; this.draw(); sfx.curse(); const [x, y] = this.xy(e.u); fx.burst(x, y, ['#86f2e2', '#33200a', '#d9a441'], 22, 200); this.float(x, y, 'Lời nguyền', 'msg'); return 480; } const [x, y] = this.xy(e.u); fx.ring(x, y, '#f9e09a', this.g.ch * 0.4); return 150; }
       case 'eq': { const c = this.fc(e.to); if (c) { fx.ring(c.x, c.y, '#7fd0ff', this.g.ch * 0.5); sfx.up(); } return 260; }
       case 'ctr': for (const P of G.pl) for (const c of [...P.m, ...P.s, P.f]) if (c?.u === e.u) c.ct = e.n; this.draw(); sfx.up(); return 260;
       case 'coin': sfx.coin(); this.title(e.h ? 'Đồng xu: ngửa' : 'Đồng xu: sấp'); return 1000;
@@ -174,10 +178,10 @@ export class Board {
     }
     return 0;
   }
-  arrow(x1, y1, x2, y2) { this.unaim(); const e = h(`<svg style="position:absolute;inset:0;width:100%;height:100%;z-index:58;pointer-events:none"><defs><marker id="ah" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff6a4d"/></marker></defs><path d="M${x1} ${y1}Q${(x1 + x2) / 2 + (y2 - y1) * 0.12} ${(y1 + y2) / 2} ${x2} ${y2}" stroke="#ff6a4d" stroke-width="7" fill="none" stroke-linecap="round" marker-end="url(#ah)" opacity=".92"/></svg>`); this.arr = e; this.d.field.append(e); }
-  unaim() { this.arr?.remove(); this.arr = null; this.els.forEach((x) => x.classList.remove('on')); }
+  arrow(x1, y1, x2, y2) { this.unaim(); const e = h(`<svg style="position:absolute;inset:0;width:100%;height:100%;z-index:58;pointer-events:none"><defs><marker id="ah" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff6a4d"/></marker></defs><path d="M${x1} ${y1}Q${(x1 + x2) / 2 + (y2 - y1) * 0.12} ${(y1 + y2) / 2} ${x2} ${y2}" stroke="#ff6a4d" stroke-width="7" fill="none" stroke-linecap="round" marker-end="url(#ah)" opacity=".92"/></svg>`); this.arr = e; this.d.field.append(e); this.arrT = setTimeout(() => this.unaim(), 900); } // tự tan, dù đòn đánh có bị Bẫy chặn giữa chừng
+  unaim() { clearTimeout(this.arrT); this.arr?.remove(); this.arr = null; this.els.forEach((x) => x.classList.remove('on')); }
   count(p, a, b) { const el = (p === this.me ? this.d.me : this.d.op).querySelector('.lp'), t0 = performance.now(); const f = (t) => { const k = Math.min(1, (t - t0) / 420); el.textContent = Math.round(a + (b - a) * k); if (k < 1 && !this.dead) requestAnimationFrame(f); else el.textContent = b; }; requestAnimationFrame(f); (p === this.me ? this.d.me : this.d.op).querySelector('.bar i').style.width = Math.min(100, b / 80) + '%'; }
-  bossShow(id) { const k = card(id), D = deck(k.dk); this.d.field.querySelectorAll('.call').forEach((x) => x.remove()); const e = h(`<div class="bossfx"><div class="band"></div><img src="${art(id)}" alt=""><h2>${esc(k.n)}</h2></div>`); e.style.setProperty('--a', D.hue[0]); e.style.setProperty('--b', D.hue[1]); e.style.setProperty('--k', D.hue[2]); e.style.setProperty('--m', motifSvg(k.dk)); this.d.field.append(e); sfx.boss(k.dk); fx.boss(k.dk, D.hue); setTimeout(() => this.quake(), 380); setTimeout(() => e.remove(), 1900); }
+  bossShow(id) { const k = card(id), D = deck(k.dk); this.d.field.querySelectorAll('.call').forEach((x) => x.remove()); const e = h(`<div class="bossfx"><div class="band"></div>${pic(id)}<h2>${esc(k.n)}</h2></div>`); e.style.setProperty('--a', D.hue[0]); e.style.setProperty('--b', D.hue[1]); e.style.setProperty('--k', D.hue[2]); e.style.setProperty('--m', motifSvg(k.dk)); this.d.field.append(e); sfx.boss(k.dk); fx.boss(k.dk, D.hue); setTimeout(() => this.quake(), 380); setTimeout(() => e.remove(), 1900); }
 
   // ---------- thao tác ----------
   status(t) { this.d.st.textContent = t; }

@@ -1,0 +1,46 @@
+import { E, A, P, PC, FL, EQ, draw, odraw, dmg, dmgP, heal, healP, dest, destAll, destHalf, bounce, bounceAll, ban, spin, find, bury, salv, ss, ssSelf, tok, pump, half, give, turnPos, hide, steal, neg, negAtk, mill, omill, odisc, opick, disc, ctr, setST, fuse, rite, eqp, extraNS, lock, noAtk, silence, when, one, coin, maslow, exile, send, horn, loot, flipF, evo, LI, DA, M, FU, RI, S, T } from '../dsl.js';
+const a = { a: 1 };
+const CU = { cu: 1 };
+// Lời Nguyền Pharaoh: yểm lời nguyền lên quái địch, lấy Mộ của đối thủ làm tài nguyên.
+export default {
+  key: 'pr', name: 'Lời Nguyền Pharaoh', boss: 'Anubis, Kẻ Phán Xét Linh Hồn', motif: 'glyph', hue: ['#a8772c', '#86f2e2', '#33200a'],
+  desc: 'Yểm lời nguyền làm quái địch mòn dần, rồi dựng kẻ chết trong Mộ đối thủ dậy phục vụ mình.', style: 'Nguyền rủa, dùng Mộ đối thủ', diff: 3,
+  main: [
+    M('Anubis, Kẻ Phán Xét Linh Hồn', 'anubis', 'Ám', 'Thần', 8, 2800, 2500, E('hand', { trib: 1, tribF: a, if: { have: ['opp', 'g', { k: 'any' }, 5] } }, ssSelf()), E('ign', ss('g', { lvx: 6 }, { side: 'opp' })), P(200, 0, 'opp', 'm', CU), { boss: 1 }),
+    M('Ra, Mặt Trời Vĩnh Hằng', 'eye-of-horus', 'Quang', 'Thần', 7, 2600, 2100, E('sum', give('opps', 'curse', 'perm')), E('end', heal(400))),
+    M('Osiris, Chúa Tể Kiếp Sau', 'hedjet-white-crown', 'Thổ', 'Thần', 7, 2500, 2500, E('ign', ss('g', { a: 1, lvx: 4 }))),
+    M('Horus Mắt Chim Ưng', 'horus', 'Phong', 'Thần', 6, 2400, 1700, FL('pierce'), E('sum', dest('opp', 's', {}, 1))),
+    M('Set, Thần Sa Mạc', 'camel-head', 'Thổ', 'Thần', 6, 2300, 1900, E('sum', give('to', 'curse', 'perm')), E('ign', dest('opp', 'm', { cu: 1, ax: 1500 }, 1))),
+    M('Isis, Nữ Thần Phép Thuật', 'ankh', 'Quang', 'Thần', 5, 1900, 2200, E('sum', find({ a: 1, k: 'S' })), E('ign', heal(300))),
+    M('Ramses Đại Đế', 'egyptian-profile', 'Hỏa', 'Đế Vương', 5, 2200, 1900, P(200, 0, 'opp', 'm', CU)),
+    M('Bastet Móng Vuốt Đêm', 'bastet', 'Ám', 'Thần', 4, 1800, 1200, E('hurt', ban('opp', 'g', { k: 'any' }, 1), heal(300)), E('kill', draw(1))),
+    M('Thoth Ghi Chép Thiên Mệnh', 'ibis', 'Phong', 'Thần', 4, 1400, 1800, E('sum', find({ a: 1, k: 'T' }))),
+    M('Tutankhamun, Vị Vua Trẻ', 'pharoah', 'Quang', 'Đế Vương', 4, 1500, 1700, E('sum', give('to', 'curse', 'perm')), E('die', give('to', 'curse', 'perm'))),
+    M('Nefertiti', 'nefertiti', 'Quang', 'Mỹ Nhân', 4, 1400, 1700, E('sum', find({ a: 1, k: 'M', lvx: 4 }))),
+    M('Cleopatra Thuở Thiếu Thời', 'cobra', 'Thủy', 'Mỹ Nhân', 3, 1300, 1300, E('sum', { lp: 500 }, steal({ cu: 1 })), E('die', give('to', 'curse', 'perm'))),
+    M('Xác Ướp Thức Giấc', 'mummy-head', 'Ám', 'Yêu', 4, 1600, 1500, E('die', give('to', 'curse', 'perm')), E('grave', { banG: 2, banF: a }, ssSelf())),
+    M('Bọ Hung Thần Khepri', 'scarab-beetle', 'Thổ', 'Linh Thú', 2, 800, 1100, E('sum', omill(3)), E('gy', give('to', 'curse', 'perm'))),
+    M('Nhân Sư Canh Mộ', 'egyptian-sphinx', 'Thổ', 'Linh Thú', 4, 1000, 2200, FL('taunt'), E('atkd', give('atker', 'curse', 'perm'))),
+    M('Đội Quân Sa Mạc', 'desert-camp', 'Thổ', 'Chiến Tướng', 4, 1900, 1100),
+    S('field', 'Thung Lũng Các Vị Vua', 'egyptian-pyramids', A('mine', 200, 200, a), A('opps', -300, 0, CU), E('ign', { disc: 1 }, find({ a: 1, k: 'M', lvx: 4 }))),
+    S('normal', 'Mở Nắp Quan Tài', 'sarcophagus', E('act', give('to', 'curse', 'perm'), draw(1))),
+    S('normal', 'Sách Của Người Chết', 'papyrus', E('act', { lp: 800 }, ss('g', {}, { side: 'opp' }))),
+    S('normal', 'Cân Trái Tim Với Lông Vũ', 'heart-organ', E('act', dest('opp', 'm', CU, 1), heal(500))),
+    S('normal', 'Mười Tai Ương', 'ants', E('act', { lp: 1000, if: 'oppMore' }, give('opps', 'curse', 'perm'), half('to', 'perm'), dmgP(300, 'opp', 'm')), { cb: 1 }),
+    S('equip', 'Vương Trượng Của Pharaoh', 'crook-flail', EQ(500, 0, 'notgt'), E('eqHurt', omill(2)), { eqF: { a: 1 } }),
+    S('normal', 'Kẻ Cướp Lăng Mộ', 'dig-hole', E('act', ban('opp', 'g', { k: 'any' }, 2), draw(2), disc(1))),
+    S('quick', 'Ướp Xác', 'bandaged', E('act', silence('opp', {}), give('last', 'curse', 'perm'), give('last', 'noatk', 'next'))),
+    T('normal', 'Cát Lún', 'quicksand', E('act', { on: 'atk' }, negAtk(1), give('atker', 'curse', 'perm'), give('atker', 'noatk', 'next'))),
+    T('counter', 'Con Mắt Phán Xử', 'all-seeing-eye', E('act', { on: 'chain', f: { k: 'any' }, disc: 1 }, neg())),
+    T('normal', 'Bẫy Trong Kim Tự Tháp', 'mayan-pyramid', E('act', { on: 'sum', f: { an: 1500 } }, dest('summoned'))),
+    T('normal', 'Phục Sinh Từ Cát', 'sands-of-time', E('act', ss('g', a), when('lpLess', [give('to', 'curse', 'perm')])), { cb: 1 }),
+    T('normal', 'Ác Mộng Kẻ Trộm Mộ', 'snake-jar', E('act', { on: 'atk' }, half('atker', 'perm'), give('atker', 'curse', 'perm'))),
+    T('continuous', 'Bầy Bọ Hung', 'gold-scarab', E('stby', omill(2)), E('ign', { self: 'gy' }, give('opps', 'curse', 'perm'))),
+  ],
+  extra: [
+    FU('Anubis Và Osiris: Cổng Địa Phủ', 'egyptian-temple', 'Ám', 'Thần', 9, 3100, 2900, [{ a: 1, race: 'Thần', lvn: 5 }, { a: 1 }], FL('notgt'), E('ign', ss('g', {}, { side: 'opp' }))),
+    FU('Sekhmet, Sư Tử Khát Máu', 'lynx-head', 'Hỏa', 'Thần', 8, 2900, 1900, [{ a: 1, race: 'Thần' }, { a: 1 }], FL('all'), P(200, 0, 'opp', 'm', CU)),
+    FU('Apep, Rắn Nuốt Mặt Trời', 'snake-totem', 'Ám', 'Linh Thú', 7, 2700, 2000, [{ a: 1 }, { a: 1 }], E('sum', omill(3), give('opps', 'curse', 'perm'))),
+    FU('Chiến Xa Hoàng Gia Ai Cập', 'bowman', 'Hỏa', 'Chiến Tướng', 6, 2500, 1900, [{ a: 1 }, {}], FL('pierce'), E('sum', give('to', 'curse', 'perm'))),
+  ],
+};

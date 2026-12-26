@@ -1,6 +1,30 @@
-// Vẽ tranh từng lá bằng code: nền theo bộ bài + bố cục riêng theo mã lá + biểu tượng thếp vàng.
-let D = null, I = null;
-export const setArt = (data, icons) => { D = data; I = icons; };
+// Tranh lá bài. Tranh thật nằm trong các tấm ghép public/art/*.webp (mỗi bộ một tấm), chỉ tải khi cần và cắt ra từng lá.
+// Trong lúc chờ tải, hoặc nếu lá chưa có tranh, dùng tranh vẽ bằng code (nền theo bộ bài + biểu tượng thếp vàng).
+let D = null, I = null, A = { v: 0, sheets: {}, cards: {} };
+export const setArt = (data, icons, index) => { D = data; I = icons; if (index) A = index; };
+const tiles = new Map(), sheets = new Map();
+const show = (id) => document.querySelectorAll(`img[data-art="${id}"]`).forEach((e) => { e.src = tiles.get(id); });
+function loadSheet(name) {
+  if (sheets.has(name)) return sheets.get(name);
+  const job = (async () => {
+    const S = A.sheets[name], im = new Image(); im.src = `art/${name}.webp?v=${A.v}`; await im.decode();
+    const cv = document.createElement('canvas'), g = cv.getContext('2d'), n = im.naturalWidth / S.cols; cv.width = cv.height = n;
+    for (const [k, id] of S.ids.entries()) {
+      if (!id || tiles.has(id)) continue;
+      g.drawImage(im, (k % S.cols) * n, Math.floor(k / S.cols) * n, n, n, 0, 0, n, n);
+      const b = await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.9)); if (!b) continue;
+      tiles.set(id, URL.createObjectURL(b)); show(id);
+    }
+  })().catch(() => { setTimeout(() => sheets.delete(name), 4000); }); // lỗi mạng: lần sau thử lại
+  sheets.set(name, job); return job;
+}
+/** Thẻ <img> tranh của lá; tự đổi sang tranh thật khi tải xong. */
+export const pic = (id, cls = '') => `<img${cls ? ` class="${cls}"` : ''} data-art="${id}" src="${art(id)}" alt="" draggable="false">`;
+export function art(id) {
+  const t = tiles.get(id); if (t) return t;
+  if (A.cards[id]) loadSheet(A.cards[id]);
+  return drawn(id);
+}
 const cache = new Map();
 const seedOf = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const rng = (s) => () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
@@ -18,6 +42,11 @@ export const MOTIF = {
   maze: '<path d="M4 4h32v32H10V12h18v16H18v-8" fill="none" stroke-width="2.6"/>',
   blueprint: '<path d="M0 20h40M20 0v40" stroke-width="1"/><circle cx="20" cy="20" r="10" fill="none" stroke-width="1.6"/><path d="M20 6v6M20 28v6M6 20h6M28 20h6" stroke-width="3"/>',
   burst: '<path d="M20 3l4 11 11-5-6 11 8 6-12 1 1 11-7-9-9 7 2-11-10-3 10-5-5-10 10 5z" fill="none" stroke-width="2.2"/>',
+  knot: '<path d="M4 12c14-10 18 26 32 16M4 28c14 10 18-26 32-16" fill="none" stroke-width="2.8"/><path d="M4 12c-4 5-4 11 0 16M36 12c4 5 4 11 0 16" fill="none" stroke-width="2.8"/><circle cx="20" cy="20" r="3"/>',
+  glyph: '<path d="M3 20c8-11 26-11 34 0-8 9-26 9-34 0zM20 27v9M27 25c1 6 6 8 9 4" fill="none" stroke-width="2.6"/><circle cx="20" cy="20" r="4.500"/>',
+  anchor: '<path d="M20 12v24M12 18h16M5 25c2 8 8 11 15 11s13-3 15-11" fill="none" stroke-width="2.8"/><circle cx="20" cy="8" r="4" fill="none" stroke-width="2.6"/>',
+  thorn: '<path d="M0 30C12 30 10 10 22 10s8 18 18 18M8 27l-3-8M15 14l-7-3M29 13l5-7M33 25l-2 9" fill="none" stroke-width="2.4"/>',
+  claw: '<path d="M8 4c6 8 6 20 0 32 10-8 12-22 0-32zM20 4c6 8 6 20 0 32 10-8 12-22 0-32zM32 4c6 8 6 20 0 32 10-8 12-22 0-32z"/>',
   coin: '<circle cx="20" cy="20" r="14" fill="none" stroke-width="2.4"/><path d="M15 15h10v10H15z" fill="none" stroke-width="2.4"/>',
 };
 // 8 kiểu bố cục nền
@@ -32,8 +61,8 @@ const BACK = [
   (r, c) => { const t = r() * 60; return `<path d="M-5 ${60 + t}L205 ${10 + t}V205H-5Z" fill="${c}" opacity=".17"/><path d="M-5 ${120 + t}L205 ${70 + t}V205H-5Z" fill="${c}" opacity=".17"/>`; },
 ];
 const FLIP_OK = 0.35;
-/** Trả về URL ảnh SVG của tranh lá bài. */
-export function art(id) {
+/** URL ảnh SVG của tranh vẽ bằng code. */
+function drawn(id) {
   if (cache.has(id)) return cache.get(id);
   const c = D.cards[id], set = D.decks.find((d) => d.key === c.dk), [a, b, k] = set.hue, h = seedOf(id + c.n), r = rng(h);
   for (let i = 0; i < 3; i++) r();
@@ -52,10 +81,13 @@ export const deck = (k) => D.decks.find((d) => d.key === k);
 export const decks = () => D.decks.filter((d) => d.key !== 'c');
 const esc = (s) => String(s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 export { esc };
+// hàng sao cấp bậc: ngôi sao vàng trên nền tròn đỏ
+const ORB = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9.700" fill="#7a0f12"/><circle cx="10" cy="10" r="9" fill="#d8402a"/><circle cx="10" cy="10" r="9" fill="url(#orbG)"/><path d="M10 1.900l2.300 5.300 5.700.500-4.300 3.800 1.300 5.600L10 14.100l-5 3 1.300-5.600L2 7.700l5.700-.500z" fill="#ffe37a" stroke="#8a4a00" stroke-width=".7" stroke-linejoin="round"/></svg>';
+export const stars = (n) => `<span class="stars" role="img" aria-label="${n} sao">${ORB.repeat(n)}</span>`;
 const cls = (c) => (c.k === 'S' ? 'sp' : c.k === 'T' ? 'tr' : { normal: 'mn', effect: 'me', fusion: 'mf', ritual: 'mr', token: 'mt' }[c.sb]);
 /** Mặt lá bài thu nhỏ (trên sân, trên tay, trong danh sách). */
 export function face(id) {
   const c = D.cards[id];
-  return `<div class="face ${cls(c)}${c.boss ? ' boss' : ''}"><div class="nm">${esc(c.n)}</div><img class="ar" src="${art(id)}" alt="" draggable="false">${c.k === 'M' ? `<div class="lv">${c.lv}</div><div class="ad"><b>${c.a}</b><i>${c.d}</i></div>` : `<div class="kd">${c.kd}</div>`}</div>`;
+  return `<div class="face ${cls(c)}${c.boss ? ' boss' : ''}"><div class="nm">${esc(c.n)}</div>${pic(id, 'ar')}${c.k === 'M' ? `${stars(c.lv)}<div class="ad"><b>${c.a}</b><i>${c.d}</i></div>` : `<div class="kd">${c.kd}</div>`}</div>`;
 }
 export const kindClass = (id) => cls(D.cards[id]);
