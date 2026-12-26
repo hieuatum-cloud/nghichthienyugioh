@@ -40,6 +40,13 @@ const BOSS = {
   ht: () => { [0, 0.22, 0.5].forEach((t) => { drum(t, 1, 70); noise(t, 0.35, { v: 0.55, f: 900, to: 90, q: 0.4 }); }); [294, 330, 349, 294, 440].forEach((f, i) => tone(f, 0.8 + i * 0.13, 0.22, { type: 'square', v: 0.09 })); },
   ct: () => { [1047, 988, 1047, 1319, 1175, 988, 831].forEach((f, i) => { tone(f, i * 0.15, 0.6, { v: 0.14 }); tone(f * 2.76, i * 0.15, 0.2, { v: 0.03 }); }); tone(208, 1.05, 1, { type: 'triangle', v: 0.25, to: 196 }); tone(294, 1.05, 1, { type: 'triangle', v: 0.16 }); },
   kl: () => { [0, 0.38].forEach((t) => drum(t, 1, 55)); tone(190, 0.65, 1.1, { type: 'sawtooth', v: 0.3, to: 48 }); tone(143, 0.65, 1.1, { type: 'square', v: 0.14, to: 41 }); noise(0.65, 1.1, { v: 0.5, f: 900, to: 180, q: 1.2 }); },
+  vl: () => { [0, 0.25, 0.5, 0.75].forEach((t) => tone(1600, t, 0.03, { type: 'square', v: 0.08 })); tone(80, 0, 1.8, { type: 'sine', v: 0.4, to: 320 }); [523, 659, 988].forEach((f, i) => tone(f, 0.9 + i * 0.06, 1.2, { v: 0.12 })); },
+  vh: () => { [294, 330, 392, 330, 294, 247].forEach((f, i) => pluck(f, i * 0.2, 0.24)); noise(0, 0.3, { v: 0.2, f: 3000, to: 900 }); drum(1.25, 0.8, 80); },
+  tg: () => { gong(110, 0, 0.4, 3); [220, 277, 330, 440].forEach((f, i) => tone(f, 0.5 + i * 0.16, 1.3, { type: 'triangle', v: 0.13, a: 0.08 })); },
+  bt: () => { [659, 784, 988, 1319, 1568].forEach((f, i) => { tone(f, i * 0.11, 0.9, { v: 0.13 }); }); noise(0, 0.9, { v: 0.2, f: 1200, to: 5200, q: 2 }); gong(220, 0.7, 0.28); },
+  dt: () => { tone(55, 0, 1.8, { type: 'sawtooth', v: 0.28, to: 41 }); [233, 220, 185, 175].forEach((f, i) => tone(f, 0.2 + i * 0.25, 0.9, { type: 'sawtooth', v: 0.1 })); noise(0.2, 1.5, { v: 0.35, f: 500, to: 90, q: 0.5 }); gong(65, 1, 0.45, 3); },
+  ta: () => { [0, 0.07, 0.14, 0.21, 0.28].forEach((t) => noise(t, 0.05, { v: 0.35, f: 3200 })); [440, 554, 659, 831, 1109].forEach((f, i) => tone(f, 0.45 + i * 0.1, 1.2, { v: 0.14 })); },
+  nv: () => { [392, 392, 392, 311].forEach((f, i) => { const t = [0, 0.16, 0.32, 0.48][i], d = i === 3 ? 1.5 : 0.15; for (const k of [0.5, 1, 1.5]) tone(f * k, t, d, { type: 'sawtooth', v: 0.1, a: 0.02 }); }); drum(0.48, 0.7, 90); },
   c: () => gong(196),
 };
 const S = {
@@ -53,6 +60,9 @@ const S = {
   up: () => { tone(400, 0, 0.25, { type: 'triangle', v: 0.17, to: 850 }); }, down: () => { tone(500, 0, 0.28, { type: 'triangle', v: 0.17, to: 210 }); }, flip: () => noise(0, 0.09, { v: 0.3, f: 1500, to: 3200 }), guard: () => { tone(1250, 0, 0.35, { type: 'triangle', v: 0.2 }); tone(1875, 0, 0.25, { v: 0.1 }); }, coin: () => { [1568, 2093].forEach((f, i) => tone(f, i * 0.09, 0.4, { v: 0.14 })); },
   turn: () => { gong(262, 0, 0.22, 1.3); }, ask: () => { [784, 1047].forEach((f, i) => tone(f, i * 0.1, 0.22, { type: 'triangle', v: 0.15 })); }, emote: () => { tone(660, 0, 0.12, { v: 0.2, to: 990 }); },
   face: () => { tone(620, 0, 0.35, { type: 'triangle', v: 0.17, to: 180 }); noise(0, 0.2, { v: 0.15, f: 2600 }); }, evo: () => { drum(0, 0.8, 70); tone(110, 0.05, 0.6, { type: 'sawtooth', v: 0.16, to: 330 }); }, horn: () => { [147, 220].forEach((f, i) => tone(f, i * 0.05, 1.1, { type: 'sawtooth', v: 0.16, a: 0.12 })); }, curse: () => { tone(311, 0, 0.6, { type: 'triangle', v: 0.17, to: 147 }); tone(330, 0, 0.6, { v: 0.1, to: 155 }); }, loot: () => { [1319, 1760, 1480].forEach((f, i) => tone(f, i * 0.06, 0.25, { v: 0.13 })); },
+  page: () => { noise(0, 0.22, { v: 0.3, f: 1800, to: 5200, q: 0.9 }); pluck(392, 0.12, 0.16); }, tick: () => { [0, 0.14].forEach((t, i) => tone(i ? 1300 : 1700, t, 0.04, { type: 'square', v: 0.09 })); }, alarm: () => { [0, 0.1, 0.2].forEach((t) => tone(1480, t, 0.07, { type: 'square', v: 0.09 })); drum(0.3, 0.7, 90); },
+  rewind: () => { tone(900, 0, 0.8, { type: 'sawtooth', v: 0.1, to: 120 }); noise(0, 0.8, { v: 0.25, f: 5000, to: 400, q: 2 }); }, brush: () => { noise(0, 0.35, { v: 0.32, f: 1400, to: 4200, q: 1.6 }); pluck(784, 0.2, 0.16); },
+  note: (n, l) => { const f = [262, 294, 330, 349, 392, 440, 494][n - 1] || 262; pluck(f, 0, 0.26); if (l > 2) { tone(f * 1.25, 0.03, 0.6, { v: 0.1 }); tone(f * 1.5, 0.05, 0.6, { v: 0.1 }); } },
   win: () => { [392, 494, 587, 784, 988, 1175].forEach((f, i) => pluck(f, i * 0.12, 0.24)); gong(196, 0.72, 0.4, 3); }, lose: () => { [392, 349, 311, 233].forEach((f, i) => tone(f, i * 0.28, 0.8, { type: 'triangle', v: 0.22 })); gong(82, 1.1, 0.4, 3); }, join: () => { [523, 784].forEach((f, i) => pluck(f, i * 0.12, 0.2)); }, pause: () => { [440, 330].forEach((f, i) => tone(f, i * 0.18, 0.4, { type: 'triangle', v: 0.18 })); },
 };
 export const sfx = new Proxy({}, { get: (_, k) => (...a) => { if (ok() && S[k]) try { S[k](...a); } catch { /* bỏ qua */ } } });

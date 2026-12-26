@@ -1,0 +1,46 @@
+import { A, CH, DA, E, EQ, FL, FU, LI, M, P, PC, PV, RI, RV, S, T, UP, absolve, ban, bounce, bounceAll, bury, climax, coin, copy, copyA, copyS, ctr, dest, destAll, destHalf, dil, disc, dmg, dmgP, dmgSin, draw, eqp, evo, exile, extraNS, fate, find, flipF, forge, fuse, give, half, hasten, heal, healP, hide, horn, later, lock, loot, maslow, mel, mill, neg, negAtk, noAtk, odc, odisc, odraw, omill, one, opick, osac, page, perish, pump, recall, restart, rewind, rite, rot, salv, scry, send, setST, silence, sin, spin, ss, ssSelf, steal, swapAD, tok, turnPos, when } from '../dsl.js';
+const a = { a: 1 };
+const S3 = { sin: 3 }, S5 = { sin: 5 };
+// Bảy Đại Tội: phạt đối thủ theo chính hành vi của họ.
+export default {
+  key: 'dt', name: 'Bảy Đại Tội', boss: 'Lucifer, Tội Kiêu Ngạo', motif: 'flame', hue: ['#5a0d2e', '#ff9d5c', '#1a0410'],
+  desc: 'Bảy ác quỷ rình chờ đối thủ phạm tội. Rút nhiều, đánh nhiều, hồi máu hay ngồi yên đều có cái giá.', style: 'Phạt theo hành vi', diff: 3,
+  main: [
+    M('Lucifer, Tội Kiêu Ngạo', 'angel-wings', 'Ám', 'Ác Quỷ', 8, 2800, 2400, E('hand', { if: S3 }, ssSelf()), PV('sin', 100), E('ign', { if: S3 }, dest('opp', 'ms', {}, 1)), { boss: 1 }),
+    M('Satan, Tội Phẫn Nộ', 'devil-mask', 'Hỏa', 'Ác Quỷ', 7, 2700, 1900, E('oAtk2', sin(1), dest('opp', 'm', {}, 1)), E('hurt', sin(1))),
+    M('Mammon, Tội Tham Lam', 'money-stack', 'Thổ', 'Ác Quỷ', 6, 2300, 2000, E('oDraw', sin(1), draw(1)), E('sum', odraw(1), sin(1))),
+    M('Leviathan, Tội Đố Kỵ', 'sea-creature', 'Thủy', 'Ác Quỷ', 6, 2400, 2000, E('oFind', sin(1), odisc(1)), E('sum', sin(1))),
+    M('Asmodeus, Tội Dục Vọng', 'burning-passion', 'Hỏa', 'Ác Quỷ', 5, 2200, 1700, E('oppSS', sin(1), half('summoned', 'perm'))),
+    M('Beelzebub, Tội Phàm Ăn', 'fly', 'Phong', 'Ác Quỷ', 5, 2100, 1900, E('oHeal', sin(1), dmg(600)), E('kill', heal(500))),
+    M('Belphegor, Tội Lười Biếng', 'sloth', 'Thổ', 'Ác Quỷ', 4, 1300, 2200, E('oIdle', sin(1), draw(1)), FL('taunt')),
+    M('Lilith', 'female-vampire', 'Ám', 'Ác Quỷ', 4, 1800, 1400, E('sum', sin(1), give('to', 'noatk', 'next'))),
+    M('Dante Đi Qua Địa Ngục', 'hooded-figure', 'Phong', 'Nhân Vật', 4, 1800, 1600, E('sum', find({ a: 1, k: 'M', lvx: 5 }))),
+    M('Vergilius Dẫn Đường', 'primitive-torch', 'Quang', 'Nhân Vật', 3, 1600, 1500, E('sum', find({ a: 1, k: 'S' }))),
+    M('Con Rắn Vườn Địa Đàng', 'snake-bite', 'Thổ', 'Linh Thú', 3, 1600, 1200, E('sum', odraw(1), sin(2), draw(1))),
+    M('Faust Ký Khế Ước', 'quill-ink', 'Hỏa', 'Nhân Vật', 4, 1900, 1000, E('sum', { lp: 800 }, sin(1), draw(1))),
+    M('Vua Midas Chạm Vàng', 'gold-bar', 'Thổ', 'Đế Vương', 4, 1800, 1500, E('kill', sin(1)), E('oppSpell', dmg(200))),
+    M('Phán Quan Minos', 'imp-laugh', 'Ám', 'Ác Quỷ', 5, 2200, 1800, FL('free', 'self', {}, { if: S3 }), E('ign', { if: S3 }, half('to', 'turn'))),
+    M('Tiểu Quỷ Xúi Giục', 'evil-fork', 'Hỏa', 'Ác Quỷ', 2, 1300, 700, E('hand', { if: { have: ['me', 'm', a] } }, ssSelf()), E('die', sin(1))),
+    M('Kẻ Chèo Thuyền Linh Hồn', 'canoe', 'Thủy', 'Yêu', 4, 1700, 1700, PV('sin', 200), E('gy', sin(1))),
+    S('field', 'Chín Tầng Địa Ngục', 'inferno-bomb', A('mine', 300, 100, a), E('stby', sin(1)), E('ign', { disc: 1 }, find({ a: 1, k: 'M', lvx: 5 }))),
+    S('normal', 'Trái Cấm', 'apple-maggot', E('act', odraw(1), sin(2), draw(2))),
+    S('normal', 'Thú Tội', 'kneeling', E('act', dmgSin(200), absolve(2), draw(1))),
+    S('normal', 'Khế Ước Với Quỷ', 'tablet', E('act', { lp: 1000 }, find({ a: 1, k: 'M' }), sin(1))),
+    S('quick', 'Thì Thầm Cám Dỗ', 'temptation', E('act', sin(1), when(S3, [half('to', 'turn')]))),
+    S('normal', 'Bữa Tiệc Của Kẻ Phàm Ăn', 'meal', E('act', heal(600), sin(1), when(S5, [draw(2)]))),
+    S('equip', 'Vương Miện Gai', 'spiked-halo', EQ(400, 0), E('eqHurt', sin(1)), { eqF: a }),
+    S('normal', 'Phán Xét Cuối Cùng', 'angel-outfit', E('act', { noAtk: 1, if: S5 }, destAll('opp', 'm'), absolve(5)), { cb: 1 }),
+    T('normal', 'Cái Giá Của Phẫn Nộ', 'angry-eyes', E('act', { on: 'atk' }, sin(1), half('atker', 'perm'), when(S3, [dest('atker')]))),
+    T('normal', 'Lưới Tình', 'chained-heart', E('act', { on: 'sum', f: {} }, sin(1), half('summoned', 'perm'), give('summoned', 'noatk', 'next'))),
+    T('counter', 'Kiêu Ngạo Đi Trước Sụp Đổ', 'falling', E('act', { on: 'chain', f: { k: 'any' }, if: S3 }, neg())),
+    T('continuous', 'Danh Sách Tội Lỗi', 'checklist', E('oppSpell', sin(1), dmg(200)), E('ign', { self: 'gy' }, dmgSin(200), draw(1))),
+    T('normal', 'Bảy Hồi Kèn', 'horn-internal', E('act', { if: { sin: 7 } }, destAll('opp', 'ms'), noAtk())),
+    T('normal', 'Thiên Thần Sa Ngã', 'evil-wings', E('act', ss('g', a), sin(1), when('lpLess', [dmgSin(150)])), { cb: 1 }),
+  ],
+  extra: [
+    FU('Bảy Đại Tội Hợp Nhất', 'heptagram', 'Ám', 'Ác Quỷ', 9, 3000, 2600, [{ a: 1, race: 'Ác Quỷ', lvn: 5 }, { a: 1, race: 'Ác Quỷ' }], PV('sin', 150), E('sum', sin(2)), E('ign', { if: S3 }, dest('opp', 'ms', {}, 1))),
+    FU('Con Thú Khải Huyền', 'horned-reptile', 'Hỏa', 'Quái Vật', 8, 3000, 2200, [{ a: 1 }, { a: 1 }, {}], FL('all'), E('kill', sin(1))),
+    FU('Người Đàn Bà Thành Babylon', 'cleopatra', 'Hỏa', 'Mỹ Nhân', 7, 2500, 2200, [{ a: 1 }, { a: 1 }], E('sum', steal({})), E('oppSS', sin(1))),
+    FU('Cỗ Xe Địa Ngục', 'burning-skull', 'Hỏa', 'Ác Quỷ', 6, 2300, 1700, [{ a: 1 }, {}], FL('pierce'), PV('sin', 200)),
+  ],
+};

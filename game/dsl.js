@@ -5,7 +5,8 @@
 export const DECKS = {
   oly: 'Olympus', tc: 'Thiên Cung', lh: 'Lạc Hồng', bq: 'Bách Quỷ', th: 'Tranh Hùng',
   dv: 'Đại Việt', vm: 'Vương Miện', tt: 'Tâm Trí', pm: 'Phát Minh', mv: 'Đa Vũ Trụ',
-  rg: 'Ragnarök', pr: 'Pharaoh', ht: 'Hắc Kỳ', ct: 'Cổ Tích', kl: 'Khủng Long', c: 'Chung',
+  rg: 'Ragnarök', pr: 'Pharaoh', ht: 'Hắc Kỳ', ct: 'Cổ Tích', kl: 'Khủng Long',
+  vl: 'Định Luật', vh: 'Văn Đàn', tg: 'Triết Gia', bt: 'Kiệt Tác', dt: 'Đại Tội', ta: 'Ẩn Chính', nv: 'Nhạc Viện', c: 'Chung',
 };
 
 // ---------- Khai báo hiệu ứng ----------
@@ -72,6 +73,25 @@ export const loot = op('loot', ['n']); // cướp bài từ bộ bài đối th�
 export const flipF = op('flipF', ['who', 'f']); // lật mặt sáng/tối
 export const evo = op('evo', ['n', 'who', 'f']); // tiến hóa
 /** Hiệu ứng chỉ có ở mặt sáng / mặt tối của nhân vật Cổ Tích. */
+// Định Luật Vũ Trụ: thời gian
+export const later = op('later', ['n', 'a']); export const rewind = op('rewind', []); export const recall = op('recall', ['f']);
+export const hasten = op('hasten', ['side', 'n']); export const swapAD = op('swapAD', ['who', 'dur', 'f']);
+// Văn Đàn: số phận 3 chương
+export const page = op('page', ['who', 'f']); export const restart = op('restart', ['who', 'f']); export const perish = op('perish', []);
+export const CH = (n, ...L) => L.map((e) => ({ ...e, ch: n }));
+// Triết Gia: thế lưỡng nan. ta/tb là câu chữ hiện cho đối thủ khi họ phải chọn
+export const dil = op('dil', ['a', 'b', 'ta', 'tb']); export const osac = op('osac', ['n']); export const odc = op('odc', ['n']);
+// Bảo Tàng: sao chép
+export const copy = op('copy', ['side', 'f']); export const forge = op('forge', ['side', 'f']); export const copyA = op('copyA', ['side']); export const copyS = op('copyS', []);
+// Đại Tội: ấn tội trên đối thủ
+export const sin = op('sin', ['n']); export const dmgSin = op('dmgSin', ['n']); export const absolve = op('absolve', ['n']);
+// Tarot: chiều xuôi / ngược, bói bài
+export const rot = op('rot', ['who', 'f']); export const fate = op('fate', []); export const scry = op('scry', ['side', 'n']);
+export const UP = (e) => ({ ...e, ori: 1 }); export const RV = (e) => ({ ...e, ori: 2 });
+// Nhạc Viện: giai điệu
+export const mel = op('mel', ['n']); export const climax = op('climax', ['n']);
+/** Tăng chỉ số theo số đếm của người chơi: 'sin' ấn tội đối thủ, 'mel' độ dài giai điệu, 'sched' số hẹn giờ. */
+export const PV = (v, atk, def = 0, x = {}) => ({ t: 'aura', who: 'self', atk, def, perV: v, ...x });
 export const LI = (e) => ({ ...e, face: 'l' });
 export const DA = (e) => ({ ...e, face: 'd' });
 
@@ -119,6 +139,7 @@ export function fText(f = {}) {
   if (f.cu) s += ' đang bị nguyền';
   if (f.st) s += ' cướp được';
   if (f.du) s += ' hai mặt';
+  if (f.ch) s += ` ở chương ${f.ch}`;
   return s;
 }
 const own = { me: ' của bạn', opp: ' của đối thủ', any: '' };
@@ -156,6 +177,7 @@ export const FLAGS = {
   free: 'có thể được Triệu hồi thường không cần hiến tế', trib2: 'được tính là 2 vật hiến tế khi Triệu hồi thường',
   rite: 'có thể một mình thay toàn bộ vật hiến tế cho Nghi lễ', wild: 'có thể thay thế 1 nguyên liệu Dung hợp bất kỳ',
   sil: 'bị vô hiệu hiệu ứng', curse: 'bị nguyền (mất 300 CÔNG mỗi đầu lượt của chủ nó)',
+  cat: 'ở trạng thái vừa sống vừa chết (sắp bị phá hủy thì tung đồng xu, ngửa là sống)',
 };
 const opsText = (ops) => ops.map(opText).join(', rồi ');
 const refOrSel = (o, verb) => (REF[o.side] ? `${verb} ${REF[o.side]}` : `${verb} ${selText(o.side, o.z, o.f, o.n || 1)}`);
@@ -201,7 +223,7 @@ const OPT = {
   lock: () => 'quái của đối thủ không thể tấn công trong lượt kế tiếp của họ',
   noAtk: () => 'bạn không thể tấn công trong lượt này',
   silence: (o) => (o.side === 'last' || o.side === 'summoned' ? 'vô hiệu hiệu ứng của quái đó đến hết lượt' : `vô hiệu hiệu ứng của ${selText(o.side, 'm', { ...o.f, up: 1 }, 1)} đến hết lượt`),
-  when: (o) => `nếu ${condText(o.c)} thì ${opsText(o.a)}`,
+  when: (o) => `nếu ${condText(o.c)} thì ${opsText(o.a).replaceAll(', rồi ', ' và ')}`,
   one: (o) => `chọn 1 trong 2: ● ${opsText(o.a)} ● ${opsText(o.b)}`,
   coin: (o) => `tung đồng xu; ngửa: ${opsText(o.a)}; sấp: ${opsText(o.b)}`,
   maslow: (o) => o.brief ? 'xây thêm 1 tầng' : 'xây thêm 1 tầng (tối đa 5). Tầng 1 Sinh lý: hồi 800 LP. Tầng 2 An toàn: quái “Tâm Trí” của bạn tăng 800 THỦ đến hết lượt kế tiếp. Tầng 3 Yêu thương: đưa 1 quái “Tâm Trí” từ Mộ lên tay. Tầng 4 Tôn trọng: rút 1 lá. Tầng 5 Thể hiện bản thân: rút 1 lá',
@@ -213,6 +235,32 @@ Object.assign(OPT, {
   loot: (o) => (o.n > 1 ? `xem ${o.n} lá trên cùng bộ bài đối thủ và cướp 1 lá lên tay bạn` : 'cướp lá trên cùng bộ bài đối thủ lên tay bạn'),
   flipF: (o) => `lật mặt ${o.who === 'self' ? 'lá này' : who(o.who, { ...o.f, du: 1 })}`,
   evo: (o) => `tiến hóa ${o.who === 't' ? who('t', o.f) : 'lá này'}: đưa nó xuống Mộ và triệu hồi đặc biệt từ tay hoặc bộ bài 1 quái cùng bộ cao hơn tối đa ${o.n} Cấp`,
+});
+const youDo = (t) => t.replace(/(^|, rồi )(rút|hồi)/g, '$1bạn $2');
+Object.assign(OPT, {
+  later: (o) => `hẹn giờ ${o.n} lượt để ${opsText(o.a)}`,
+  rewind: () => 'tua LP của bạn về mức ở đầu lượt trước của bạn, nếu mức đó cao hơn (hồi tối đa 3000)',
+  recall: (o) => `tua lại: triệu hồi đặc biệt 1 ${fText(o.f)} của bạn vừa bị phá hủy trong lượt này hoặc lượt trước`,
+  hasten: (o) => (o.side === 'me' ? `đẩy nhanh mọi hẹn giờ của bạn ${o.n} lượt` : `kéo chậm mọi hẹn giờ của đối thủ ${o.n} lượt`),
+  swapAD: (o) => `hoán đổi CÔNG và THỦ của ${who(o.who, o.f)}${DUR[o.dur || 'turn']}`,
+  page: (o) => `${o.who === 'self' ? 'lá này' : o.who === 'eq' ? 'quái được trang bị' : who(o.who, o.f)} sang chương kế tiếp`,
+  restart: (o) => `${who(o.who, o.f)} quay về chương 1`,
+  perish: () => 'phá hủy lá này',
+  dil: (o) => `buộc đối thủ chọn 1 trong 2: ● ${youDo(opsText(o.a))} ● ${youDo(opsText(o.b))}`,
+  osac: (o) => `đối thủ tự chọn ${o.n || 1} quái của họ để đưa xuống Mộ`,
+  odc: (o) => `đối thủ tự chọn ${o.n || 1} lá trên tay để bỏ`,
+  copy: (o) => `lá này trở thành bản sao của ${selText(o.side, 'm', { ...o.f, up: 1 }, 1)} (cả chỉ số lẫn hiệu ứng, vẫn là quái “Kiệt Tác”)`,
+  forge: (o) => `triệu hồi đặc biệt 1 bản chép tay (quái phụ) của ${selText(o.side, 'm', { ...o.f, up: 1 }, 1)}, chỉ số gốc giảm một nửa và không có hiệu ứng`,
+  copyA: (o) => `CÔNG của lá này trở thành bằng CÔNG hiện tại của ${selText(o.side, 'm', { up: 1 }, 1)}`,
+  copyS: () => 'dùng lại hiệu ứng của 1 Phép Thường trong Mộ của một trong hai người (không trả giá)',
+  sin: (o) => `đặt ${o.n || 1} ấn tội lên đối thủ`,
+  dmgSin: (o) => `gây ${o.n} sát thương cho mỗi ấn tội trên đối thủ (tối đa 1000)`,
+  absolve: (o) => `gỡ ${o.n} ấn tội khỏi đối thủ`,
+  rot: (o) => `xoay chiều ${o.who === 'self' ? 'lá này' : who(o.who, o.f)}`,
+  fate: () => 'chọn trước chiều xuôi hoặc ngược cho quái “Ẩn Chính” kế tiếp ra sân',
+  scry: (o) => `xem ${o.n} lá trên cùng bộ bài ${o.side === 'me' ? 'của bạn' : 'đối thủ'} và đưa bao nhiêu lá tùy ý xuống đáy`,
+  mel: (o) => `kéo dài giai điệu thêm ${o.n || 1}`,
+  climax: (o) => `kết thúc giai điệu để gây ${o.n} sát thương cho mỗi nốt đã nối (tối đa 1000)`,
 });
 export const opText = (o) => OPT[o.op](o);
 
@@ -226,6 +274,11 @@ export function condText(c) {
   if (c === 'alone') return 'đây là quái duy nhất của bạn';
   if (c === 'eqd') return 'lá này đang được trang bị';
   if (c.lpMax) return `LP của bạn từ ${c.lpMax} trở xuống`;
+  if (c.sin) return `đối thủ có từ ${c.sin} ấn tội trở lên`;
+  if (c.mel) return `giai điệu dài từ ${c.mel} nốt trở lên`;
+  if (c.sched) return 'bạn đang có hẹn giờ';
+  if (c.ch3) return 'bạn có quái đang ở chương 3';
+  if (c.tgt) return `mục tiêu là quái ${fText(c.tgt).replace(/^quái /, '')}`;
   if (c.ctr) return `tháp đã đủ ${c.ctr} tầng`;
   if (c.have) { const [s, z, f, n = 1] = c.have; return s === 'opp' ? `đối thủ có từ ${n} ${selText('any', z, f)} trở lên` : n > 1 ? `bạn có từ ${n} ${selText('any', z, f)} trở lên` : `bạn có ${selText('any', z, f)}`; }
   throw new Error('cond ' + JSON.stringify(c));
@@ -256,6 +309,10 @@ const TRG = {
   atk: () => 'Khi lá này tuyên bố tấn công', atkd: () => 'Khi lá này bị tấn công',
   eqKill: () => 'Khi quái được trang bị tiêu diệt quái trong chiến đấu', eqHurt: () => 'Khi quái được trang bị gây sát thương chiến đấu cho đối thủ',
   evod: () => 'Khi lá này ra sân nhờ tiến hóa', turnD: () => 'Khi lá này lật sang mặt tối', turnL: () => 'Khi lá này lật sang mặt sáng',
+  chap: (e) => `Khi sang chương ${e.ch}`, ori: () => 'Khi lá này ra sân hoặc xoay chiều',
+  fired: () => 'Khi một hẹn giờ của bạn được kích hoạt', chose: () => 'Khi đối thủ phải chọn vì thế lưỡng nan của bạn', note: () => 'Khi giai điệu của bạn được nối dài',
+  oDraw: () => 'THAM LAM. Khi đối thủ rút bài ngoài Giai đoạn Rút bài', oAtk2: () => 'PHẪN NỘ. Khi đối thủ tấn công lần thứ hai trong cùng một lượt', oIdle: () => 'LƯỜI BIẾNG. Khi đối thủ kết thúc lượt mà không tấn công',
+  oHeal: () => 'PHÀM ĂN. Khi đối thủ hồi LP', oFind: () => 'ĐỐ KỴ. Khi đối thủ lấy bài từ bộ bài lên tay', oppSS: (e, d) => (d?.deck === 'dt' ? 'DỤC VỌNG. ' : '') + 'Khi đối thủ triệu hồi đặc biệt quái', oppSpell: () => 'Khi đối thủ kích hoạt Phép',
   stby: () => 'Trong Giai đoạn Chuẩn bị của bạn', end: () => 'Cuối lượt của bạn',
   mySum: (e) => `Khi bạn triệu hồi ${fText(e.f)}`, oppSum: (e) => `Khi đối thủ triệu hồi ${fText(e.f)}`,
   mySS: (e) => `Khi bạn triệu hồi đặc biệt ${fText(e.f)}`,
@@ -270,13 +327,14 @@ const WIN = {
   free: () => '', hurtw: () => 'Khi bạn nhận sát thương chiến đấu',
 };
 export const isPassive = (e) => e.t === 'aura' || e.t === 'flag';
-export function fxText(e, d) { return (e.face ? (e.face === 'd' ? 'Mặt tối ▸ ' : 'Mặt sáng ▸ ') : '') + fxText0(e, d); }
+export function fxText(e, d) { return (e.face ? (e.face === 'd' ? 'Mặt tối ▸ ' : 'Mặt sáng ▸ ') : '') + (e.ch ? `Chương ${e.ch} ▸ ` : '') + (e.ori ? (e.ori === 1 ? 'Xuôi ▸ ' : 'Ngược ▸ ') : '') + fxText0(e, d); }
 function fxText0(e, d) {
   const cond = e.if ? condText(e.if) : '';
   if (e.t === 'aura') {
     let s = nice(who(e.who, e.f)) + ' ' + stat(e.atk, e.def);
     if (e.per) s += ` cho mỗi ${selText(e.per.side, e.per.z, e.per.f)}`;
     if (e.perCtr) s += ' cho mỗi dấu ấn trên lá này';
+    if (e.perV) s += { sin: ' cho mỗi ấn tội trên đối thủ', mel: ' cho mỗi nốt trong giai điệu hiện tại', sched: ' cho mỗi hẹn giờ của bạn' }[e.perV];
     return (cond ? `Nếu ${cond}: ${s.charAt(0).toLowerCase() + s.slice(1)}` : s) + '.';
   }
   if (e.t === 'flag') {
@@ -286,7 +344,7 @@ function fxText0(e, d) {
   let head = '';
   if (e.t === 'act') head = e.on ? WIN[e.on](e) : '';
   else if ((e.t === 'quick' || e.t === 'hq') && e.on && e.on !== 'free') head = (e.t === 'hq' ? 'Từ tay: ' : 'Mỗi lượt 1 lần: ') + WIN[e.on](e).toLowerCase();
-  else head = TRG[e.t](e, d);
+  else head = (e.t === 'chap' ? '' : e.t === 'ori' && e.ori ? '' : TRG[e.t](e, d));
   if (cond) head += head ? `, nếu ${cond}` : `Chỉ kích hoạt khi ${cond}`;
   const cost = costText(e);
   const body = (e.ops.length ? opsText(e.ops) : '');
@@ -295,12 +353,16 @@ function fxText0(e, d) {
   else s += s ? body : nice(body);
   return s + '.';
 }
+export const NOTES = ['', 'Đô', 'Rê', 'Mi', 'Fa', 'Sol', 'La', 'Si'];
 export const KIND = (d) => (d.kind === 'M' ? { normal: 'Quái Thường', effect: 'Quái Hiệu ứng', fusion: 'Quái Dung hợp', ritual: 'Quái Nghi lễ', token: 'Quái Phụ' }[d.sub] : (d.kind === 'S' ? 'Phép ' : 'Bẫy ') + SUBS[d.sub]);
 
 export function cardText(d) {
   const out = [];
   if (d.mats) out.push('Nguyên liệu: ' + d.mats.map((m) => (m.nm ? `“${m.nm}”` : `1 ${fText(m)}`)).join(' + ') + (d.contact ? '. Có thể triệu hồi từ Extra Deck bằng cách đưa nguyên liệu trên sân của bạn xuống Mộ, không cần lá Dung hợp' : '') + '.');
   if (d.sub === 'ritual' && d.kind === 'M') out.push('Chỉ có thể Triệu hồi Nghi lễ.');
+  if (d.story) out.push('Truyện 3 chương: bắt đầu ở chương 1, sang chương mới mỗi đầu lượt của bạn.');
+  if (d.tarot) out.push('Khi ra sân, lá này ngẫu nhiên xuôi hoặc ngược.');
+  if (d.nt) out.push(d.nt === 1 ? 'Nốt Đô (1). Mở đầu giai điệu mới, hoặc nối tiếp sau nốt Si.' : `Nốt ${NOTES[d.nt]} (${d.nt}). Nối dài giai điệu nếu cao hơn nốt vừa đánh, nếu không thì mở giai điệu mới.`);
   if (d.dk) out.push(`Hai mặt: mặt sáng ${d.atk}/${d.def}, mặt tối ${d.dk[0]}/${d.dk[1]}. Ra sân ở mặt sáng.`);
   if (d.sub === 'equip') out.push(`Trang bị cho 1 ${fText(d.eqF || {})} của bạn.`);
   out.map = {}; // chỉ số hiệu ứng → dòng chữ

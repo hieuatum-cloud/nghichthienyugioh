@@ -1,5 +1,6 @@
 // Tranh lá bài. Tranh thật nằm trong các tấm ghép public/art/*.webp (mỗi bộ một tấm), chỉ tải khi cần và cắt ra từng lá.
 // Trong lúc chờ tải, hoặc nếu lá chưa có tranh, dùng tranh vẽ bằng code (nền theo bộ bài + biểu tượng thếp vàng).
+import { NOTES } from './text.js';
 let D = null, I = null, A = { v: 0, sheets: {}, cards: {} };
 export const setArt = (data, icons, index) => { D = data; I = icons; if (index) A = index; };
 const tiles = new Map(), sheets = new Map();
@@ -47,6 +48,13 @@ export const MOTIF = {
   anchor: '<path d="M20 12v24M12 18h16M5 25c2 8 8 11 15 11s13-3 15-11" fill="none" stroke-width="2.8"/><circle cx="20" cy="8" r="4" fill="none" stroke-width="2.6"/>',
   thorn: '<path d="M0 30C12 30 10 10 22 10s8 18 18 18M8 27l-3-8M15 14l-7-3M29 13l5-7M33 25l-2 9" fill="none" stroke-width="2.4"/>',
   claw: '<path d="M8 4c6 8 6 20 0 32 10-8 12-22 0-32zM20 4c6 8 6 20 0 32 10-8 12-22 0-32zM32 4c6 8 6 20 0 32 10-8 12-22 0-32z"/>',
+  orbit: '<ellipse cx="20" cy="20" rx="18" ry="7" fill="none" stroke-width="2"/><ellipse cx="20" cy="20" rx="18" ry="7" fill="none" stroke-width="2" transform="rotate(60 20 20)"/><ellipse cx="20" cy="20" rx="18" ry="7" fill="none" stroke-width="2" transform="rotate(120 20 20)"/><circle cx="20" cy="20" r="3.500"/>',
+  script: '<path d="M6 34C10 22 20 8 34 5c-2 12-12 20-22 21M6 34l10-12M20 34h15M26 28h9" fill="none" stroke-width="2.6"/>',
+  column: '<path d="M6 7h28M9 11h22M12 11v20M17 11v20M23 11v20M28 11v20M8 31h24M5 35h30" fill="none" stroke-width="2.6"/>',
+  frame: '<path d="M4 4h32v32H4zM10 10h20v20H10zM4 4l6 6M36 4l-6 6M4 36l6-6M36 36l-6-6" fill="none" stroke-width="2.4"/>',
+  flame: '<path d="M20 3c2 8 11 11 11 21 0 7-5 12-11 12S9 31 9 24c0-5 3-7 4-11 2 2 3 4 3 6 4-4 5-10 4-16z" fill="none" stroke-width="2.6"/><path d="M20 34c-4 0-5-3-5-5 0-4 4-5 5-9 1 4 5 5 5 9 0 2-1 5-5 5z"/>',
+  star8: '<path d="M20 3l4 9 9-4-4 9 9 3-9 3 4 9-9-4-4 9-4-9-9 4 4-9-9-3 9-3-4-9 9 4z" fill="none" stroke-width="2.4"/><circle cx="20" cy="20" r="4"/>',
+  staff: '<path d="M0 10h40M0 16h40M0 22h40M0 28h40" stroke-width="1.2"/><ellipse cx="12" cy="27" rx="4.500" ry="3.400" transform="rotate(-20 12 27)"/><path d="M16 26V8l12-3v17" fill="none" stroke-width="2.4"/><ellipse cx="24" cy="23" rx="4.500" ry="3.400" transform="rotate(-20 24 23)"/>',
   coin: '<circle cx="20" cy="20" r="14" fill="none" stroke-width="2.4"/><path d="M15 15h10v10H15z" fill="none" stroke-width="2.4"/>',
 };
 // 8 kiểu bố cục nền
@@ -88,6 +96,6 @@ const cls = (c) => (c.k === 'S' ? 'sp' : c.k === 'T' ? 'tr' : { normal: 'mn', ef
 /** Mặt lá bài thu nhỏ (trên sân, trên tay, trong danh sách). */
 export function face(id) {
   const c = D.cards[id];
-  return `<div class="face ${cls(c)}${c.boss ? ' boss' : ''}"><div class="nm">${esc(c.n)}</div>${pic(id, 'ar')}${c.k === 'M' ? `${stars(c.lv)}<div class="ad"><b>${c.a}</b><i>${c.d}</i></div>` : `<div class="kd">${c.kd}</div>`}</div>`;
+  return `<div class="face ${cls(c)}${c.boss ? ' boss' : ''}"><div class="nm">${esc(c.n)}</div>${pic(id, 'ar')}${c.nt ? `<span class="nt">${NOTES[c.nt]}</span>` : ''}${c.k === 'M' ? `${stars(c.lv)}<div class="ad"><b>${c.a}</b><i>${c.d}</i></div>` : `<div class="kd">${c.kd}</div>`}</div>`;
 }
 export const kindClass = (id) => cls(D.cards[id]);

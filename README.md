@@ -1,6 +1,6 @@
 # Nghịch Thiên
 
-Game đấu bài 2 người trên 2 thiết bị. Luật cổ điển, 570 lá bài, 15 bộ dựng sẵn (mỗi bộ 50 lá và 4 quái Dung hợp).
+Game đấu bài 2 người trên 2 thiết bị. Luật cổ điển, 826 lá bài, 22 bộ dựng sẵn (mỗi bộ 50 lá và 4 quái Dung hợp).
 
 ## Đưa lên Vercel
 
@@ -38,6 +38,10 @@ npm run dev
 ```
 
 Mở `http://localhost:3000`. Điện thoại cùng wifi mở địa chỉ thứ hai mà lệnh in ra. Nếu thử 2 người trên một máy, mở người thứ hai bằng **cửa sổ ẩn danh**, vì game nhớ chỗ ngồi theo trình duyệt.
+
+## Cấm bộ
+
+Chủ phòng đặt mỗi người được cấm 0, 1 hoặc 2 bộ (mặc định 1). Hai người cấm bí mật cùng lúc, bộ bị cấm thì không ai dùng được trong ván đó, ván sau cấm lại từ đầu. Đổi mức mặc định ở chữ `bans: 1` trong `lib/room.js`.
 
 ## Khi một người out
 

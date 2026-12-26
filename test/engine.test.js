@@ -5,8 +5,8 @@ import { botAnswer, lcg } from '../game/bot.js';
 import { makeView } from '../game/view.js';
 const KEYS = SETS.map((s) => s.key);
 
-test('đủ 570 lá, mỗi bộ 50 lá + 4 Dung hợp, lá nào cũng có bộ dùng', () => {
-  assert.equal(Object.values(CARDS).filter((c) => c.sub !== 'token').length, 570);
+test('đủ 826 lá, mỗi bộ 50 lá + 4 Dung hợp, lá nào cũng có bộ dùng', () => {
+  assert.equal(Object.values(CARDS).filter((c) => c.sub !== 'token').length, 826);
   const used = new Set();
   for (const k of KEYS) {
     const d = DECKLIST[k]; assert.equal(d.main.length, 50); assert.equal(d.extra.length, 4);
@@ -159,4 +159,16 @@ test('Cổ Tích: lật mặt đổi chỉ số và hiệu ứng, úp xuống th
 });
 test('Khủng Long: tiến hóa lên quái cao hơn trong giới hạn Cấp', () => {
   const g = arena('kl'); const c = g.put(0, 'Raptor Con'); const pool = g.evoPool(c, 0, 2); assert.ok(pool.length && pool.every((x) => x.D.lv > 2 && x.D.lv <= 4 && x.D.deck === 'kl')); stby(g); assert.equal(c.z, 'g'); const m = g.mon(0)[0]; assert.ok(m.D.lv > 2 && m.D.lv <= 4); assert.equal(m.D.deck, 'kl');
+});
+test('Lời Tiên Tri Của Norn chặn được lá đối thủ; giải thích được vì sao chưa dùng được', () => {
+  const g = arena('rg'); const t = g.put(1, 'Lời Tiên Tri Của Norn', 's', { up: false }), b = g.put(1, 'Tyr, Vị Thần Một Tay'), s = g.put(0, 'Tia Sét Của Zeus', 'h'); g.put(0, 'Medusa');
+  assert.match(g.whyNot(t, 1), /Chưa trả được giá.*Ragnarök/); g.put(1, 'Berserker Cuồng Nộ', 'g'); assert.match(g.whyNot(t, 1), /^Game sẽ hỏi bạn khi đối thủ kích hoạt/);
+  g.refresh(); g.do('act', s); assert.equal(g.req.k, 'chain'); assert.equal(g.req.p, 1); g.answer(1, [0]); play(g); assert.equal(b.z, 'm'); assert.equal(s.z, 'g'); assert.equal(g.P[1].x.length, 1);
+});
+test('Mặt Nạ Hannya tự quay về tay khi vào Mộ; các quái Dung hợp hiếm gặp vẫn chạy hiệu ứng', () => {
+  const g = arena('bq'); const h = g.put(0, 'Mặt Nạ Hannya', 's'), m = g.put(0, 'Raijin, Quỷ Sấm', 'g'); h.eq = 999; g.it = (function* () { g.move(h, 'g'); yield* g.settle(null); yield* g.idle(false); })(); g.step(); play(g); assert.equal(h.z, 'h'); assert.equal(m.z, 'x');
+  for (const [deck, name, ok] of [['ht', 'Thủy Quái Leviathan', (q) => q.st(1).length === 0], ['lh', 'Trăm Con Lên Rừng Xuống Biển', (q) => q.mon(0).filter((c) => c.D.sub === 'token').length === 2]]) {
+    const q = arena(deck); q.put(1, 'Hố Bẫy Không Đáy', 's', { up: false }); q.put(1, 'Phản Lực', 's', { up: false }); const f = q.P[0].e.find((c) => c.D.name === name); q.P[1].s.forEach((c) => { if (c) c.ts = 99; });
+    q.P[0].e.splice(q.P[0].e.indexOf(f), 1); f.z = 'none'; f.proper = 1; q.it = (function* () { yield* q.summon(f, 0, { pos: 'a' }); yield* q.settle(null); yield* q.idle(false); })(); q.step(); play(q); assert.ok(ok(q), name);
+  }
 });

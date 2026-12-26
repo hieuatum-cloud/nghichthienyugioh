@@ -1,7 +1,7 @@
 import { E, A, P, PC, FL, EQ, draw, odraw, dmg, dmgP, heal, healP, dest, destAll, destHalf, bounce, bounceAll, ban, spin, find, bury, salv, ss, ssSelf, tok, pump, half, give, turnPos, hide, steal, neg, negAtk, mill, omill, odisc, opick, disc, ctr, setST, fuse, rite, eqp, extraNS, lock, noAtk, silence, when, one, coin, maslow, M, FU, RI, S, T } from '../dsl.js';
 const a = { a: 1 };
 const VS = { name: 'Vệ Binh Đất Sét', icon: 'golem-head', atk: 500, def: 1500, lv: 2, attr: 'Thổ', race: 'Linh Thú' };
-// Kho lá dùng chung: 60 lá.
+// Kho lá dùng chung: 78 lá, trong đó 18 lá hỗ trợ theo hệ.
 export default {
   key: 'c', name: 'Kho Chung', motif: 'coin', hue: ['#5b4630', '#e9d3a3', '#1e150c'],
   main: [
@@ -65,6 +65,25 @@ export default {
     T('normal', 'Phép Lạ Cuối Cùng', 'miracle-medecine', E('act', { if: { lpMax: 2000 } }, heal(2000), draw(1)), { cb: 1 }),
     T('normal', 'Thiêu Rụi', 'fire-zone', E('act', { on: 'atk', lp: 500 }, dest('atker'), dmg(300))),
     T('normal', 'Lệnh Đình Chiến', 'peace-dove', E('act', lock(), noAtk())),
+    // lá hỗ trợ theo hệ
+    S('continuous', 'Ngọn Lửa Vĩnh Cửu', 'flame', A('mine', 300, 0, { attr: 'Hỏa' }), E('stby', { if: { have: ['me', 'm', { attr: 'Hỏa' }] } }, heal(200))),
+    S('normal', 'Tiếng Gọi Của Lửa', 'fire-spell-cast', E('act', find({ k: 'M', attr: 'Hỏa', lvx: 5 }))),
+    S('normal', 'Hỏa Diệt Phong', 'flaming-arrow', E('act', { if: { have: ['me', 'm', { attr: 'Hỏa' }] }, lp: 800 }, dest('opp', 'm', {}, 1), when({ tgt: { attr: 'Phong' } }, [draw(1), heal(500)]))),
+    S('continuous', 'Thủy Triều Bất Tận', 'wave-surfer', A('mine', 300, 0, { attr: 'Thủy' }), E('stby', { if: { have: ['me', 'm', { attr: 'Thủy' }] } }, heal(200))),
+    S('normal', 'Tiếng Gọi Của Nước', 'water-splash', E('act', find({ k: 'M', attr: 'Thủy', lvx: 5 }))),
+    S('normal', 'Thủy Diệt Hỏa', 'ice-spear', E('act', { if: { have: ['me', 'm', { attr: 'Thủy' }] }, lp: 800 }, dest('opp', 'm', {}, 1), when({ tgt: { attr: 'Hỏa' } }, [draw(1), heal(500)]))),
+    S('continuous', 'Đất Mẹ Che Chở', 'stone-wall', A('mine', 300, 0, { attr: 'Thổ' }), E('stby', { if: { have: ['me', 'm', { attr: 'Thổ' }] } }, heal(200))),
+    S('normal', 'Tiếng Gọi Của Đất', 'rock-golem', E('act', find({ k: 'M', attr: 'Thổ', lvx: 5 }))),
+    S('normal', 'Thổ Diệt Thủy', 'earth-crack', E('act', { if: { have: ['me', 'm', { attr: 'Thổ' }] }, lp: 800 }, dest('opp', 'm', {}, 1), when({ tgt: { attr: 'Thủy' } }, [draw(1), heal(500)]))),
+    S('continuous', 'Gió Lành Muôn Phương', 'windy-stripes', A('mine', 300, 0, { attr: 'Phong' }), E('stby', { if: { have: ['me', 'm', { attr: 'Phong' }] } }, heal(200))),
+    S('normal', 'Tiếng Gọi Của Gió', 'windmill', E('act', find({ k: 'M', attr: 'Phong', lvx: 5 }))),
+    S('normal', 'Phong Diệt Thổ', 'wind-slap', E('act', { if: { have: ['me', 'm', { attr: 'Phong' }] }, lp: 800 }, dest('opp', 'm', {}, 1), when({ tgt: { attr: 'Thổ' } }, [draw(1), heal(500)]))),
+    S('continuous', 'Hào Quang Bất Diệt', 'sunbeams', A('mine', 300, 0, { attr: 'Quang' }), E('stby', { if: { have: ['me', 'm', { attr: 'Quang' }] } }, heal(200))),
+    S('normal', 'Tiếng Gọi Của Ánh Sáng', 'sunrise', E('act', find({ k: 'M', attr: 'Quang', lvx: 5 }))),
+    S('normal', 'Quang Diệt Ám', 'laser-precision', E('act', { if: { have: ['me', 'm', { attr: 'Quang' }] }, lp: 800 }, dest('opp', 'm', {}, 1), when({ tgt: { attr: 'Ám' } }, [draw(1), heal(500)]))),
+    S('continuous', 'Bóng Tối Lan Tràn', 'shadow-grasp', A('mine', 300, 0, { attr: 'Ám' }), E('stby', { if: { have: ['me', 'm', { attr: 'Ám' }] } }, heal(200))),
+    S('normal', 'Tiếng Gọi Của Bóng Tối', 'evil-hand', E('act', find({ k: 'M', attr: 'Ám', lvx: 5 }))),
+    S('normal', 'Ám Diệt Quang', 'bottled-shadow', E('act', { if: { have: ['me', 'm', { attr: 'Ám' }] }, lp: 800 }, dest('opp', 'm', {}, 1), when({ tgt: { attr: 'Quang' } }, [draw(1), heal(500)]))),
   ],
   extra: [],
 };
