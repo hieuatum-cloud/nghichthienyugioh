@@ -5,8 +5,8 @@ import { botAnswer, lcg } from '../game/bot.js';
 import { makeView } from '../game/view.js';
 const KEYS = SETS.map((s) => s.key);
 
-test('đủ 900 lá, mỗi bộ 50 lá + 4 Dung hợp, lá nào cũng có bộ dùng', () => {
-  assert.equal(Object.values(CARDS).filter((c) => c.sub !== 'token').length, 900);
+test('đủ 970 lá, mỗi bộ 50 lá + 4 Dung hợp, lá nào cũng có bộ dùng', () => {
+  assert.equal(Object.values(CARDS).filter((c) => c.sub !== 'token').length, 970);
   const used = new Set();
   for (const k of KEYS) {
     const d = DECKLIST[k]; assert.equal(d.main.length, 50); assert.equal(d.extra.length, 4);
@@ -171,4 +171,7 @@ test('Mặt Nạ Hannya tự quay về tay khi vào Mộ; các quái Dung hợp 
     const q = arena(deck); q.put(1, 'Hố Bẫy Không Đáy', 's', { up: false }); q.put(1, 'Phản Lực', 's', { up: false }); const f = q.P[0].e.find((c) => c.D.name === name); q.P[1].s.forEach((c) => { if (c) c.ts = 99; });
     q.P[0].e.splice(q.P[0].e.indexOf(f), 1); f.z = 'none'; f.proper = 1; q.it = (function* () { yield* q.summon(f, 0, { pos: 'a' }); yield* q.settle(null); yield* q.idle(false); })(); q.step(); play(q); assert.ok(ok(q), name);
   }
+});
+test('giới hạn 1000 sát thương hiệu ứng mỗi lá mỗi lượt: rời sân rồi dùng lại vẫn tính chung', () => {
+  const g = new Duel({ decks: ['oly', 'tc'], seed: 3, first: 0 }), c = g.P[0].h[0]; g.fxDmg(c, 1, 700); g.move(c, 'g'); g.move(c, 'h'); g.fxDmg(c, 1, 700); assert.equal(g.P[1].lp, 7000); g.turn += 1; g.fxDmg(c, 1, 700); assert.equal(g.P[1].lp, 6300);
 });

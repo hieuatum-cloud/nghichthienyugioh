@@ -8,6 +8,15 @@ export function botAnswer(G, rnd) {
   const best = (L, f) => Math.max(0, ...L.map(f));
   const pot = mine.filter((c) => c.up && c.pos === 'a').reduce((s, c) => s + mv(c), 0) / 100;
   const canHit = G.tp === p && G.phase === 'm1' && G.turn > 1;
+  /** Chấm điểm cột i cho quái c trong trận có quân cờ. */
+  const seat = (c, i) => {
+    const t = c.D.pc, F = 4 - i, O = G.P[o].m, on = (k) => k >= 0 && k < 5 && !!O[k]; let v = 0;
+    const L = ({ R: [0], B: [-1, 1], N: [-2, 2], Q: [-1, 0, 1] }[t] || []).map((d) => F + d);
+    for (const k of L) if (on(k)) v += 1.5 + (mine.some((m) => m !== c && G.aimed(m).includes(k)) ? 3 : 0) + (k !== F && (t === 'B' || t === 'Q') ? 1.2 : 0);
+    if ((t === 'R' || t === 'Q') && opps.length && !on(F)) v += 5;
+    const bad = opps.filter((m) => G.aimed(m).includes(i)).length; v -= bad > 1 ? 5 : bad; const f = O[F]; if (f?.up && (f.D.pc === 'R' || f.D.pc === 'Q')) v += 4; // chắn cột của Xe
+    return v;
+  };
   const V = (op, c, x) => {
     switch (op.op) {
       case 'draw': return 8 * (op.n || 1);
@@ -16,6 +25,7 @@ export function botAnswer(G, rnd) {
       case 'heal': return op.n / 220; case 'healP': return (op.n * G.sel(p, op.side, op.z, op.f).length) / 220;
       case 'dest': case 'ban': case 'bounce': case 'spin': { const T = G.targets(op, p, c, x); const L = T.map((t) => (t.ctl === p ? -val(t) : val(t))).sort((a, b) => b - a).slice(0, op.n || 1); return L.reduce((a, b) => a + b, 0) * (op.op === 'bounce' ? 0.7 : 1); }
       case 'destAll': return G.sel(p, op.side, op.z, op.f).reduce((s, t) => s + (t.ctl === p ? -1 : 1) * val(t), 0);
+      case 'bounceAll': return 0.7 * G.sel(p, op.side, op.z, op.f).reduce((s, t) => s + (t.ctl === p ? -1 : 1) * val(t), 0);
       case 'destHalf': return (opps.reduce((s, t) => s + val(t), 0) - mine.reduce((s, t) => s + val(t), 0)) / 2;
       case 'find': return 9; case 'bury': return 4; case 'salv': return 7;
       case 'ss': return 10 + best(G.ssPool(op, p, c), (y) => y.D.atk) / 200; case 'ssSelf': return 8 + (c.D.atk || 0) / 250;
@@ -47,6 +57,11 @@ export function botAnswer(G, rnd) {
       case 'exile': return 2; case 'send': return 4; case 'horn': return 4 + Math.min(3, G.sel(p, 'me', 'x', op.f).length) * 2; case 'loot': return 8;
       case 'evo': { const m = op.who === 't' ? G.whoTargets(op, p, c) : [c]; return Math.max(-2, ...m.map((y) => (Math.max(0, ...G.evoPool(y, p, op.n).map((z) => z.D.atk)) - y.D.atk) / 100 + 4)); }
       case 'flipF': { const T = op.who === 'self' ? [c] : op.who === 't' ? G.whoTargets(op, p, c) : G.sel(p, 'me', 'm', { du: 1, up: 1 }); const gain = (y) => ((y.dk ? -1 : 1) * (y.D.dk[0] - y.D.atk)) / 100, atkT = G.phase === 'm1' && G.tp === p && G.turn > 1; const L = T.map((y) => (y.pos === 'a' && atkT ? gain(y) : -gain(y) * 0.4) + (y.dk ? 0 : 2)); return op.who === 't' ? Math.max(0, ...L) : L.reduce((s, y) => s + y, 0); }
+      case 'step': { const T = mine.filter((m) => m.up && m.D.pc === 'P'); return op.who === 't' ? best(T, (t) => (t.stp + op.n >= 3 ? 17 : 5 * op.n)) : T.reduce((s, t) => s + (t.stp + 1 >= 3 ? 15 : 5), 0) + (T.length ? 0 : 1); }
+      case 'slide': { const T = mine.filter((m) => m.up); return T.length ? Math.max(...T.map((t) => { const a = seat(t, t.i); return Math.max(...[0, 1, 2, 3, 4].filter((i) => !G.P[p].m[i]).map((i) => seat(t, i) - a), 0); })) * 1.5 : 0; }
+      case 'rice': return 3; case 'lose': return -op.n / 130; case 'sacAll': return -mine.filter((m) => m.D.deck === 'cv' && m.D.pc !== 'K').reduce((s, m) => s + val(m), 0);
+      case 'dice': { const f = (L) => L.reduce((s, y) => s + V(y, c, x), 0); return (2 * f(op.a) + 3 * f(op.b) + f(op.c)) / 6; } case 'guess': return 4 * op.n; case 'redraw': return G.P[p].h.length < 3 ? 0 : -1;
+      case 'trade': { const T = opps.filter((t) => !G.has(t, 'notgt')); return T.length && mine.length ? best(T, val) - Math.min(...mine.map(val)) : 0; }
       case 'extraNS': return G.P[p].h.some((h) => h.D.kind === 'M' && h.D.lv <= 4) ? 4 : -4;
       case 'lock': return opps.length ? 5 + oMax / 400 : 0; case 'silence': return 3; case 'noAtk': return canHit ? -pot / 3 : 0;
       case 'when': return G.cond(op.c, p, c) ? op.a.reduce((s, y) => s + V(y, c, x), 0) : 0;
@@ -75,10 +90,12 @@ export function botAnswer(G, rnd) {
     const s = C.map((c, i) => [i, (low ? -1 : 1) * (val(c) + (low && c.z === 'g' ? -20 : 0) + (low && c.D.boss ? 10 : 0)) + rnd()]).sort((a, b) => b[1] - a[1]);
     return s.slice(0, Math.max(q.min, Math.min(1, q.max))).map((x) => x[0]);
   }
+  if (q.k === 'slot') { const c = G.cards[q.su - 1], [k] = argmax(q.slots, (i) => seat(c, i)); return [k]; }
   if (q.k === 'opt') {
     if (q.posq) { const c = G.cards[q.su - 1]; return [c.D.atk >= 1400 && (G.tp === p && G.phase === 'm1' || c.D.atk > oMax) ? 0 : c.D.def >= 1000 || c.D.atk < 1000 ? 1 : 0]; }
     if (q.yes) { const c = G.cards[q.su - 1]; return [fxVal(c, q.fx, { card: c }) > 0 ? 0 : 1]; }
     if (q.re) { const a = G.cards[q.su - 1]; const [k, b] = argmax(q.re, (u) => (u ? mv(a) - (G.cards[u - 1].pos === 'a' ? mv(G.cards[u - 1]) : G.def(G.cards[u - 1])) : 9999)); return [b > 0 ? k : q.n - 1]; }
+    if (q.opts[0] === 'Quái' && q.opts[2] === 'Bẫy') return [0];
     if (q.dl && G.dl) { const f = (L) => L.reduce((s, y) => s + (y.op === 'draw' ? 8 * y.n : y.op === 'dmg' ? y.n / 110 + (G.P[p].lp <= y.n ? 200 : 0) : y.op === 'heal' ? y.n / 220 : y.op === 'osac' ? (mine.length ? Math.min(...mine.map(val)) : 0) * y.n : y.op === 'odc' ? 6 * Math.min(y.n, G.P[p].h.length) : y.op === 'dest' ? (y.z === 's' ? 9 * Math.min(y.n, G.sel(p, 'me', 's', {}).length) : best(mine, val)) : 7), 0); return [f(G.dl.o.a) <= f(G.dl.o.b) ? 0 : 1]; }
     return [Math.floor(rnd() * q.n)];
   }

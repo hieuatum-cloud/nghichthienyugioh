@@ -56,6 +56,7 @@ export const MOTIF = {
   star8: '<path d="M20 3l4 9 9-4-4 9 9 3-9 3 4 9-9-4-4 9-4-9-9 4 4-9-9-3 9-3-4-9 9 4z" fill="none" stroke-width="2.4"/><circle cx="20" cy="20" r="4"/>',
   staff: '<path d="M0 10h40M0 16h40M0 22h40M0 28h40" stroke-width="1.2"/><ellipse cx="12" cy="27" rx="4.500" ry="3.400" transform="rotate(-20 12 27)"/><path d="M16 26V8l12-3v17" fill="none" stroke-width="2.4"/><ellipse cx="24" cy="23" rx="4.500" ry="3.400" transform="rotate(-20 24 23)"/>',
   scales: '<path d="M20 4v30M12 36h16M6 10h28M6 10l-5 13h10zM34 10l-5 13h10z" fill="none" stroke-width="2.4"/><path d="M1 23a5 5 0 0 0 10 0zM29 23a5 5 0 0 0 10 0z"/>',
+  check: '<path d="M0 0h20v20H0zM20 20h20v20H20z" stroke="none" opacity=".55"/>',
   coin: '<circle cx="20" cy="20" r="14" fill="none" stroke-width="2.4"/><path d="M15 15h10v10H15z" fill="none" stroke-width="2.4"/>',
 };
 // 8 kiểu bố cục nền
@@ -86,6 +87,7 @@ function drawn(id) {
 export const motifSvg = (key, color) => { const s = D.decks.find((d) => d.key === key); return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><g stroke="${color || s.hue[1]}" fill="${color || s.hue[1]}" stroke-linecap="round">${MOTIF[s.motif]}</g></svg>`)}")`; };
 export const iconPath = (n) => I[n];
 export const card = (id) => D.cards[id];
+export const feud = (i) => ({ ...D.feuds[i], label: D.feudFx[D.feuds[i].fx] });
 export const deck = (k) => D.decks.find((d) => d.key === k);
 export const decks = () => D.decks.filter((d) => d.key !== 'c');
 const esc = (s) => String(s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -97,6 +99,6 @@ const cls = (c) => (c.k === 'S' ? 'sp' : c.k === 'T' ? 'tr' : { normal: 'mn', ef
 /** Mặt lá bài thu nhỏ (trên sân, trên tay, trong danh sách). */
 export function face(id) {
   const c = D.cards[id];
-  return `<div class="face ${cls(c)}${c.boss ? ' boss' : ''}"><div class="nm">${esc(c.n)}</div>${pic(id, 'ar')}${c.nt ? `<span class="nt">${NOTES[c.nt]}</span>` : ''}${c.k === 'M' ? `${stars(c.lv)}<div class="ad"><b>${c.a}</b><i>${c.d}</i></div>` : `<div class="kd">${c.kd}</div>`}</div>`;
+  return `<div class="face ${cls(c)}${c.boss ? ' boss' : ''}"><div class="nm">${esc(c.n)}</div>${pic(id, 'ar')}${c.nt ? `<span class="nt">${NOTES[c.nt]}</span>` : ''}${c.pc ? `<span class="nt pc"><svg viewBox="0 0 512 512" aria-hidden="true"><path d="${I[`chess-${{ P: 'pawn', R: 'rook', B: 'bishop', N: 'knight', Q: 'queen', K: 'king' }[c.pc]}`]}"/></svg></span>` : ''}${c.k === 'M' ? `${stars(c.lv)}<div class="ad"><b>${c.a}</b><i>${c.d}</i></div>` : `<div class="kd">${c.kd}</div>`}</div>`;
 }
 export const kindClass = (id) => cls(D.cards[id]);

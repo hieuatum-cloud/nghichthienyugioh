@@ -1,6 +1,6 @@
 # Nghịch Thiên
 
-Game đấu bài 2 người trên 2 thiết bị. Luật cổ điển, 900 lá bài, 23 bộ dựng sẵn (mỗi bộ 50 lá và 4 quái Dung hợp).
+Game đấu bài 2 người trên 2 thiết bị. Luật cổ điển, 970 lá bài, 24 bộ dựng sẵn (mỗi bộ 50 lá và 4 quái Dung hợp).
 
 ## Đưa lên Vercel
 
@@ -41,7 +41,7 @@ Mở `http://localhost:3000`. Điện thoại cùng wifi mở địa chỉ thứ
 
 ## Cấm bộ
 
-Chủ phòng đặt mỗi người được cấm 0, 1 hoặc 2 bộ (mặc định 1). Hai người cấm bí mật cùng lúc, bộ bị cấm thì không ai dùng được trong ván đó, ván sau cấm lại từ đầu. Đổi mức mặc định ở chữ `bans: 1` trong `lib/room.js`.
+Hai người lần lượt cấm từng bộ một, mỗi người 2 bộ, công khai, xong mới chọn bộ. Ván đầu bốc ngẫu nhiên người cấm trước, ván sau đổi lại. Chủ phòng có thể tắt. Đổi số bộ mỗi người được cấm ở `BANS` trong `lib/room.js`.
 
 ## Khi một người out
 
@@ -51,7 +51,7 @@ Chủ phòng đặt mỗi người được cấm 0, 1 hoặc 2 bộ (mặc đ�
 
 ## Sửa lá bài
 
-- Lá của từng bộ nằm trong `game/cards/`, 20 lá dùng chung của mỗi bộ nằm trong `game/cards/decks.js`.
+- Lá của từng bộ nằm trong `game/cards/`, 20 lá dùng chung của mỗi bộ nằm trong `game/cards/decks.js`. 41 cặp Oan gia ngõ hẹp nằm cuối `game/cards/common.js`.
 - Chữ hiệu ứng trên lá được sinh tự động từ phần khai báo, nên chữ và luật luôn khớp nhau.
 - Sửa xong chạy: `npm run cards` (cập nhật dữ liệu cho giao diện), `npm test`, và `npm run balance` (cho máy tự đấu để xem tỉ lệ thắng từng bộ).
 - Khi thay đổi làm các trận đang dở không còn đúng, tăng số `ENGINE` trong `game/engine.js`. Các trận cũ sẽ quay về phòng chờ thay vì chạy sai.

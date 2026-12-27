@@ -20,7 +20,7 @@ export default {
     M('Trần Ích Tắc', 'hidden', 'Thủy', 'Quý Tộc', 4, 1400, 1000, E('sum', draw(1)), E('ign', defect(2)), { wt: 1 }),
     M('Lê Chiêu Thống', 'throne-king', 'Thổ', 'Đế Vương', 4, 1500, 1500, E('sum', tok(1, VT)), { wt: 1 }),
     M('Bonnie Parker', 'pistol-gun', 'Hỏa', 'Ác Nhân', 4, 1800, 1200, E('sum', find({ nm: 'Clyde Barrow' })), A('self', 500, 0, {}, { if: has('Clyde Barrow') }), { wt: 1 }),
-    M('Clyde Barrow', 'revolver', 'Hỏa', 'Ác Nhân', 4, 1900, 1100, E('hurt', draw(1)), A('self', 500, 0, {}, { if: has('Bonnie Parker') }), { wt: 1 }),
+    M('Clyde Barrow', 'revolver', 'Hỏa', 'Ác Nhân', 4, 1800, 1100, E('hurt', draw(1)), A('self', 500, 0, {}, { if: has('Bonnie Parker') }), { wt: 1 }),
     M('Victor Lustig', 'swap-bag', 'Phong', 'Ác Nhân', 3, 1300, 1200, E('sum', loot(1)), E('hand', { if: { have: ['me', 'm', a] } }, ssSelf()), { wt: 1 }),
     M('Charles Ponzi', 'money-stack', 'Phong', 'Ác Nhân', 3, 1200, 1500, E('sum', draw(2), later(2, [disc(2)])), { wt: 1 }),
     S('field', 'Tòa Án Lịch Sử', 'scales', A('mine', 200, 0, a), E('paid', draw(1)), E('ign', { disc: 1 }, find({ a: 1, k: 'M', lvx: 5 }))),

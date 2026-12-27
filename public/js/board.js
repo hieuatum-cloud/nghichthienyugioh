@@ -1,5 +1,5 @@
 // Bàn đấu: vẽ quân bài, phát lại diễn biến và nhận thao tác của người chơi.
-import { pic, card, deck, esc, face, motifSvg, stars } from './art.js';
+import { pic, card, deck, esc, face, feud, iconPath, motifSvg, stars } from './art.js';
 import { sfx } from './sfx.js';
 import * as fx from './fx.js';
 import { FLAG_TEXT, NOTES, PHASES } from './text.js';
@@ -11,15 +11,17 @@ const ICON = {
   on: '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9zm12.5-2v2.2a3.5 3.5 0 0 1 0 5.6V17a5.6 5.6 0 0 0 0-10z"/></svg>', off: '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9zm12 .4 1.4-1.4 2.1 2.1L20.600 8 22 9.400 19.900 11.500 22 13.600 20.600 15l-2.100-2.100L16.400 15 15 13.600l2.100-2.100z"/></svg>',
   emo: '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM8.500 8a1.600 1.600 0 1 1 0 3.200 1.600 1.600 0 0 1 0-3.200zm7 0a1.600 1.600 0 1 1 0 3.200 1.600 1.600 0 0 1 0-3.200zM12 18c-2.600 0-4.600-1.500-5.400-3.800h10.800C16.600 16.500 14.600 18 12 18z"/></svg>',
 };
+/** Câu khiêu khích bấm nhanh; số thứ tự nối tiếp sau các emoji. */
+export const TAUNTS = ['Chỉ thế thôi à?', 'Tính cả rồi.', 'Khoan, đọc lá đã!', 'Đẹp lắm!', 'Ơ kìa...', 'Đừng vội mừng.', 'Lá đó mà cũng dám đánh?', 'Trời ơi là trời!', 'Nhanh lên bạn ơi.', 'Ván sau gỡ.', 'Tha cho tôi đi.', 'Thiên mệnh thuộc về ta!'];
 export const EMOS = ['😂', '😮', '😭', '😡', '👍', '👏', '🤔', '😎'];
 
 export class Board {
   constructor(root, cb) {
     this.cb = cb; this.els = new Map(); this.G = null; this.seq = 0; this.busy = false; this.queue = []; this.sel = []; this.on = null; this.emo = 0;
     this.root = root;
-    root.innerHTML = `<div class="duel"><aside class="side"><button class="plate op"></button><section class="detail" aria-live="polite" tabindex="0"></section><button class="plate me"></button></aside>
-      <main class="field"><div class="half op"></div><div class="half me"></div><div class="bg"></div><div class="slots"></div><div class="layer"></div><canvas></canvas><div class="chips op"></div><div class="chips me"></div><div class="ui"></div></main>
-      <aside class="side ctl"><div class="tn"></div><div class="phs">${Object.entries(PHASES).map(([k, v]) => `<span data-k="${k}">${v}</span>`).join('')}</div><p class="st" role="status"></p><div class="grow"></div><div class="acts"></div><div class="tools"><button class="wide" data-t="auto"></button><button data-t="emo" aria-label="Gửi emoji">${ICON.emo}</button><button data-t="snd" aria-label="Âm thanh"></button><button data-t="menu" aria-label="Mở menu">${ICON.menu}</button></div></aside></div>`;
+    root.innerHTML = `<div class="duel"><aside class="side"><button class="plate op"></button><section class="detail" aria-live="polite" tabindex="0"></section><button class="plate me"></button><div class="chips op"></div><div class="chips me"></div></aside>
+      <main class="field"><div class="half op"></div><div class="half me"></div><div class="bg"></div><div class="slots"></div><div class="layer"></div><canvas></canvas><div class="ui"></div></main>
+      <aside class="side ctl"><div class="tn"></div><div class="phs">${Object.entries(PHASES).map(([k, v]) => `<span data-k="${k}">${v}</span>`).join('')}</div><p class="st" role="status"></p><div class="grow"></div><div class="acts"></div><div class="tools"><button class="wide log" data-t="log">Nhật ký</button><button class="wide" data-t="auto"></button><button data-t="emo" aria-label="Gửi emoji và câu khiêu khích">${ICON.emo}</button><button data-t="snd" aria-label="Âm thanh"></button><button data-t="menu" aria-label="Mở menu">${ICON.menu}</button></div></aside></div>`;
     const q = (s) => root.querySelector(s);
     this.d = { field: q('.field'), slots: q('.slots'), layer: q('.layer'), ui: q('.ui'), detail: q('.detail'), op: q('.plate.op'), me: q('.plate.me'), acts: q('.acts'), st: q('.st'), tn: q('.tn'), tools: q('.tools'), duel: q('.duel') };
     fx.mount(q('canvas'));
@@ -28,16 +30,34 @@ export class Board {
     this.d.field.addEventListener('click', (e) => { if (!e.target.closest('button,.tray')) this.clearPick(); });
     this.d.op.onclick = () => this.plateTap();
     root.querySelectorAll('.chips').forEach((x) => { x.onclick = (e) => { const c = e.target.closest('[data-i]'); if (c) { e.stopPropagation(); sfx.click(); this.chipInfo(c.dataset.i, x.classList.contains('me') ? this.me : 1 - this.me); } }; });
-    this.ro = new ResizeObserver(() => { this.geom(); this.themed = null; fx.size(); this.draw(false); this.ui(); }); this.ro.observe(this.d.field);
+    this.ro = new ResizeObserver(() => { this.geom(); this.themed = null; this.d.field.querySelectorAll('.half').forEach((x) => { x.querySelectorAll('.crk,.red,.emb').forEach((y) => y.remove()); x.dataset.pain = 0; }); fx.size(); this.draw(false); this.ui(); }); this.ro.observe(this.d.field);
     this.sound();
   }
-  destroy() { this.ro.disconnect(); this.dead = true; }
+  destroy() { this.ro.disconnect(); this.dead = true; clearTimeout(this.heartT); this.fin?.stop(); }
+  // ---------- sân đấu biết đau ----------
+  /** Mức tổn thương theo LP: 0 lành, 1 dưới 3000, 2 dưới 2000, 3 dưới 1000. */
+  pain(p, quiet) {
+    if (!this.g) return; const lp = this.G.pl[p].lp, n = lp < 1000 ? 3 : lp < 2000 ? 2 : lp < 3000 ? 1 : 0, e = this.d.field.querySelector(p === this.me ? '.half.me' : '.half.op'), old = +(e.dataset.pain || 0);
+    if (n && !e.querySelector('.crk')) { const W = e.clientWidth, H = e.clientHeight, at = [[0.72, 0.45, 0.2, 5], [0.24, 0.6, 0.34, 7], [0.52, 0.35, 0.55, 9]]; if (W && H) e.insertAdjacentHTML('beforeend', `<svg class="crk" viewBox="0 0 ${W} ${H}" aria-hidden="true">${at.map(([x, y, r, k], i) => { const d = fx.crack(W * x, H * y, W * r, k, W, H); return `<g class="c${i + 1}"><path d="${d}" class="lo"/><path d="${d}" class="hi"/></g>`; }).join('')}</svg><i class="red"></i>${Array.from({ length: 9 }, (_, i) => `<i class="emb" style="left:${(i * 11 + 5 + Math.random() * 6).toFixed(0)}%;animation-delay:${(-Math.random() * 4).toFixed(1)}s"></i>`).join('')}`); }
+    if (n === old) return; e.dataset.pain = n; if (n > old && !quiet) { sfx.crack(); this.quake(); }
+    if (p === this.me) { clearTimeout(this.heartT); if (n > 1) this.beat(); }
+  }
+  /** Tiếng tim đập, chỉ người đang yếu nghe thấy. */
+  beat() { const lp = this.G?.pl[this.me]?.lp; if (this.dead || this.G?.over || this.over || !(lp < 2000)) return; if (!document.hidden && !this.paused && !this.fin) sfx.heart(lp < 1000 ? 1 : 0.6); this.heartT = setTimeout(() => this.beat(), lp < 1000 ? 850 : 1350); }
   sound() { this.d.tools.querySelector('[data-t=snd]').innerHTML = this.cb.soundOn() ? ICON.on : ICON.off; this.d.tools.querySelector('[data-t=snd]').className = this.cb.soundOn() ? '' : 'off'; }
   tool(t) {
-    if (t === 'snd') { this.cb.toggleSound(); this.sound(); } else if (t === 'menu') this.cb.menu(); else if (t === 'auto') this.cb.auto();
-    else { const o = this.d.duel.querySelector('.emos'); if (o) return o.remove(); const e = h(`<div class="emos">${EMOS.map((x, i) => `<button data-e="${i}">${x}</button>`).join('')}</div>`); e.onclick = (v) => { const b = v.target.closest('button'); if (b) { this.cb.emote(+b.dataset.e); e.remove(); } }; this.d.duel.append(e); }
+    if (t === 'snd') { this.cb.toggleSound(); this.sound(); } else if (t === 'menu') this.cb.menu(); else if (t === 'auto') this.cb.auto(); else if (t === 'log') this.toggleLog();
+    else { const o = this.d.duel.querySelector('.emos'); if (o) return o.remove(); const e = h(`<div class="emos"><div class="em">${EMOS.map((x, i) => `<button data-e="${i}">${x}</button>`).join('')}</div><div class="ta">${TAUNTS.map((x, i) => `<button data-e="${EMOS.length + i}">${esc(x)}</button>`).join('')}</div></div>`); e.onclick = (v) => { const b = v.target.closest('button'); if (b) { this.cb.emote(+b.dataset.e); e.remove(); } }; this.d.duel.append(e); }
   }
-  emote(p, e) { const pl = p === this.me ? this.d.me : this.d.op; pl.querySelector('.emo')?.remove(); const x = h(`<span class="emo">${EMOS[e]}</span>`); pl.append(x); sfx.emote(); setTimeout(() => x.remove(), 2600); }
+  emote(p, e) { const pl = p === this.me ? this.d.me : this.d.op; pl.querySelector('.emo')?.remove(); const say = e >= EMOS.length, x = h(say ? `<span class="emo say">${esc(TAUNTS[e - EMOS.length] || '')}</span>` : `<span class="emo">${EMOS[e]}</span>`); pl.append(x); sfx.emote(); setTimeout(() => x.remove(), say ? 3600 : 2600); }
+  /** Nhật ký cả trận; chạm một dòng để đọc lá đó. */
+  async toggleLog(keep) {
+    const old = this.d.field.querySelector('.logp'); if (old && !keep) return old.remove(); if (keep && !old) return;
+    const box = old || h('<section class="logp" aria-label="Nhật ký trận đấu"><header><h3>Nhật ký trận đấu</h3><button class="btn sm">Đóng</button></header><div class="ls"><p class="empty">Đang tải…</p></div></section>'), ls = box.querySelector('.ls');
+    if (!old) { box.querySelector('.btn').onclick = () => box.remove(); box.onclick = (e) => { e.stopPropagation(); const b = e.target.closest('[data-id]'); if (b) { sfx.click(); this.detail(b.dataset.id); } }; this.d.field.append(box); }
+    let r; try { r = await this.cb.log(); } catch { if (!old) ls.innerHTML = '<p class="empty">Chưa tải được nhật ký. Hãy đóng rồi mở lại.</p>'; return; }
+    const end = !old || ls.scrollHeight - ls.scrollTop - ls.clientHeight < 60; ls.innerHTML = logRows(r.log, this.me, this.info.map((x) => x.n)); if (end) ls.scrollTop = ls.scrollHeight;
+  }
 
   // ---------- hình học ----------
   geom() {
@@ -45,9 +65,9 @@ export class Board {
     const ch = Math.min(H / 5.72, W / 7.5), cell = ch * 1.05, cx = W / 2, y0 = ch * 0.34 + Math.max(0, (H - ch * 5.72) * 0.28);
     this.g = { W, H, ch, cw: ch * 0.686, cell, hh: Math.max(ch * 1.02, Math.min(ch * 1.36, H - y0 - cell * 4 - ch * 0.18 - 14)), ys: { os: y0 + cell / 2, om: y0 + cell * 1.5, mm: y0 + cell * 2.5 + ch * 0.18, ms: y0 + cell * 3.5 + ch * 0.18 }, cx };
     this.g.hy = Math.max(H - this.g.hh / 2 - 5, this.g.ys.ms + cell / 2 + this.g.hh * 0.42); this.g.oy = Math.max(ch * 0.02, y0 - ch * 0.42);
-    const S = [], box = (x, y, k, lab, p) => S.push(`<div class="slot ${k ? 'pile' : ''}" data-k="${p ?? ''}${k || ''}" style="left:${x - ch / 2}px;top:${y - ch / 2}px;width:${ch}px;height:${ch}px">${lab ? `<span class="lab">${lab}</span>` : ''}</div>`);
-    for (const me of [1, 0]) { const m = me ? this.g.ys.mm : this.g.ys.om, s = me ? this.g.ys.ms : this.g.ys.os; for (let i = 0; i < 5; i++) { box(cx + (i - 2) * cell, m); box(cx + (i - 2) * cell, s); } for (const [k, l] of [['g', 'Mộ'], ['d', 'Bộ bài'], ['f', 'Môi trường'], ['e', 'Extra']]) { const a = this.pile(me, k); box(a.x, a.y, k, l, me ? 'me' : 'op'); } }
-    this.d.slots.innerHTML = `<div class="seam" style="top:${this.g.ys.om + cell / 2 + ch * 0.09 - 3}px"></div>` + S.join('');
+    const S = [], box = (x, y, k, lab, p, m) => S.push(`<div class="slot ${k ? 'pile' : ''}" ${m ? `data-m="${m}"` : ''} data-k="${p ?? ''}${k || ''}" style="left:${x - ch / 2}px;top:${y - ch / 2}px;width:${ch}px;height:${ch}px">${lab ? `<span class="lab">${lab}</span>` : ''}</div>`);
+    for (const me of [1, 0]) { const m = me ? this.g.ys.mm : this.g.ys.om, s = me ? this.g.ys.ms : this.g.ys.os; for (let i = 0; i < 5; i++) { box(cx + (i - 2) * cell, m, 0, 0, 0, me ? `me${i}` : `op${4 - i}`); box(cx + (i - 2) * cell, s); } for (const [k, l] of [['g', 'Mộ'], ['d', 'Bộ bài'], ['f', 'Môi trường'], ['e', 'Extra']]) { const a = this.pile(me, k); box(a.x, a.y, k, l, me ? 'me' : 'op'); } }
+    this.d.slots.style.setProperty('--ch', ch + 'px'); this.d.slots.innerHTML = `<div class="seam" style="top:${this.g.ys.om + cell / 2 + ch * 0.09 - 3}px"></div>` + S.join('');
     this.d.slots.querySelectorAll('.pile').forEach((s) => { const k = s.dataset.k.slice(2), p = s.dataset.k.slice(0, 2); if (k !== 'f') { s.append(h('<button></button>')); s.append(h('<span class="cnt"></span>')); if (k === 'g') s.append(h('<button class="ban" hidden></button>')); } s.onclick = (e) => { const b = e.target.closest('button'); if (b) { e.stopPropagation(); this.openPile(p === 'me' ? this.me : 1 - this.me, b.className === 'ban' ? 'x' : k); } }; });
   }
   pile(me, k) { const { cx, cell, ys } = this.g, s = me ? 1 : -1; return { x: cx + (k === 'g' || k === 'd' ? 3 : -3) * cell * s, y: me ? (k === 'g' || k === 'f' ? ys.mm : ys.ms) : k === 'g' || k === 'f' ? ys.om : ys.os }; }
@@ -62,17 +82,19 @@ export class Board {
   draw(anim = true) {
     if (!this.G || !this.g) return; const live = new Map();
     for (const p of [0, 1]) {
-      const P = this.G.pl[p], me = p === this.me, put = (c, z, i, n) => live.set(c.u, { c, p, z, me, ...this.at(p, z, i, n) });
+      const P = this.G.pl[p], me = p === this.me, put = (c, z, i, n) => live.set(c.u, { c, p, z, me, i, ...this.at(p, z, i, n) });
       P.h.forEach((c, i) => put({ ...c, up: me ? 1 : c.id ? 1 : 0, ps: 'a' }, 'h', i, P.h.length));
       P.m.forEach((c, i) => c && put(c, 'm', i)); P.s.forEach((c, i) => c && put({ ...c, ps: 'a' }, 's', i)); if (P.f) put({ ...P.f, ps: 'a' }, 'f', 0);
       const t = P.g[P.g.length - 1]; if (t) put({ ...t, up: 1, ps: 'a' }, 'g', 0);
       const w = me ? 'me' : 'op', cnt = (k, n) => { const s = this.d.slots.querySelector(`[data-k=${w}${k}] .cnt`); if (s) s.textContent = n; };
       cnt('g', P.g.length); cnt('d', P.dk); cnt('e', Array.isArray(P.e) ? P.e.length : P.e);
-      const b = this.d.slots.querySelector(`[data-k=${w}g] .ban`); if (b) { b.hidden = !P.x.length; b.textContent = `Trục xuất ${P.x.length}`; b.setAttribute('aria-label', `Xem ${P.x.length} lá đã bị trục xuất`); }
+      const b = this.d.slots.querySelector(`[data-k=${w}g] .ban`); if (b) { b.hidden = !P.x.length; b.textContent = innerWidth < 700 ? `Trục ${P.x.length}` : `Trục xuất ${P.x.length}`; b.setAttribute('aria-label', `Xem ${P.x.length} lá đã bị trục xuất`); }
       for (const [k, n] of [['d', P.dk], ['e', Array.isArray(P.e) ? P.e.length : P.e]]) { const s = this.d.slots.querySelector(`[data-k=${w}${k}] button`); if (s) s.innerHTML = n ? `<span class="back" style="left:17%;right:17%;top:2%;bottom:2%"></span>` : ''; }
       this.plate(p); this.chips(p);
+      for (let i = 0; i < 5; i++) { const s = this.d.slots.querySelector(`[data-m=${w}${i}]`), n = this.G.aim?.[p][i] || 0; s?.classList.toggle('aim', n === 1); s?.classList.toggle('chk', n > 1); }
     }
-    this.theme();
+    this.d.field.querySelector('.beam')?.remove();
+    this.theme(); for (const p of [0, 1]) this.pain(p, !anim);
     this.d.layer.classList.toggle('anim', anim);
     for (const [u, el] of this.els) if (!live.has(u)) { this.els.delete(u); el.classList.add('gone'); el.style.pointerEvents = 'none'; setTimeout(() => el.remove(), anim ? 280 : 0); }
     for (const [u, L] of live) {
@@ -93,6 +115,8 @@ export class Board {
     if (c.fl?.includes('curse')) x += '<span class="cur"></span>';
     if (c.ch && show) x += `<span class="chp">${['', 'I', 'II', 'III'][c.ch]}</span>`;
     if (c.bt && show) x += `<span class="bty">$${c.bt}</span>`;
+    if (c.sp !== undefined && show) x += `<span class="stp" role="img" aria-label="Đã tiến ${c.sp} trên 3 bước">${[1, 2, 3].map((n) => `<i class="${n <= c.sp ? 'on' : ''}"></i>`).join('')}</span>`;
+    if (c.fl?.includes('chk')) x += '<span class="chkm">Chiếu</span>';
     if (c.ct) x += `<span class="ctn">${c.ct}</span>`; if (c.fl?.some((f) => f === 'noatk' || f === 'sil')) x += '<span class="bad"></span>';
     if (el.dataset.x !== x) { el.dataset.x = x; while (el.childNodes.length > 1) el.lastChild.remove(); if (x) el.insertAdjacentHTML('beforeend', x); }
   }
@@ -103,8 +127,8 @@ export class Board {
   }
   /** Các chỉ số riêng của trận: ấn tội, giai điệu, hẹn giờ. */
   chips(p) {
-    const P = this.G.pl[p], S = (this.G.sched || []).filter((x) => x.p === p), L = []; if (P.sin) L.push(['sin', `Tội ${P.sin}/7`]); if (P.mel) L.push(['mel', `Giai điệu ${P.mel.l}: ${NOTES[P.mel.n]}`]); if (S.length) L.push(['sched', `Hẹn giờ ${S.map((x) => x.n).sort((a, b) => a - b).join(', ')}`]);
-    const e = this.d.field.querySelector(p === this.me ? '.chips.me' : '.chips.op'), t = L.map(([i, x]) => `<button data-i="${i}">${x}</button>`).join(''); if (e.dataset.t !== t) { e.dataset.t = t; e.innerHTML = t; }
+    const P = this.G.pl[p], S = (this.G.sched || []).filter((x) => x.p === p), L = []; if (P.sin) L.push(['sin', `Tội ${P.sin}`]); if (P.mel) L.push(['mel', `♪${P.mel.l} ${NOTES[P.mel.n]}`]); if (S.length) L.push(['sched', `Hẹn ${S.map((x) => x.n).sort((a, b) => a - b).join(', ')}`]);
+    const e = this.root.querySelector(p === this.me ? '.chips.me' : '.chips.op'), t = L.map(([i, x]) => `<button data-i="${i}">${x}</button>`).join(''); if (e.dataset.t !== t) { e.dataset.t = t; e.innerHTML = t; }
   }
   chipInfo(i, p) {
     const who = p === this.me ? 'bạn' : 'đối thủ', P = this.G.pl[p], S = (this.G.sched || []).filter((x) => x.p === p).sort((a, b) => a.n - b.n);
@@ -123,7 +147,7 @@ export class Board {
     const k = card(id), num = k.k === 'M' ? `<p class="num"><span>CÔNG ${c?.a ?? k.a}</span> <span>THỦ ${c?.d ?? k.d}</span></p>` : '', eq = c?.eq && this.live?.get(c.eq)?.c.id;
     const off = (t) => { const m = /^(?:Chương (\d)|(Xuôi)|(Ngược)) ▸/.exec(t); return m && c && (m[1] ? c.ch && +m[1] !== c.ch : c.ori && (m[2] ? 1 : 2) !== c.ori); };
     const fl = (c?.fl || []).filter((f) => !(k.tx || []).some((t) => t.toLowerCase().includes(FLAG_TEXT[f]) && t.startsWith('Lá này')));
-    this.d.detail.innerHTML = `<div class="top"><div class="im">${pic(id)}</div><div><h3>${esc(k.n)}</h3>${k.k === 'M' ? stars(k.lv) : ''}<p class="k">${k.kd}${k.k === 'M' ? `, Cấp ${k.lv}` : ''}</p>${k.k === 'M' ? `<p class="k">${k.rc}, hệ ${k.at}${k.tg ? `, ${k.tg}` : ''}</p>` : ''}${num}</div></div>${c?.sq && this.info?.[this.me]?.auto ? '<p class="no off">Bạn đang tắt Hỏi phản ứng nên lá này sẽ bị bỏ qua trong lượt đối thủ. Bấm nút Hỏi phản ứng ở góc phải để bật lại.</p>' : ''}<div class="tx">${k.tx.map((t, i) => `<p class="${hl !== undefined && k.fm[hl] === i ? 'hl' : ''}${off(t) ? ' dim' : ''}">${esc(t)}</p>`).join('') || '<p class="empty">Quái Thường, không có hiệu ứng.</p>'}</div>${c?.dk ? '<p class="fl">Đang ở mặt tối</p>' : ''}${c?.ch ? `<p class="fl">Đang ở chương ${c.ch}</p>` : ''}${c?.ori ? `<p class="fl">Đang ở chiều ${c.ori === 1 ? 'xuôi' : 'ngược'}</p>` : ''}${c?.cp ? '<p class="fl">Đây là bản sao</p>' : ''}${c?.bt ? `<p class="fl">Đang mang ${c.bt} tiền thưởng</p>` : ''}${eq ? `<p class="fl">Đang trang bị cho ${esc(card(eq).n)}</p>` : ''}${c?.no ? `<p class="no">${esc(c.no)}</p>` : ''}${fl.length ? `<p class="fl">Đang chịu tác động: ${fl.map((f) => FLAG_TEXT[f]).join('; ')}</p>` : ''}`;
+    this.d.detail.innerHTML = `<div class="top"><div class="im">${pic(id)}</div><div><h3>${esc(k.n)}</h3>${k.k === 'M' ? stars(k.lv) : ''}<p class="k">${k.kd}${k.k === 'M' ? `, Cấp ${k.lv}` : ''}</p>${k.k === 'M' ? `<p class="k">${k.rc}, hệ ${k.at}${k.tg ? `, ${k.tg}` : ''}</p>` : ''}${num}</div></div>${c?.sq && this.info?.[this.me]?.auto ? '<p class="no off">Bạn đang tắt Hỏi phản ứng nên lá này sẽ bị bỏ qua trong lượt đối thủ. Bấm nút Hỏi phản ứng ở góc phải để bật lại.</p>' : ''}<div class="tx">${k.tx.map((t, i) => `<p class="${hl !== undefined && k.fm[hl] === i ? 'hl' : ''}${off(t) ? ' dim' : ''}">${esc(t)}</p>`).join('') || '<p class="empty">Quái Thường, không có hiệu ứng.</p>'}</div>${c?.dk ? '<p class="fl">Đang ở mặt tối</p>' : ''}${c?.ch ? `<p class="fl">Đang ở chương ${c.ch}</p>` : ''}${c?.ori ? `<p class="fl">Đang ở chiều ${c.ori === 1 ? 'xuôi' : 'ngược'}</p>` : ''}${c?.cp ? '<p class="fl">Đây là bản sao</p>' : ''}${c?.sp !== undefined ? `<p class="fl">Đã tiến ${c.sp}/3 bước</p>` : ''}${c?.bt ? `<p class="fl">Đang mang ${c.bt} tiền thưởng</p>` : ''}${eq ? `<p class="fl">Đang trang bị cho ${esc(card(eq).n)}</p>` : ''}${c?.no ? `<p class="no">${esc(c.no)}</p>` : ''}${fl.length ? `<p class="fl">Đang chịu tác động: ${fl.map((f) => FLAG_TEXT[f]).join('; ')}</p>` : ''}`;
     this.d.detail.scrollTop = 0; const m = this.d.detail.querySelector('.hl'); if (m) m.scrollIntoView({ block: 'nearest' });
     this.els.forEach((e) => e.classList.remove('lit')); if (c?.eq) this.els.get(c.eq)?.classList.add('lit');
   }
@@ -138,14 +162,14 @@ export class Board {
       if (!fresh) { this.G = v.seq < 40 && v.turn === 1 ? this.blank(v) : structuredClone(v); this.els.forEach((e) => e.remove()); this.els.clear(); this.draw(false); }
       this.req = null; this.sel = []; this.on = null; this.ui();
       if (document.hidden || evs.length > 90) { this.G = structuredClone(v); } else {
-        for (let i = 0; i < evs.length && !this.dead; i++) { const ms = this.play(evs[i], evs.length - i); if (ms) await wait(ms * (evs.length - i + this.queue.length * 20 > 34 ? 0.55 : 1)); }
+        for (let i = 0; i < evs.length && !this.dead; i++) { const ms = this.play(evs[i], evs.length - i); if (ms && this.fin) { await Promise.race([wait(ms), new Promise((r) => { this.skip = r; })]); this.finEnd(); } else if (ms && evs[i].t === 'feud') { await Promise.race([wait(ms), new Promise((r) => { this.skip = r; })]); this.d.field.querySelector('.feud')?.remove(); } else if (ms) await wait(ms * (evs.length - i + this.queue.length * 20 > 34 ? 0.55 : 1)); }
       }
       if (this.dead) return;
       this.G = structuredClone(v); this.seq = v.seq; this.gid = v.gid; this.draw();
       if (this.queue.length) continue;
       this.req = v.req; if (this.req && !this.req.wait) { if (this.lastAsk !== v.st && this.req.k !== 'idle' && this.req.k !== 'battle') sfx.ask(); this.lastAsk = v.st; const q = this.req; if (q.k === 'chain' && q.n === 1) this.sel = [0]; if (q.src) this.detail(q.src, undefined, q.fx); else if (q.last) { const c = this.live.get(q.last)?.c; if (c?.id) this.detail(c.id, c); } }
     }
-    this.unaim(); this.busy = false; this.ui(); this.cb.settled?.();
+    this.toggleLog(true); this.unaim(); this.busy = false; this.ui(); this.cb.settled?.();
   }
   blank(v) { const g = structuredClone(v); for (const [p, P] of g.pl.entries()) Object.assign(P, { lp: 8000, dk: 50, h: [], g: [], x: [], m: [null, null, null, null, null], s: [null, null, null, null, null], f: null, e: p === v.me ? P.e : 4 }); return g; }
   take(u) {
@@ -182,11 +206,16 @@ export class Board {
       case 'hitd': { const a = el(e.a), A = this.fc(e.a); this.unaim(); if (!a || !A) return 0; const [tx, ty] = this.aim || [A.x, A.y], w = A.h * 0.686; a.classList.add('lunge'); a.style.transform = `translate(${A.x + (tx - A.x) * 0.72 - w / 2}px,${A.y + (ty - A.y) * 0.72 - A.h / 2}px)`; setTimeout(() => { const big = !e.d; (big ? sfx.big : sfx.hit)(); fx.burst(tx, ty, ['#fff3c9', '#e2ae48', '#ff7a4d'], big ? 40 : 26, big ? 420 : 300); if (big) this.quake(); else el(e.d)?.classList.add('shake'); }, 160); setTimeout(() => { a.classList.remove('lunge'); this.place(a, A); el(e.d)?.classList.remove('shake'); }, 330); return 480; }
       case 'die': { const c = this.fc(e.u); if (c) { fx.burst(c.x, c.y, ['#7a1519', '#e2ae48', '#1c0c09'], 24, 240); sfx.die(); } return 130; }
       case 'guard': { sfx.guard(); const [x, y] = this.xy(e.u); fx.ring(x, y, '#8fe3b0', this.g.ch * 0.5); this.float(x, y, 'Trụ vững', 'pos'); return 420; }
-      case 'lp': { const P = G.pl[e.p], me = e.p === this.me; this.count(e.p, P.lp, e.lp); P.lp = e.lp; this.float(this.g.cx, me ? this.g.H * 0.74 : this.g.H * 0.2, (e.n > 0 ? '+' : '−') + Math.abs(e.n), e.n > 0 ? 'pos' : 'neg'); if (e.n > 0) sfx.heal(); else { sfx.dmg(); if (e.n <= -1500) this.quake(); } return e.why === 'cost' ? 300 : 460; }
+      case 'lp': { const P = G.pl[e.p], me = e.p === this.me; this.count(e.p, P.lp, e.lp); P.lp = e.lp; this.pain(e.p); this.float(this.g.cx, me ? this.g.H * 0.74 : this.g.H * 0.2, (e.n > 0 ? '+' : '−') + Math.abs(e.n), e.n > 0 ? 'pos' : 'neg'); if (e.n > 0) sfx.heal(); else { sfx.dmg(); if (e.n <= -1500) this.quake(); } return e.why === 'cost' ? 300 : 460; }
       case 'stat': { for (const P of G.pl) for (const c of P.m) if (c?.u === e.u) { c.a = e.a; c.d = e.d; } this.draw(); (e.n > 0 ? sfx.up : sfx.down)(); const [x, y] = this.xy(e.u); fx.ring(x, y, e.n > 0 ? '#8fe3b0' : '#ff9c86', this.g.ch * 0.4); return 240; }
       case 'face': { for (const P of G.pl) for (const c of P.m) if (c?.u === e.u) { c.dk = e.dk; c.a = e.a; c.d = e.d; } this.draw(); sfx.face(); const [x, y] = this.xy(e.u); fx.burst(x, y, e.dk ? ['#2a0a35', '#ff6f9f', '#7a2f9b'] : ['#fff', '#ffc2dc', '#b9f3c6'], 26, 240); this.float(x, y, e.dk ? 'Mặt tối' : 'Mặt sáng', 'msg'); return 560; }
       case 'bty': { for (const P of G.pl) for (const c of P.m) if (c?.u === e.u) c.bt = e.n; this.draw(); if (e.n) sfx.coin(); const [x, y] = this.xy(e.u); this.float(x, y, e.n ? `Truy nã $${e.n}` : 'Hết tiền thưởng', 'msg'); return 320; }
       case 'paid': sfx.cash(); this.title(`${e.p === this.me ? 'Bạn' : this.info[e.p].n} lĩnh ${e.n} tiền thưởng`); return 900;
+      case 'feud': {
+        const f = feud(e.i), side = (id, w, q) => { const D = deck(card(id).dk); return `<figure class="${w}" style="--a:${D.hue[0]};--b:${D.hue[1]};--k:${D.hue[2]}">${pic(id)}<figcaption>${esc(short(id))}</figcaption></figure><p class="say ${w}">${esc(q)}</p>`; }, short = (id) => card(id).n.split(',')[0];
+        const x = h(`<button class="feud" aria-label="Oan gia ngõ hẹp. Chạm để bỏ qua">${side(f.a, 'l', f.qa)}${side(f.b, 'r', f.qb)}<span class="fx"><b>${f.label[0]}</b> ${esc(f.label[1].replace('{a}', short(f.a)).replace('{b}', short(f.b)))}</span></button>`);
+        x.onclick = (v) => { v.stopPropagation(); this.skip?.(); }; this.d.field.append(x); sfx.feud(); setTimeout(() => { if (x.isConnected) { this.quake(); fx.burst(this.g.cx, this.g.H / 2, ['#fff3c9', '#e2ae48', '#ff6a4d'], 34, 360); } }, 420); this.status(`Oan gia ngõ hẹp: ${f.why}`); return 4300;
+      }
       case 'clash': {
         sfx.flip(); const o = 1 - this.me, x = h(`<div class="clash">${[this.me, o].map((q) => `<figure class="${e.v[q] > e.v[1 - q] ? 'w' : ''}"><div>${face(e.ids[q])}</div><figcaption>${q === this.me ? 'Bạn' : esc(this.info[q].n)}: Cấp ${e.v[q]}</figcaption></figure>`).join('')}</div>`);
         this.d.field.append(x); setTimeout(() => (e.win === (e.p === this.me) ? sfx.up : sfx.down)(), 500); setTimeout(() => x.remove(), 1700); this.status(`Đọ bài: ${e.win ? (e.p === this.me ? 'bạn' : this.info[e.p].n) + ' thắng' : e.v[0] === e.v[1] ? 'hòa, tính là không thắng' : (e.p === this.me ? 'bạn' : this.info[e.p].n) + ' không thắng'}`); return 1750;
@@ -206,14 +235,40 @@ export class Board {
       case 'flag': { if (e.f === 'curse') { for (const P of G.pl) for (const c of P.m) if (c?.u === e.u) c.fl = [...(c.fl || []), 'curse']; this.draw(); sfx.curse(); const [x, y] = this.xy(e.u); fx.burst(x, y, ['#86f2e2', '#33200a', '#d9a441'], 22, 200); this.float(x, y, 'Lời nguyền', 'msg'); return 480; } const [x, y] = this.xy(e.u); fx.ring(x, y, '#f9e09a', this.g.ch * 0.4); return 150; }
       case 'eq': { const c = this.fc(e.to); if (c) { fx.ring(c.x, c.y, '#7fd0ff', this.g.ch * 0.5); sfx.up(); } return 260; }
       case 'ctr': for (const P of G.pl) for (const c of [...P.m, ...P.s, P.f]) if (c?.u === e.u) c.ct = e.n; this.draw(); sfx.up(); return 260;
+      case 'step': { for (const P of G.pl) for (const c of P.m) if (c?.u === e.u) c.sp = e.n; this.draw(); sfx.place(); const [x, y] = this.xy(e.u); fx.ring(x, y, '#f0e3c4', this.g.ch * 0.45); this.float(x, y, `Tiến ${e.n}/3`, 'msg'); return 420; }
+      case 'promo': sfx.evo(); this.title('Phong cấp'); return 750;
+      case 'slide': this.swapM(e.p, e.a, e.p, e.b); sfx.place(); return 420;
+      case 'trade': { const A = G.pl[e.p].m[e.i], B = G.pl[1 - e.p].m[e.j]; if (A) A.id = e.ids[0]; if (B) B.id = e.ids[1]; this.swapM(e.p, e.i, 1 - e.p, e.j); sfx.loot(); this.title('Trao đổi tù binh'); return 950; }
+      case 'dice': sfx.coin(); this.title(`Xúc xắc: ${e.n}`); this.status(`${e.p === this.me ? 'Bạn' : this.info[e.p].n} tung được ${e.n}`); return 1000;
+      case 'guess': { sfx.flip(); const x = h(`<div class="clash"><figure class="${e.ok ? 'w' : ''}"><div>${face(e.id)}</div><figcaption>${e.ok ? 'Đoán đúng' : 'Đoán sai'}</figcaption></figure></div>`); this.d.field.append(x); setTimeout(() => (e.ok ? sfx.up : sfx.down)(), 400); setTimeout(() => x.remove(), 1150); return 1200; }
       case 'coin': sfx.coin(); this.title(e.cat ? (e.h ? 'Mở hộp: vẫn sống' : 'Mở hộp: đã chết') : e.h ? 'Đồng xu: ngửa' : 'Đồng xu: sấp'); return 1000;
       case 'lock': this.title(`${e.p === this.me ? 'Bạn' : 'Đối thủ'} không thể tấn công lượt tới`); sfx.down(); return 1000;
       case 'turn': G.tp = e.p; G.turn = e.turn; G.sched?.forEach((x) => { x.n--; }); this.draw(); sfx.turn(); this.title(e.p === this.me ? 'Lượt của bạn' : `Lượt của ${this.info[e.p].n}`); return 850;
       case 'ph': G.ph = e.ph; this.phase(); if (e.ph === 'bp') { this.title('Chiến đấu'); return 700; } return e.ph === 'm2' || e.ph === 'end' ? 120 : 30;
-      case 'over': (e.w === this.me ? sfx.win : sfx.lose)(); return 500;
+      case 'over': {
+        this.over = true; clearTimeout(this.heartT); const end = () => (e.w === this.me ? sfx.win : sfx.lose)(); if (e.why !== 'lp') { end(); return 500; }
+        const k = G.pl[e.w].key; this.d.field.querySelectorAll('.call,.ttl,.float,.logp').forEach((x) => x.remove()); this.status(`${e.w === this.me ? 'Bạn' : this.info[e.w].n} tung đòn kết liễu`); this.unaim(); sfx.finish(k);
+        this.fin = fx.finish(k, this.d.field, deck(k).hue, { icon: (id) => iconPath(card(id).ic), pic, quake: () => this.quake() }); this.fin.onclick = (v) => { v.stopPropagation(); this.skip?.(); }; this.finEnd = end; return 2900;
+      }
     }
     return 0;
   }
+  // ---------- quân cờ ----------
+  /** Các cột phía đối diện mà quân mang nước đi pc ngắm tới nếu đứng ở cột i. */
+  sight(pc, i) { return ({ R: [0], B: [-1, 1], N: [-2, 2], Q: [-1, 0, 1] }[pc] || []).map((d) => 4 - i + d).filter((k) => k >= 0 && k < 5); }
+  /** Vẽ tia ngắm của một quân cờ đang đứng trên sân. */
+  beam(l) {
+    this.d.field.querySelector('.beam')?.remove(); const pc = l.z === 'm' && l.c.up && l.c.ps === 'a' && this.G.aim && card(l.c.id)?.pc, K = pc ? this.sight(pc, l.i) : []; if (!K.length || l.c.fl?.includes('sil')) return;
+    const D = deck(card(l.c.id).dk).hue[1]; this.d.field.append(h(`<svg class="beam" aria-hidden="true">${K.map((k) => { const t = this.at(1 - l.p, 'm', k); return `<path d="M${l.x} ${l.y}L${t.x} ${t.y}" stroke="${D}"/><circle cx="${t.x}" cy="${t.y}" r="${this.g.ch * 0.42}" stroke="${D}"/>`; }).join('')}</svg>`));
+  }
+  /** Các ô chọn được khi đặt quái, kèm lời nhắc ô đó ngắm được gì hoặc có đang bị chiếu không. */
+  slotPick(q) {
+    const me = this.me, O = this.G.pl[1 - me].m, pc = card(q.src)?.pc; this.d.slots.querySelectorAll('.pk').forEach((x) => x.remove()); if (!q) return;
+    q.slots.forEach((i, n) => { const s = this.d.slots.querySelector(`[data-m=me${i}]`), K = this.sight(pc, i), hit = K.filter((k) => O[k]).length, open = (pc === 'R' || pc === 'Q') && !O[4 - i] && O.some(Boolean), bad = this.G.aim?.[me][i] || 0; const t = [open ? 'Đánh thẳng' : hit ? `Ngắm ${hit}` : '', bad > 1 ? 'Bị chiếu' : bad ? 'Bị ngắm' : ''].filter(Boolean); const b = h(`<button class="pk" aria-label="Cột ${i + 1}${t.length ? ': ' + t.join(', ') : ''}">${t.map((x) => `<span class="${x[0] === 'B' ? 'w' : ''}">${x}</span>`).join('')}</button>`); b.onclick = (e) => { e.stopPropagation(); sfx.click(); this.send([n]); }; s.append(b); });
+    const a = h(`<div class="ask"><p>${esc(q.prompt)}</p></div>`); a.style.top = '6px'; this.d.ui.append(a);
+  }
+  /** Đổi chỗ hai ô quái trên bàn mà không chờ trạng thái mới. */
+  swapM(p, i, r, j) { const A = this.G.pl[p].m, B = this.G.pl[r].m; [A[i], B[j]] = [B[j], A[i]]; this.draw(); }
   arrow(x1, y1, x2, y2) { this.unaim(); const e = h(`<svg style="position:absolute;inset:0;width:100%;height:100%;z-index:58;pointer-events:none"><defs><marker id="ah" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff6a4d"/></marker></defs><path d="M${x1} ${y1}Q${(x1 + x2) / 2 + (y2 - y1) * 0.12} ${(y1 + y2) / 2} ${x2} ${y2}" stroke="#ff6a4d" stroke-width="7" fill="none" stroke-linecap="round" marker-end="url(#ah)" opacity=".92"/></svg>`); this.arr = e; this.d.field.append(e); this.arrT = setTimeout(() => this.unaim(), 900); } // tự tan, dù đòn đánh có bị Bẫy chặn giữa chừng
   unaim() { clearTimeout(this.arrT); this.arr?.remove(); this.arr = null; this.els.forEach((x) => x.classList.remove('on')); }
   count(p, a, b) { const el = (p === this.me ? this.d.me : this.d.op).querySelector('.lp'), t0 = performance.now(); const f = (t) => { const k = Math.min(1, (t - t0) / 420); el.textContent = Math.round(a + (b - a) * k); if (k < 1 && !this.dead) requestAnimationFrame(f); else el.textContent = b; }; requestAnimationFrame(f); (p === this.me ? this.d.me : this.d.op).querySelector('.bar i').style.width = Math.min(100, b / 80) + '%'; }
@@ -231,6 +286,7 @@ export class Board {
     if (q?.k === 'idle') q.acts.forEach((a) => a.u && can.add(a.u));
     if (q?.k === 'battle') { if (this.on) q.atks.forEach((a) => a.a === this.on && a.t && tgt.add(a.t)); else q.atks.forEach((a) => can.add(a.a)); }
     if (q?.k === 'sel' && this.inPlace(q)) { q.cards.forEach((c, i) => (this.sel.includes(i) ? on : q.hint === 'kill' ? tgt : can).add(c.u)); }
+    if (q?.k === 'slot') this.G.pl[this.me].m.forEach((c, i) => c && q.slots.includes(i) && can.add(c.u));
     if (q?.k === 'opt' && q.re) q.re.forEach((u) => u && tgt.add(u));
     if (q?.on) on.add(q.on);
     for (const [u, el] of this.els) { el.classList.toggle('can', can.has(u)); el.classList.toggle('tgt', tgt.has(u)); el.classList.toggle('on', on.has(u)); }
@@ -242,7 +298,8 @@ export class Board {
   tap(u) {
     const l = this.live.get(u); if (!l) return; const c = l.c, q = this.my(); sfx.click();
     if (l.z === 'g') { this.openPile(l.p, 'g'); return; }
-    if (c.id) this.detail(c.id, c);
+    if (q?.k === 'slot' && l.z === 'm' && l.me && q.slots.includes(l.i)) return this.send([q.slots.indexOf(l.i)]);
+    if (c.id) this.detail(c.id, c); this.beam(l);
     if (!q) return;
     if (q.k === 'idle') { this.on = this.on === u ? null : this.acts(u).length ? u : null; this.ui(); }
     else if (q.k === 'battle') {
@@ -262,8 +319,9 @@ export class Board {
     const autoOff = this.info?.[this.me]?.auto, ab = this.d.tools.querySelector('[data-t=auto]'); ab.textContent = autoOff ? 'Hỏi phản ứng: Tắt' : 'Hỏi phản ứng: Bật'; ab.classList.toggle('off', !!autoOff); ab.classList.toggle('warn', !!autoOff && G.pl[this.me].s.some((c) => c?.sq));
     if (G.over && !this.busy) return;
     if (!this.busy) this.status(this.paused ? 'Trận tạm dừng' : q ? (q.k === 'idle' ? `${q.prompt} của bạn` : q.k === 'battle' ? (q.stop ? 'Chọn quái để tấn công' : q.prompt) : 'Đang chờ bạn chọn') : this.req?.wait ? `${this.info[1 - this.me].n} đang suy nghĩ…` : '');
+    this.d.slots.querySelectorAll('.pk').forEach((x) => x.remove());
     if (this.view) this.pileTray(q);
-    if (!q) return;
+    if (!q) return; if (q.k === 'slot') return this.slotPick(q);
     const side = (t, c, i) => { const b = h(`<button class="btn ${c}">${t}</button>`); b.onclick = () => this.send([i]); this.d.acts.append(b); };
     if (q.k === 'idle') {
       const b = q.acts.findIndex((a) => a.k === 'battle'), e = q.acts.findIndex((a) => a.k === 'end'); this.d.acts.style.cssText = 'display:grid;gap:7px';
@@ -305,4 +363,28 @@ export class Board {
     const A = q?.k === 'idle' ? q.acts.map((a, n) => ({ ...a, n })) : []; L.forEach((c) => { const ac = A.filter((a) => a.u === c.u), b = this.tcard(c, false, (el) => { cs.querySelectorAll('.on').forEach((x) => x.classList.remove('on')); el.classList.add('on'); bt.innerHTML = ''; ac.forEach((a) => { const y = h('<button class="btn gold">Dùng hiệu ứng</button>'); y.onclick = () => this.send([a.n]); bt.append(y); if (c.id) this.detail(c.id, undefined, a.i); }); }); if (ac.length) b.classList.add('can'); cs.append(b); });
   }
   pause(v) { if (this.paused === v) return; this.paused = v; this.ui(); }
+}
+
+// ---------- nhật ký trận đấu ----------
+const HOW = { ns: 'triệu hồi', fusion: 'Triệu hồi Dung hợp', ritual: 'Triệu hồi Nghi lễ', tok: 'triệu hồi quái phụ' };
+const LP = { cost: 'trả', pay: 'mất', battle: 'mất', fx: 'mất' };
+function logRows(L, me, names) {
+  const who = (p) => (p === me ? 'Bạn' : names[p] || 'Đối thủ'), n = (id) => (id && id !== -1 ? `<b>${esc(card(id).n)}</b>` : 'lá úp'), q = (id) => (id === -1 || !id ? 'quái úp' : n(id)), num = (x) => Math.abs(x).toLocaleString('vi-VN');
+  const T = {
+    draw: (p, id, x) => `rút ${x.n} lá${x.ids.length ? `: ${x.ids.map((i) => esc(card(i).n)).join(', ')}` : ''}`, set: (p, id, x) => `úp ${id ? n(id) : x.m ? '1 quái' : '1 Phép/Bẫy'}`,
+    find: (p, id) => `lấy ${n(id)} từ bộ bài lên tay`, salv: (p, id) => `lấy ${n(id)} từ Mộ lên tay`, loot: (p, id) => `cướp ${id ? n(id) : '1 lá'}`, bury: (p, id) => `đưa ${n(id)} từ bộ bài xuống Mộ`, mill: (p, id) => `đưa ${n(id)} trên đầu bộ bài xuống Mộ`,
+    bounce: (p, id) => `bị trả ${id ? n(id) : '1 lá úp'} về tay`, ban: (p, id) => `bị trục xuất ${id ? n(id) : '1 lá úp'}`, disc: (p, id) => `bỏ ${n(id)} từ tay`, cost: (p, id) => `trả giá bằng ${n(id)}`, banc: (p, id) => `trục xuất ${n(id)} để trả giá`,
+    trib: (p, id) => `hiến tế ${id ? n(id) : '1 quái úp'}`, mat: (p, id) => `dùng ${id ? n(id) : '1 quái úp'} làm nguyên liệu`, steal: (p, id) => `giành quyền điều khiển ${id ? n(id) : '1 quái úp'}`, back: (p, id) => `nhận lại ${id ? n(id) : '1 quái úp'}`,
+    copy: (p, id, x) => `có ${x.from ? n(x.from) : '1 quái'} biến thành bản sao của ${n(id)}`, act: (p, id, x) => `kích hoạt ${n(id)}${x?.n ? ` (nối chuỗi ${x.n})` : ''}`, sum: (p, id, x) => `${HOW[x.how] || 'triệu hồi đặc biệt'} ${n(id)}`, flip: (p, id) => `có ${n(id)} lật ngửa`,
+    atk: (p, id, x) => `cho ${q(id)} tấn công ${x.d === 0 ? 'trực tiếp' : q(x.d)}`, die: (p, id) => `có ${id ? n(id) : '1 lá úp'} bị phá hủy`, neg: (p, id) => `${id ? n(id) : 'Lá đó'} bị vô hiệu`,
+    lp: (p, id, x) => `${x.n > 0 ? 'hồi' : LP[x.w] || 'mất'} ${num(x.n)} LP, còn ${num(x.lp)}`, clash: (p, id, x) => `đọ bài: ${esc(card(x.ids[0]).n)} (Cấp ${x.v[0]}) và ${esc(card(x.ids[1]).n)} (Cấp ${x.v[1]}), ${x.win ? 'thắng' : 'không thắng'}`,
+    chose: (p, id, x) => `chọn: ${esc(x.x)}`, fired: (p, id) => `có hẹn giờ của ${n(id)} kích hoạt`, paid: (p, id, x) => `lĩnh ${x.n} tiền thưởng trên ${n(id)}`, sin: (p, id, x) => `đang mang ${x.n} ấn tội`,
+    dice: (p, id, x) => `tung xúc xắc được ${x.n}`, guess: (p, id, x) => `đoán ${x.ok ? 'đúng' : 'sai'} lá ${n(id)}`, trade: (p, id, x) => `đổi ${n(id)} lấy ${n(x.b)}`, step: (p, id, x) => `cho ${n(id)} tiến tới bước ${x.n}/3`, promo: () => 'phong cấp Tốt',
+    coin: (p, id, x) => (x.cat ? (x.h ? 'Mở hộp: vẫn sống' : 'Mở hộp: đã chết') : `Tung đồng xu: ${x.h ? 'ngửa' : 'sấp'}`), feud: (p, id, x) => { const f = feud(x.i); return `Oan gia ngõ hẹp: ${n(f.a)} gặp ${n(f.b)}. ${f.label[0]}`; }, over: (p, id, x) => `${p === me ? 'Bạn thắng' : `${esc(who(p))} thắng`}${x.why === 'surrender' ? ' vì đối phương đầu hàng' : x.why === 'deck' ? ' vì đối phương hết bài để rút' : ''}`,
+  }, bare = { coin: 1, neg: 1, feud: 1, over: 1 };
+  return L.map(([k, p, id, x]) => {
+    if (k === 'turn') return `<h4 class="${p === me ? 'me' : ''}">Lượt ${x.n}: ${esc(who(p))}</h4>`; if (!T[k]) return '';
+    const shown = id && id !== -1 ? id : 0, t = T[k](p, id, x), cls = `${p === me ? 'me' : 'op'} ${k === 'lp' ? (x.n > 0 ? 'up' : 'down') : k === 'feud' || k === 'over' ? 'big' : ''}`, body = `<span>${bare[k] ? '' : `${esc(who(p))} `}${t}</span>`;
+    return shown ? `<button class="${cls}" data-id="${shown}">${pic(shown)}${body}</button>` : `<p class="${cls}">${body}</p>`;
+  }).join('') || '<p class="empty">Trận vừa bắt đầu, chưa có gì để ghi.</p>';
 }

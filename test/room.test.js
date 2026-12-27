@@ -54,15 +54,35 @@ test('tắt hỏi phản ứng rồi úp bài thì tự bật lại; ván mới 
   assert.equal(r.w.pl[p].auto, false); assert.equal(r.w.note, 'autoon'); assert.equal((await call(1 - p, { a: 'poll', v: 0 })).w.note, undefined); void A;
 });
 
-test('cấm bộ: bí mật tới khi cả hai xong, bộ bị cấm không ai dùng được, ván sau cấm lại', async () => {
-  const { call } = await setup(true); const see = async (p) => (await call(p, { a: 'poll', v: 0 })).w;
-  assert.equal((await see(0)).phase, 'ban'); await no(call(1, { a: 'bans', n: 2 }), 'host'); await no(call(0, { a: 'bans', n: 9 }), 'bad'); await no(call(0, { a: 'deck', d: 'oly' }), 'state');
-  await no(call(0, { a: 'ban', d: ['oly', 'tc'] }), 'bad'); await no(call(0, { a: 'ban', d: ['khongco'] }), 'bad');
-  await call(0, { a: 'ban', d: ['oly'] }); let w = await see(1); assert.equal(w.phase, 'ban'); assert.equal(w.pl[0].ban, undefined, 'không lộ lựa chọn cấm'); assert.equal(w.pl[0].banned, true); await no(call(0, { a: 'ban', d: ['tc'] }), 'state');
-  await call(1, { a: 'ban', d: ['nv'] }); w = await see(1); assert.equal(w.phase, 'lobby'); assert.deepEqual(w.pl.map((p) => p.ban), [['oly'], ['nv']]);
-  await no(call(0, { a: 'deck', d: 'nv' }), 'banned'); await no(call(1, { a: 'deck', d: 'oly' }), 'banned');
-  await call(0, { a: 'deck', d: 'ta' }); await call(1, { a: 'deck', d: 'dt' }); await call(0, { a: 'ready', r: 1 }); await call(1, { a: 'ready', r: 1 });
+test('cấm bộ: lần lượt A B A B, công khai, sai lượt bị chặn, xong mới được chọn, ván sau đổi người cấm trước', async () => {
+  const { call, A } = await setup(true); const see = async (p) => (await call(p, { a: 'poll', v: 0 })).w; let w = await see(0); const f = w.bt, g = 1 - f;
+  assert.equal(w.phase, 'ban'); assert.equal(w.bans, 2); assert.ok(f === 0 || f === 1); await no(call(1, { a: 'bans', n: 0 }), 'host'); await no(call(f, { a: 'deck', d: 'oly' }), 'state'); await no(call(f, { a: 'ready', r: 1 }), 'state');
+  for (const d of [['oly'], ['oly', 'tc'], 'khongco', null, undefined, '__proto__']) await no(call(f, { a: 'ban', d }), 'bad');
+  await no(call(g, { a: 'ban', d: 'oly' }), 'turn'); await call(f, { a: 'ban', d: 'oly' }); w = await see(g); assert.deepEqual(w.bl, [[f, 'oly']], 'đối thủ thấy ngay'); assert.equal(w.bt, g);
+  await no(call(f, { a: 'ban', d: 'tc' }), 'turn'); await no(call(g, { a: 'ban', d: 'oly' }), 'banned'); await call(g, { a: 'ban', d: 'nv' }); await call(f, { a: 'ban', d: 'tc' }); await no(call(f, { a: 'deck', d: 'ta' }), 'state');
+  w = (await call(g, { a: 'ban', d: 'mv' })).w; assert.equal(w.phase, 'lobby'); assert.deepEqual(w.bl, [[f, 'oly'], [g, 'nv'], [f, 'tc'], [g, 'mv']]); await no(call(f, { a: 'ban', d: 'dv' }), 'state');
+  for (const d of ['oly', 'nv', 'tc', 'mv']) for (const p of [0, 1]) await no(call(p, { a: 'deck', d }), 'banned');
+  await call(0, { a: 'deck', d: 'ta' }); await call(1, { a: 'deck', d: 'dt' }); assert.equal((await see(0)).pl[1].deck, undefined, 'chọn bộ vẫn bí mật'); await call(0, { a: 'ready', r: 1 }); await call(1, { a: 'ready', r: 1 });
   w = (await call(1, { a: 'surrender' })).w; assert.equal(w.phase, 'over'); assert.equal(w.G.sum.pl.length, 2);
-  w = (await call(0, { a: 'again' })).w; assert.equal(w.phase, 'ban'); assert.equal(w.pl[0].ban, undefined);
-  w = (await call(0, { a: 'bans', n: 0 })).w; assert.equal(w.phase, 'lobby');
+  w = (await call(0, { a: 'again' })).w; assert.equal(w.phase, 'ban'); assert.deepEqual(w.bl, []); assert.equal(w.bt, g, 'đổi người cấm trước');
+  await call(g, { a: 'ban', d: 'ta' }); w = (await call(0, { a: 'bans', n: 0 })).w; assert.equal(w.phase, 'lobby'); assert.deepEqual(w.bl, []); await call(1, { a: 'deck', d: 'ta' });
+  // phòng tạo từ bản cũ, đang cấm dở theo kiểu bí mật: vẫn chơi tiếp được
+  const [room] = await db.get(A.code, ['room']), R = JSON.parse(room); R.phase = 'ban'; R.bans = 1; delete R.bl; delete R.bf; R.pl[0].ban = ['oly']; await db.set(A.code, { room: JSON.stringify(R) });
+  await call(0, { a: 'ban', d: 'kl' }); w = (await call(1, { a: 'ban', d: 'pt' })).w; assert.equal(w.phase, 'lobby');
+});
+
+test('nhật ký và câu khiêu khích qua API; đầu hàng rồi máy chủ khởi động lại vẫn xem được kết quả', async () => {
+  const { call } = await setup(); await no(call(0, { a: 'log' }), 'state'); await call(0, { a: 'deck', d: 'dv' }); await call(1, { a: 'deck', d: 'pt' }); await call(0, { a: 'ready', r: 1 }); await call(1, { a: 'ready', r: 1 });
+  const a = (await call(0, { a: 'log' })).log, b = (await call(1, { a: 'log' })).log; const d = (L, p) => L.find((r) => r[0] === 'draw' && r[1] === p)[3]; assert.equal(d(a, 0).ids.length, 5); assert.equal(d(a, 1).ids.length, 0); assert.equal(d(b, 1).ids.length, 5);
+  assert.equal((await call(1, { a: 'emote', e: 19 })).em.e, 19); await no(call(0, { a: 'emote', e: 20 }), 'bad');
+  await call(1, { a: 'surrender' }); globalThis.__ntDuels.clear(); const L = (await call(0, { a: 'log' })).log.at(-1); assert.deepEqual([L[0], L[1], L[3].why], ['over', 0, 'surrender']);
+});
+
+test('Redis trục trặc đúng lúc lưu nước đi: trận không lệch, thử lại là đi tiếp được', async () => {
+  const { call, A } = await setup(); await call(0, { a: 'deck', d: 'dv' }); await call(1, { a: 'deck', d: 'pt' }); await call(0, { a: 'ready', r: 1 }); await call(1, { a: 'ready', r: 1 });
+  const [room] = await db.get(A.code, ['room']), R = JSON.parse(room), G = new Duel({ decks: ['dv', 'pt'], seed: R.seed, first: R.first }), rnd = lcg(8), cas = db.cas;
+  for (let n = 0; n < 12 && !G.over; n++) {
+    const p = G.req.p, i = botAnswer(G, rnd), s = G.steps; db.cas = async () => { throw new Error('mất kết nối'); }; await assert.rejects(call(p, { a: 'act', s, i })); delete db.cas; assert.equal(db.cas, cas);
+    const r = await call(p, { a: 'act', s, i }); G.answer(p, i); assert.equal(r.w.G.st, G.steps); assert.deepEqual(r.w.G.pl.map((x) => x.lp), G.P.map((x) => x.lp));
+  }
 });
