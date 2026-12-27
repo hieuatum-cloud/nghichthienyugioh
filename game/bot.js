@@ -77,7 +77,7 @@ export function botAnswer(G, rnd) {
       if (c.D.sub === 'field' && G.P[p].f?.up) return -1; return 7;
     }
     let v = e.ops.reduce((s, y) => s + V(y, c, x), 0);
-    if (e.lp) v -= e.lp / (G.P[p].lp > 3000 ? 350 : 130); if (e.disc) v -= 5 * e.disc; if (e.banG) v -= e.banG; if (e.bty) v -= 1.2 * e.bty;
+    if (e.lp) v -= e.lp / (G.P[p].lp > 4500 ? 350 : 130); if (e.disc) v -= 5 * e.disc; if (e.banG) v -= e.banG; if (e.bty) v -= 1.2 * e.bty;
     if (e.trib) v -= G.tribs(c, e, p).map(val).sort((a, b) => a - b).slice(0, e.trib).reduce((a, b) => a + Math.max(1, b), 0);
     if (e.self === 'trib') v -= val(c); if (e.self === 'gy') v -= 4; if (e.self === 'disc') v -= 4;
     if (e.noAtk && canHit) v -= pot / 3;
@@ -101,7 +101,7 @@ export function botAnswer(G, rnd) {
   }
   if (q.k === 'chain') {
     const x = q.on ? { card: G.cards[q.on - 1] } : {};
-    const [k, b] = argmax(q.cards, (cc, i) => fxVal(G.cards[cc.u - 1], q.fxs[i], x) - (G.battle && G.battle.a.ctl !== p ? (mv(G.battle.a) < 1300 && G.P[p].lp > 3000 ? 6 : 0) : 0));
+    const [k, b] = argmax(q.cards, (cc, i) => fxVal(G.cards[cc.u - 1], q.fxs[i], x) - (G.battle && G.battle.a.ctl !== p ? (mv(G.battle.a) < 1300 && G.P[p].lp > 4500 ? 6 : 0) : 0));
     return b > 5 ? [k] : [];
   }
   if (q.k === 'battle') {

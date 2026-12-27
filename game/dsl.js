@@ -244,7 +244,7 @@ const OPT = {
   when: (o) => `nếu ${condText(o.c)} thì ${opsText(o.a).replaceAll(', rồi ', ' và ')}`,
   one: (o) => `chọn 1 trong 2: ● ${opsText(o.a)} ● ${opsText(o.b)}`,
   coin: (o) => `tung đồng xu; ngửa: ${opsText(o.a)}; sấp: ${opsText(o.b)}`,
-  maslow: (o) => o.brief ? 'xây thêm 1 tầng' : 'xây thêm 1 tầng (tối đa 5). Tầng 1 Sinh lý: hồi 800 LP. Tầng 2 An toàn: quái “Tâm Trí” của bạn tăng 800 THỦ đến hết lượt kế tiếp. Tầng 3 Yêu thương: đưa 1 quái “Tâm Trí” từ Mộ lên tay. Tầng 4 Tôn trọng: rút 1 lá. Tầng 5 Thể hiện bản thân: rút 1 lá',
+  maslow: (o) => o.brief ? 'xây thêm 1 tầng' : 'xây thêm 1 tầng (tối đa 5). Tầng 1 Sinh lý: hồi 1200 LP. Tầng 2 An toàn: quái “Tâm Trí” của bạn tăng 800 THỦ đến hết lượt kế tiếp. Tầng 3 Yêu thương: đưa 1 quái “Tâm Trí” từ Mộ lên tay. Tầng 4 Tôn trọng: rút 1 lá. Tầng 5 Thể hiện bản thân: rút 1 lá',
 };
 Object.assign(OPT, {
   exile: () => 'trục xuất lá này để vào Valhalla',
@@ -257,7 +257,7 @@ Object.assign(OPT, {
 const youDo = (t) => t.replace(/(^|, rồi )(rút|hồi)/g, '$1bạn $2');
 Object.assign(OPT, {
   later: (o) => `hẹn giờ ${o.n} lượt để ${opsText(o.a)}`,
-  rewind: () => 'tua LP của bạn về mức ở đầu lượt trước của bạn, nếu mức đó cao hơn (hồi tối đa 3000)',
+  rewind: () => 'tua LP của bạn về mức ở đầu lượt trước của bạn, nếu mức đó cao hơn (hồi tối đa 4500)',
   recall: (o) => `tua lại: triệu hồi đặc biệt 1 ${fText(o.f)} của bạn vừa bị phá hủy trong lượt này hoặc lượt trước`,
   hasten: (o) => (o.side === 'me' ? `đẩy nhanh mọi hẹn giờ của bạn ${o.n} lượt` : `kéo chậm mọi hẹn giờ của đối thủ ${o.n} lượt`),
   swapAD: (o) => `hoán đổi CÔNG và THỦ của ${who(o.who, o.f)}${DUR[o.dur || 'turn']}`,
@@ -398,7 +398,7 @@ function fxText0(e, d) {
   return s + '.';
 }
 /** Lĩnh thưởng khi phá hủy quái đang bị truy nã. */
-export const REWARD = 300;
+export const REWARD = 400;
 export const NOTES = ['', 'Đô', 'Rê', 'Mi', 'Fa', 'Sol', 'La', 'Si'];
 export const KIND = (d) => (d.kind === 'M' ? { normal: 'Quái Thường', effect: 'Quái Hiệu ứng', fusion: 'Quái Dung hợp', ritual: 'Quái Nghi lễ', token: 'Quái Phụ' }[d.sub] : (d.kind === 'S' ? 'Phép ' : 'Bẫy ') + SUBS[d.sub]);
 
@@ -418,7 +418,7 @@ export function cardText(d) {
   if (d.story) out.push('Truyện 3 chương: bắt đầu ở chương 1, sang chương mới mỗi đầu lượt của bạn.');
   if (d.tarot) out.push('Khi ra sân, lá này ngẫu nhiên xuôi hoặc ngược.');
   if (d.wt) out.push(`Truy nã: ra sân với ${d.wt} tiền thưởng, thêm 1 mỗi lần gây sát thương chiến đấu hoặc hạ quái (tối đa 5).`);
-  else if (d.fx.some((e) => e.ops?.some((o) => o.op === 'wanted' && ['to', 'summoned', 'last'].includes(o.who)))) out.push('Tiền thưởng: bên nào phá hủy quái của đối phương đang mang tiền thưởng thì hồi 300 LP cho mỗi tiền, từ 3 tiền thì rút thêm 1 lá.');
+  else if (d.fx.some((e) => e.ops?.some((o) => o.op === 'wanted' && ['to', 'summoned', 'last'].includes(o.who)))) out.push('Tiền thưởng: bên nào phá hủy quái của đối phương đang mang tiền thưởng thì hồi 400 LP cho mỗi tiền, từ 3 tiền thì rút thêm 1 lá.');
   if (d.nt) out.push(d.nt === 1 ? 'Nốt Đô (1). Mở đầu giai điệu mới, hoặc nối tiếp sau nốt Si.' : `Nốt ${NOTES[d.nt]} (${d.nt}). Nối dài giai điệu nếu cao hơn nốt vừa đánh, nếu không thì mở giai điệu mới.`);
   if (d.pc) out.push(PCT[d.pc] + (d.st0 ? ' Lá này ra sân đã tiến sẵn 1 bước.' : ''));
   if ('QRBN'.includes(d.pc)) out.push('Quân cờ chỉ ngắm khi ngửa mặt ở Thế Công. Quái bị 2 quân cùng ngắm là bị chiếu: không thể tấn công hay đổi thế.');

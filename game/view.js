@@ -1,4 +1,5 @@
 // Dựng góc nhìn của từng người chơi. Mọi thông tin ẩn (bài trên tay, lá úp, bộ bài của đối thủ) bị lược bỏ ở đây.
+import { START_LP } from './engine.js';
 const EV_KEEP = 110;
 export function makeView(G, me) {
   const pub = (c) => ({ u: c.u, id: c.id });
@@ -28,7 +29,7 @@ export function makeView(G, me) {
     if (!e.vis) return e;
     const { vis, ...r } = e; if (!vis[me]) delete r.id; return r;
   });
-  return { me, turn: G.turn, tp: G.tp, ph: G.phase, st: G.steps, pl: [side(0), side(1)], chain: G.chain.map((l) => ({ u: l.c.u, id: l.c.id, p: l.p })), req, ev, seq: G.ev.length, over: G.over, aim: G.cols ? [0, 1].map((p) => [0, 1, 2, 3, 4].map((i) => G.mon(1 - p).filter((m) => G.aimed(m).includes(i)).length)) : undefined, sched: G.sched.length ? G.sched.map((s) => ({ p: s.p, id: s.id, n: s.t - G.turn })) : undefined, sum: G.over ? summary(G) : undefined };
+  return { me, lp0: START_LP, turn: G.turn, tp: G.tp, ph: G.phase, st: G.steps, pl: [side(0), side(1)], chain: G.chain.map((l) => ({ u: l.c.u, id: l.c.id, p: l.p })), req, ev, seq: G.ev.length, over: G.over, aim: G.cols ? [0, 1].map((p) => [0, 1, 2, 3, 4].map((i) => G.mon(1 - p).filter((m) => G.aimed(m).includes(i)).length)) : undefined, sched: G.sched.length ? G.sched.map((s) => ({ p: s.p, id: s.id, n: s.t - G.turn })) : undefined, sum: G.over ? summary(G) : undefined };
 }
 /** Số liệu cho màn tổng kết trận. */
 export function summary(G) {

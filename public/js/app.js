@@ -77,7 +77,7 @@ function recap(w) {
   const row = (t, a, b) => `<tr><td class="${a > b ? 'hi' : ''}">${n(a)}</td><th scope="row">${t}</th><td class="${b > a ? 'hi' : ''}">${n(b)}</td></tr>`;
   const best = R.pl.map((P, p) => ({ p, h: P.hit })).filter((x) => x.h && card(x.h[1])).sort((a, b) => b.h[0] - a.h[0])[0], L = [];
   if (best) L.push(`<b>Đòn mạnh nhất:</b> ${esc(card(best.h[1]).n)} của ${N(best.p)}, ${n(best.h[0])} sát thương.`);
-  if (win.gap >= 2500) L.push(`<b>Lật kèo:</b> ${N(W)} từng kém ${n(win.gap)} LP ở lượt ${win.gapT} mà vẫn thắng.`);
+  if (win.gap >= 3500) L.push(`<b>Lật kèo:</b> ${N(W)} từng kém ${n(win.gap)} LP ở lượt ${win.gapT} mà vẫn thắng.`);
   return `<div class="recap">${top ? `<figure><div class="mvp">${face(top[0])}</div><figcaption><b>Lá xuất sắc nhất</b>${esc(card(top[0]).n)}, ${n(top[1])} sát thương</figcaption></figure>` : ''}<div><table><thead><tr><th scope="col">${N(w.me)}</th><td>${R.turns} lượt</td><th scope="col">${N(1 - w.me)}</th></tr></thead><tbody>${row('Sát thương gây ra', me.dmg, op.dmg)}${row('Quái đã hạ', me.kill, op.kill)}${row('Triệu hồi đặc biệt', me.ss, op.ss)}${row('Phép và Bẫy đã dùng', me.st, op.st)}${row('LP đã hồi', me.heal, op.heal)}</tbody></table>${L.map((x) => `<p>${x}</p>`).join('')}</div></div>`;
 }
 const link = () => `${location.origin}/?p=${S.code}`;

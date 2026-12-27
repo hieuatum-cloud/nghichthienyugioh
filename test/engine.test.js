@@ -55,7 +55,7 @@ test('dựng lại trận từ hạt giống và danh sách câu trả lời cho
 });
 test('sát thương hiệu ứng tối đa 1000 mỗi lá mỗi lượt', () => {
   const g = new Duel({ decks: ['oly', 'tc'], seed: 1 }), c = g.P[0].h[0];
-  g.fxDmg(c, 1, 700); g.fxDmg(c, 1, 700); assert.equal(g.P[1].lp, 7000);
+  g.fxDmg(c, 1, 700); g.fxDmg(c, 1, 700); assert.equal(g.P[1].lp, 11000);
 });
 
 // ---------- dựng thế trận để thử từng luật ----------
@@ -76,11 +76,11 @@ const W = 'Đội Quân Sa Mạc', HK = 'Hiệp Khách Lang Thang'; // quái th�
 
 test('chiến đấu: công đấu công, công đấu thủ, đánh trực tiếp', () => {
   let g = arena(); const a = g.put(0, W), b = g.put(1, 'Trư Bát Giới'); g.refresh(); g.do('battle'); g.hit(a, b);
-  assert.equal(g.P[1].lp, 7900); assert.equal(b.z, 'g'); assert.equal(a.z, 'm');
+  assert.equal(g.P[1].lp, 11900); assert.equal(b.z, 'g'); assert.equal(a.z, 'm');
   g = arena(); const c = g.put(0, W), d = g.put(1, 'Sa Tăng Lưu Sa Hà', 'm', { pos: 'd' }); g.refresh(); g.do('battle'); g.hit(c, d);
-  assert.equal(g.P[0].lp, 7900); assert.equal(d.z, 'm');
-  g = arena(); const e = g.put(0, W); g.refresh(); g.do('battle'); g.hit(e, null); assert.equal(g.P[1].lp, 6100);
-  g = arena(); const x = g.put(0, W), y = g.put(1, HK); g.refresh(); g.do('battle'); g.hit(x, y); assert.equal(x.z, 'g'); assert.equal(y.z, 'g'); assert.equal(g.P[0].lp, 8000);
+  assert.equal(g.P[0].lp, 11900); assert.equal(d.z, 'm');
+  g = arena(); const e = g.put(0, W); g.refresh(); g.do('battle'); g.hit(e, null); assert.equal(g.P[1].lp, 10100);
+  g = arena(); const x = g.put(0, W), y = g.put(1, HK); g.refresh(); g.do('battle'); g.hit(x, y); assert.equal(x.z, 'g'); assert.equal(y.z, 'g'); assert.equal(g.P[0].lp, 12000);
 });
 test('lượt đầu tiên: không rút bài, không tấn công', () => {
   const g = new Duel({ decks: ['oly', 'tc'], seed: 3, first: 0 }); assert.equal(g.P[0].h.length, 5); assert.equal(g.turn, 1); g.put = null;
@@ -94,8 +94,8 @@ test('hiến tế: cấp 5-6 cần 1, cấp 7+ cần 2, vật tế thần tính 
 });
 test('bẫy: không dùng được trong lượt vừa úp; Cọc Gỗ Bạch Đằng phá quái đang tấn công', () => {
   let g = arena(); const a = g.put(0, W); const t = g.put(1, 'Cọc Gỗ Bạch Đằng', 's', { up: false, ts: 2 }); g.refresh(); g.do('battle'); g.hit(a, null);
-  assert.equal(g.req.k, 'chain'); assert.equal(g.req.p, 1); g.answer(1, [0]); assert.equal(a.z, 'g'); assert.equal(t.z, 'g'); assert.equal(g.P[1].lp, 8000);
-  g = arena(); const b = g.put(0, W); g.put(1, 'Cọc Gỗ Bạch Đằng', 's', { up: false, ts: 3 }); g.refresh(); g.do('battle'); g.hit(b, null); assert.equal(g.P[1].lp, 6100);
+  assert.equal(g.req.k, 'chain'); assert.equal(g.req.p, 1); g.answer(1, [0]); assert.equal(a.z, 'g'); assert.equal(t.z, 'g'); assert.equal(g.P[1].lp, 12000);
+  g = arena(); const b = g.put(0, W); g.put(1, 'Cọc Gỗ Bạch Đằng', 's', { up: false, ts: 3 }); g.refresh(); g.do('battle'); g.hit(b, null); assert.equal(g.P[1].lp, 10100);
 });
 test('chuỗi: bẫy phản đòn vô hiệu phép; phản đòn chỉ bị phản đòn khác chặn', () => {
   const g = arena(); const b = g.put(1, W); const s = g.put(0, 'Sấm Truyền Đơn Độc', 'h'); g.put(0, HK, 'h');
@@ -103,7 +103,7 @@ test('chuỗi: bẫy phản đòn vô hiệu phép; phản đòn chỉ bị ph�
   g.refresh(); g.do('act', s); g.answer(0, [0]); // bỏ 1 lá (Hiệp Khách)
   assert.equal(g.req.k, 'chain'); assert.equal(g.req.p, 1); g.answer(1, [0]);
   assert.equal(g.req.p, 0); assert.deepEqual(g.req.cards.map((c) => c.u), [r.u], 'chỉ phản đòn mới nối tiếp được'); assert.equal(q.z, 'h');
-  g.answer(0, []); assert.equal(b.z, 'm'); assert.equal(s.z, 'g'); assert.equal(n.z, 'g'); assert.equal(g.P[1].lp, 6500);
+  g.answer(0, []); assert.equal(b.z, 'm'); assert.equal(s.z, 'g'); assert.equal(n.z, 'g'); assert.equal(g.P[1].lp, 10000);
 });
 test('Dung hợp: Chiến Tranh Dòng Điện cần Tesla + Edison; Thế Thân Vạn Năng thay được 1 lá', () => {
   for (const second of ['Thomas Edison', 'Thế Thân Vạn Năng']) {
@@ -120,7 +120,7 @@ test('Nghi lễ: Cậu Bé Làng Gióng một mình gọi được Thánh Gióng
 });
 test('cướp quái đến cuối lượt rồi trả lại; quái bị buộc phải tấn công', () => {
   const g = arena('th'); const e = g.put(1, HK), s = g.put(0, 'Đổi Phe', 'h'); g.it = g.doTurnRest(); g.step();
-  g.do('act', s); assert.equal(e.ctl, 0); assert.equal(g.P[0].lp, 6500); g.do('end'); while (g.req.k !== 'idle') g.answer(g.req.p, g.req.k === 'sel' ? [...Array(g.req.min).keys()] : []); assert.equal(e.ctl, 1); assert.equal(g.tp, 1);
+  g.do('act', s); assert.equal(e.ctl, 0); assert.equal(g.P[0].lp, 10000); g.do('end'); while (g.req.k !== 'idle') g.answer(g.req.p, g.req.k === 'sel' ? [...Array(g.req.min).keys()] : []); assert.equal(e.ctl, 1); assert.equal(g.tp, 1);
   g.flag(e, 'must', 'turn'); assert.ok(!g.idleActs(1, true).some((a) => a.k === 'end'));
 });
 Duel.prototype.doTurnRest = function* () { this.turn--; for (const P of this.P) P.d.push(...[]); yield* this.main3(); };
@@ -173,5 +173,10 @@ test('Mặt Nạ Hannya tự quay về tay khi vào Mộ; các quái Dung hợp 
   }
 });
 test('giới hạn 1000 sát thương hiệu ứng mỗi lá mỗi lượt: rời sân rồi dùng lại vẫn tính chung', () => {
-  const g = new Duel({ decks: ['oly', 'tc'], seed: 3, first: 0 }), c = g.P[0].h[0]; g.fxDmg(c, 1, 700); g.move(c, 'g'); g.move(c, 'h'); g.fxDmg(c, 1, 700); assert.equal(g.P[1].lp, 7000); g.turn += 1; g.fxDmg(c, 1, 700); assert.equal(g.P[1].lp, 6300);
+  const g = new Duel({ decks: ['oly', 'tc'], seed: 3, first: 0 }), c = g.P[0].h[0]; g.fxDmg(c, 1, 700); g.move(c, 'g'); g.move(c, 'h'); g.fxDmg(c, 1, 700); assert.equal(g.P[1].lp, 11000); g.turn += 1; g.fxDmg(c, 1, 700); assert.equal(g.P[1].lp, 10300);
+});
+test('nhịp ván: máy đấu 240 trận phải trung bình từ 12,5 lượt trở lên, ít ván chết yểu', async () => {
+  const { botAnswer, lcg } = await import('../game/bot.js'), { SETS } = await import('../game/index.js'), K = SETS.map((x) => x.key); let t = 0, short = 0; const N = 240;
+  for (let n = 0; n < N; n++) { const g = new Duel({ decks: [K[n % K.length], K[(n * 7 + 5) % K.length]], seed: n * 811 + 1, first: n & 1 }), r = lcg(n + 1); let k = 0; while (!g.over && k++ < 8000) g.answer(g.req.p, botAnswer(g, r)); assert.ok(g.over); t += g.turn; if (g.turn <= 7) short++; }
+  assert.ok(t / N >= 12.5, `trung bình ${(t / N).toFixed(1)} lượt`); assert.ok(short / N < 0.2, `${short} ván quá ngắn`);
 });

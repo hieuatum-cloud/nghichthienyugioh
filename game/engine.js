@@ -4,8 +4,8 @@
 import { FEUDS, CARDS, DECKLIST } from './index.js';
 import { BISHOP, REWARD, RICE, condText, costText, isPassive, opText, FLAGS } from './dsl.js';
 
-export const ENGINE = 8; // tăng số này khi sửa luật hoặc lá bài khiến trận cũ không thể dựng lại
-export const START_LP = 8000, HAND = 5, HAND_MAX = 6, ATK_CAP = 5000, FX_DMG_CAP = 1000;
+export const ENGINE = 9; // tăng số này khi sửa luật hoặc lá bài khiến trận cũ không thể dựng lại
+export const START_LP = 12000, HAND = 5, HAND_MAX = 6, ATK_CAP = 5000, FX_DMG_CAP = 1000;
 class Over extends Error {}
 /** Mỗi quân cờ ngắm những cột nào, tính lệch so với cột đối diện. */
 const AIM = { P: [], K: [], R: [0], B: [-1, 1], N: [-2, 2], Q: [-1, 0, 1] };
@@ -372,7 +372,7 @@ export class Duel {
     return null;
   }
   ssable(c, p) { return c.D.kind === 'M' && c.D.sub !== 'token' && ((c.D.sub !== 'ritual' && c.D.sub !== 'fusion') || c.proper); }
-  rewindTo(p) { const H = this.P[p].hist, v = (this.tp === p ? H[H.length - 2] : H[H.length - 1]) ?? 0; return Math.min(v, this.P[p].lp + 3000); }
+  rewindTo(p) { const H = this.P[p].hist, v = (this.tp === p ? H[H.length - 2] : H[H.length - 1]) ?? 0; return Math.min(v, this.P[p].lp + 4500); }
   recalls(p, f, c) { return this.P[p].g.filter((y) => y !== c && y.dieT >= this.turn - 1 && this.match(y, f) && this.ssable(y, p)); }
   /** Quái y có đổi chương / xoay chiều được không? */
   pageOk(y, op) { return !!y && y.z === 'm' && y.up && (op === 'page' ? y.D.story && y.ch < 3 : op === 'restart' ? y.D.story && y.ch > 1 : op === 'rot' ? !!y.D.tarot : true); }
@@ -741,7 +741,7 @@ export class Duel {
       case 'maslow': if (this.onField(c) && c.ctr < 5) {
         c.ctr++; this.emit({ t: 'ctr', u: c.u, n: c.ctr });
         const f = { deck: 'tt' };
-        if (c.ctr === 1) this.lp(p, 800, 'heal');
+        if (c.ctr === 1) this.lp(p, 1200, 'heal');
         else if (c.ctr === 2) for (const t of this.sel(p, 'me', 'm', { ...f, up: 1 })) this.mod(t, { a: 0, d: 800, u: this.until('next') });
         else if (c.ctr === 3) yield* this.run({ op: 'salv', f }, L);
         else this.drawN(p, 1);
