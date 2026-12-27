@@ -7,7 +7,7 @@ export default {
   desc: 'Bảy ác quỷ rình chờ đối thủ phạm tội. Rút nhiều, đánh nhiều, hồi máu hay ngồi yên đều có cái giá.', style: 'Phạt theo hành vi', diff: 3,
   main: [
     M('Lucifer, Tội Kiêu Ngạo', 'angel-wings', 'Ám', 'Ác Quỷ', 8, 2800, 2400, E('hand', { if: S3 }, ssSelf()), PV('sin', 100), E('ign', { if: S3 }, dest('opp', 'ms', {}, 1)), { boss: 1 }),
-    M('Satan, Tội Phẫn Nộ', 'devil-mask', 'Hỏa', 'Ác Quỷ', 7, 2700, 1900, E('oAtk2', sin(1), dest('opp', 'm', {}, 1)), E('hurt', sin(1))),
+    M('Satan, Tội Phẫn Nộ', 'devil-mask', 'Hỏa', 'Ác Quỷ', 7, 2700, 1900, E('oppAtk', sin(1)), E('oAtk2', dest('opp', 'm', {}, 1)), E('hurt', sin(1))),
     M('Mammon, Tội Tham Lam', 'money-stack', 'Thổ', 'Ác Quỷ', 6, 2300, 2000, E('oDraw', sin(1), draw(1)), E('sum', odraw(1), sin(1))),
     M('Leviathan, Tội Đố Kỵ', 'sea-creature', 'Thủy', 'Ác Quỷ', 6, 2400, 2000, E('oFind', sin(1), odisc(1)), E('sum', sin(1))),
     M('Asmodeus, Tội Dục Vọng', 'burning-passion', 'Hỏa', 'Ác Quỷ', 5, 2200, 1700, E('oppSS', sin(1), half('summoned', 'perm'))),

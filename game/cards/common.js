@@ -1,7 +1,7 @@
-import { E, A, P, PC, FL, EQ, draw, odraw, dmg, dmgP, heal, healP, dest, destAll, destHalf, bounce, bounceAll, ban, spin, find, bury, salv, ss, ssSelf, tok, pump, half, give, turnPos, hide, steal, neg, negAtk, mill, omill, odisc, opick, disc, ctr, setST, fuse, rite, eqp, extraNS, lock, noAtk, silence, when, one, coin, maslow, M, FU, RI, S, T } from '../dsl.js';
+import { A, CH, DA, E, EQ, FL, FU, LI, M, P, PB, PC, PV, RI, RV, S, T, UP, absolve, ban, both, bounce, bounceAll, bury, clash, climax, coin, copy, copyA, copyS, ctr, defect, dest, destAll, destHalf, dil, disc, dmg, dmgAtk, dmgB, dmgP, dmgSin, draw, eqp, evo, exile, extraNS, fate, find, flipF, forge, fuse, give, half, hasten, heal, healP, hide, horn, later, lock, loot, maslow, mel, mill, neg, negAtk, noAtk, odc, odisc, odraw, omill, one, opick, osac, page, peek, perish, pump, recall, recyc, restart, rewind, rite, rot, salv, scry, send, setST, silence, sin, spin, ss, ssSelf, steal, swapAD, tok, turnPos, wanted, wash, when } from '../dsl.js';
 const a = { a: 1 };
 const VS = { name: 'Vệ Binh Đất Sét', icon: 'golem-head', atk: 500, def: 1500, lv: 2, attr: 'Thổ', race: 'Linh Thú' };
-// Kho lá dùng chung: 78 lá, trong đó 18 lá hỗ trợ theo hệ.
+// Kho lá dùng chung: 118 lá, trong đó 18 lá hỗ trợ theo hệ.
 export default {
   key: 'c', name: 'Kho Chung', motif: 'coin', hue: ['#5b4630', '#e9d3a3', '#1e150c'],
   main: [
@@ -84,6 +84,47 @@ export default {
     S('continuous', 'Bóng Tối Lan Tràn', 'shadow-grasp', A('mine', 300, 0, { attr: 'Ám' }), E('stby', { if: { have: ['me', 'm', { attr: 'Ám' }] } }, heal(200))),
     S('normal', 'Tiếng Gọi Của Bóng Tối', 'evil-hand', E('act', find({ k: 'M', attr: 'Ám', lvx: 5 }))),
     S('normal', 'Ám Diệt Quang', 'bottled-shadow', E('act', { if: { have: ['me', 'm', { attr: 'Ám' }] }, lp: 800 }, dest('opp', 'm', {}, 1), when({ tgt: { attr: 'Quang' } }, [draw(1), heal(500)]))),
+    // đợt lá chung thứ hai: nhiều quái và hiệu ứng mới
+    M('Thợ Săn Tiền Thưởng', 'wanted-reward', 'Thổ', 'Anh Hùng', 4, 1700, 1200, E('sum', wanted('to', 2))),
+    M('Ma Cà Rồng Lữ Khách', 'vampire-dracula', 'Ám', 'Yêu', 4, 1600, 1100, FL('drain')),
+    M('Rắn Lục Đuôi Đỏ', 'snake', 'Thổ', 'Linh Thú', 3, 900, 900, FL('venom')),
+    M('Người Thắp Đèn Phố Cổ', 'lantern-flame', 'Hỏa', 'Anh Hùng', 3, 1300, 1400, E('sum', peek(), heal(400))),
+    M('Tay Cờ Bạc Khét Tiếng', 'poker-hand', 'Phong', 'Ác Nhân', 4, 1700, 1300, E('ign', clash([draw(1)], [dmg(200)]))),
+    M('Thợ Rèn Làng', 'anvil', 'Hỏa', 'Anh Hùng', 4, 1500, 1600, E('sum', find({ k: 'S', sub: 'equip' }))),
+    M('Nữ Y Tá Chiến Trường', 'health-potion', 'Quang', 'Anh Hùng', 3, 1100, 1700, E('myDie', { f: {} }, heal(600))),
+    M('Vệ Sĩ Trung Thành', 'guards', 'Thổ', 'Chiến Tướng', 4, 1300, 2000, FL('notgt', 'others')),
+    M('Kẻ Đào Mộ', 'tombstone', 'Ám', 'Ác Nhân', 4, 1700, 1000, E('sum', ban('opp', 'g', { k: 'any' }, 1), heal(300))),
+    M('Cú Mèo Thông Thái', 'owl', 'Phong', 'Linh Thú', 2, 700, 1200, E('sum', scry('me', 3), draw(1), disc(1))),
+    M('Đôi Song Sinh', 'twin-shell', 'Quang', 'Anh Hùng', 3, 1400, 1000, E('nsum', ss('hd', { nm: 'Đôi Song Sinh' }))),
+    M('Cá Chép Vượt Vũ Môn', 'salmon', 'Thủy', 'Linh Thú', 1, 300, 600, E('stby', { self: 'trib' }, ss('d', { lvn: 5, lvx: 6 }))),
+    M('Người Đá Ngàn Năm', 'rock-golem', 'Thổ', 'Quái Vật', 5, 2000, 2600, FL('nobd')),
+    M('Đại Bàng Bão Tố', 'eagle-emblem', 'Phong', 'Linh Thú', 5, 2300, 1400, E('sum', bounce('opp', 's', {}, 1))),
+    M('Bạch Tuộc Biển Sâu', 'octopus', 'Thủy', 'Quái Vật', 6, 2400, 1900, E('ign', give('to', 'noatk', 'next'))),
+    M('Chim Lửa Tái Sinh', 'eagle-head', 'Hỏa', 'Linh Thú', 6, 2300, 1800, E('die', later(2, [ssSelf()]))),
+    M('Sứ Giả Hòa Bình', 'dove', 'Quang', 'Tiên', 4, 1400, 1800, E('sum', both(1), heal(300))),
+    M('Võ Sĩ Cô Độc', 'boomerang', 'Hỏa', 'Chiến Tướng', 4, 1700, 1000, A('self', 500, 0, {}, { if: 'alone' })),
+    M('Kẻ Buôn Tin', 'secret-book', 'Ám', 'Ác Nhân', 3, 1400, 1100, E('sum', peek()), E('hurt', draw(1))),
+    M('Rùa Cõng Đảo', 'turtle', 'Thủy', 'Linh Thú', 4, 800, 2300, E('atkd', heal(500))),
+    M('Thợ Mỏ Vàng', 'gold-mine', 'Thổ', 'Anh Hùng', 4, 1600, 1500, E('sum', mill(2), heal(400))),
+    M('Nhà Giả Kim Điên', 'cauldron', 'Hỏa', 'Học Giả', 4, 1500, 1300, E('ign', { disc: 1 }, draw(1), dmg(200))),
+    S('normal', 'Đọ Bài May Rủi', 'card-random', E('act', clash([draw(2)], [draw(1)]))),
+    S('normal', 'Vòng Luân Hồi', 'cycle', E('act', recyc(4), draw(2))),
+    S('quick', 'Treo Thưởng Đầu Người', 'bullseye', E('act', wanted('to', 3))),
+    S('equip', 'Áo Choàng Hút Máu', 'vampire-cape', EQ(300, 0, 'drain')),
+    S('equip', 'Dao Tẩm Độc', 'dripping-knife', EQ(100, 0, 'venom')),
+    S('normal', 'Chợ Phiên Đêm', 'shop', E('act', both(2), odc(1))),
+    S('normal', 'Cống Phẩm Hai Bên', 'swap-bag', E('act', { trib: 1 }, osac(1), heal(500))),
+    S('normal', 'Mưa Thiên Thạch', 'meteor-impact', E('act', { lp: 500, if: 'oppMore' }, destHalf())),
+    S('continuous', 'Làng Dựng Cờ', 'village', E('stby', { if: 'oppMore' }, tok(1, VS)), A('mine', 0, 200)),
+    S('quick', 'Sóng Xô Bờ', 'splash', E('act', { lp: 500 }, spin('opp', 's', {}, 1))),
+    S('normal', 'Lột Xác', 'butterfly', E('act', { trib: 1 }, ss('d', { lvx: 4 }), draw(1))),
+    S('normal', 'Lời Tiên Đoán Đêm Rằm', 'moon', E('act', scry('me', 5), draw(1), heal(300))),
+    S('continuous', 'Khóa Cửa Mộ', 'padlock', E('stby', ban('opp', 'g', { k: 'any' }, 1), dmg(200))),
+    T('normal', 'Gậy Ông Đập Lưng Ông', 'shield-bounces', E('act', { on: 'atk' }, dmgAtk(), negAtk())),
+    T('normal', 'Màn Sương Dày Đặc', 'fog', E('act', { on: 'atk' }, negAtk(), hide('atker'))),
+    T('normal', 'Quà Tặng Có Độc', 'gift-trap', E('act', { on: 'sum', f: {} }, dest('summoned'), odraw(1))),
+    T('normal', 'Đồng Quy Vu Tận', 'exploding-planet', E('act', { trib: 1 }, dest('opp', 'm', {}, 1), dmg(400))),
+    T('continuous', 'Bia Đá Nguyền Rủa', 'obelisk', E('oppSS', dmg(400)), A('opps', -100, 0)),
   ],
   extra: [],
 };

@@ -23,7 +23,7 @@ export default {
     NS(1, 'Clara Schumann', 'musical-score', 'Quang', 3, 1600, 1500, E('sum', find({ a: 1, k: 'M', lvx: 4 }))),
     NS(2, 'Cây Sáo Thần', 'flute', 'Phong', 3, 1700, 1000, E('hand', { if: { have: ['me', 'm', a] } }, ssSelf()), E('die', mel(1))),
     NS(3, 'Hồ Thiên Nga', 'swan', 'Thủy', 4, 1700, 1900, E('sum', give('to', 'noatk', 'next')), FL('once', 'self', {}, { if: ML(2) })),
-    NS(5, 'Bóng Ma Nhà Hát', 'curly-mask', 'Ám', 4, 1800, 1400, E('sum', when(ML(3), [steal({ ax: 2500 })])), FL('shy')),
+    NS(5, 'Bóng Ma Nhà Hát', 'curly-mask', 'Ám', 4, 1900, 1400, E('sum', when(ML(3), [steal({ ax: 2500 })])), FL('shy')),
     NN(1, S('field', 'Nhà Hát Lớn', 'theater', A('mine', 300, 100, a), E('note', dmg(200)), E('ign', { disc: 1 }, mel(1), draw(1)))),
     NN(1, S('normal', 'Khúc Dạo Đầu', 'musical-notes', E('act', find({ a: 1, k: 'M' }), heal(500)))),
     NN(3, S('normal', 'Bốn Mùa', 'linden-leaf', E('act', heal(800), draw(1), when(ML(3), [draw(1)])))),

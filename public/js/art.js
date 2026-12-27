@@ -55,6 +55,7 @@ export const MOTIF = {
   flame: '<path d="M20 3c2 8 11 11 11 21 0 7-5 12-11 12S9 31 9 24c0-5 3-7 4-11 2 2 3 4 3 6 4-4 5-10 4-16z" fill="none" stroke-width="2.6"/><path d="M20 34c-4 0-5-3-5-5 0-4 4-5 5-9 1 4 5 5 5 9 0 2-1 5-5 5z"/>',
   star8: '<path d="M20 3l4 9 9-4-4 9 9 3-9 3 4 9-9-4-4 9-4-9-9 4 4-9-9-3 9-3-4-9 9 4z" fill="none" stroke-width="2.4"/><circle cx="20" cy="20" r="4"/>',
   staff: '<path d="M0 10h40M0 16h40M0 22h40M0 28h40" stroke-width="1.2"/><ellipse cx="12" cy="27" rx="4.500" ry="3.400" transform="rotate(-20 12 27)"/><path d="M16 26V8l12-3v17" fill="none" stroke-width="2.4"/><ellipse cx="24" cy="23" rx="4.500" ry="3.400" transform="rotate(-20 24 23)"/>',
+  scales: '<path d="M20 4v30M12 36h16M6 10h28M6 10l-5 13h10zM34 10l-5 13h10z" fill="none" stroke-width="2.4"/><path d="M1 23a5 5 0 0 0 10 0zM29 23a5 5 0 0 0 10 0z"/>',
   coin: '<circle cx="20" cy="20" r="14" fill="none" stroke-width="2.4"/><path d="M15 15h10v10H15z" fill="none" stroke-width="2.4"/>',
 };
 // 8 kiểu bố cục nền

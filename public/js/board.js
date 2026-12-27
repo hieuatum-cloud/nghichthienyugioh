@@ -92,6 +92,7 @@ export class Board {
     if (z === 'm' && c.a !== undefined && show) { const K = card(c.id), b = c.dk ? { a: K.dr[0], d: K.dr[1] } : c.ba !== undefined ? { a: c.ba, d: c.bd } : K, k = (v, o) => (v > o ? 'u' : v < o ? 'w' : ''); x += `<span class="sta"><b class="${k(c.a, b.a)} ${c.ps === 'd' ? 'm' : ''}">${c.a}</b><b class="${k(c.d, b.d)} ${c.ps === 'a' ? 'm' : ''}">${c.d}</b></span>`; }
     if (c.fl?.includes('curse')) x += '<span class="cur"></span>';
     if (c.ch && show) x += `<span class="chp">${['', 'I', 'II', 'III'][c.ch]}</span>`;
+    if (c.bt && show) x += `<span class="bty">$${c.bt}</span>`;
     if (c.ct) x += `<span class="ctn">${c.ct}</span>`; if (c.fl?.some((f) => f === 'noatk' || f === 'sil')) x += '<span class="bad"></span>';
     if (el.dataset.x !== x) { el.dataset.x = x; while (el.childNodes.length > 1) el.lastChild.remove(); if (x) el.insertAdjacentHTML('beforeend', x); }
   }
@@ -122,7 +123,7 @@ export class Board {
     const k = card(id), num = k.k === 'M' ? `<p class="num"><span>CÔNG ${c?.a ?? k.a}</span> <span>THỦ ${c?.d ?? k.d}</span></p>` : '', eq = c?.eq && this.live?.get(c.eq)?.c.id;
     const off = (t) => { const m = /^(?:Chương (\d)|(Xuôi)|(Ngược)) ▸/.exec(t); return m && c && (m[1] ? c.ch && +m[1] !== c.ch : c.ori && (m[2] ? 1 : 2) !== c.ori); };
     const fl = (c?.fl || []).filter((f) => !(k.tx || []).some((t) => t.toLowerCase().includes(FLAG_TEXT[f]) && t.startsWith('Lá này')));
-    this.d.detail.innerHTML = `<div class="top"><div class="im">${pic(id)}</div><div><h3>${esc(k.n)}</h3>${k.k === 'M' ? stars(k.lv) : ''}<p class="k">${k.kd}${k.k === 'M' ? `, Cấp ${k.lv}` : ''}</p>${k.k === 'M' ? `<p class="k">${k.rc}, hệ ${k.at}${k.tg ? `, ${k.tg}` : ''}</p>` : ''}${num}</div></div>${c?.sq && this.info?.[this.me]?.auto ? '<p class="no off">Bạn đang tắt Hỏi phản ứng nên lá này sẽ bị bỏ qua trong lượt đối thủ. Bấm nút Hỏi phản ứng ở góc phải để bật lại.</p>' : ''}<div class="tx">${k.tx.map((t, i) => `<p class="${hl !== undefined && k.fm[hl] === i ? 'hl' : ''}${off(t) ? ' dim' : ''}">${esc(t)}</p>`).join('') || '<p class="empty">Quái Thường, không có hiệu ứng.</p>'}</div>${c?.dk ? '<p class="fl">Đang ở mặt tối</p>' : ''}${c?.ch ? `<p class="fl">Đang ở chương ${c.ch}</p>` : ''}${c?.ori ? `<p class="fl">Đang ở chiều ${c.ori === 1 ? 'xuôi' : 'ngược'}</p>` : ''}${c?.cp ? '<p class="fl">Đây là bản sao</p>' : ''}${eq ? `<p class="fl">Đang trang bị cho ${esc(card(eq).n)}</p>` : ''}${c?.no ? `<p class="no">${esc(c.no)}</p>` : ''}${fl.length ? `<p class="fl">Đang chịu tác động: ${fl.map((f) => FLAG_TEXT[f]).join('; ')}</p>` : ''}`;
+    this.d.detail.innerHTML = `<div class="top"><div class="im">${pic(id)}</div><div><h3>${esc(k.n)}</h3>${k.k === 'M' ? stars(k.lv) : ''}<p class="k">${k.kd}${k.k === 'M' ? `, Cấp ${k.lv}` : ''}</p>${k.k === 'M' ? `<p class="k">${k.rc}, hệ ${k.at}${k.tg ? `, ${k.tg}` : ''}</p>` : ''}${num}</div></div>${c?.sq && this.info?.[this.me]?.auto ? '<p class="no off">Bạn đang tắt Hỏi phản ứng nên lá này sẽ bị bỏ qua trong lượt đối thủ. Bấm nút Hỏi phản ứng ở góc phải để bật lại.</p>' : ''}<div class="tx">${k.tx.map((t, i) => `<p class="${hl !== undefined && k.fm[hl] === i ? 'hl' : ''}${off(t) ? ' dim' : ''}">${esc(t)}</p>`).join('') || '<p class="empty">Quái Thường, không có hiệu ứng.</p>'}</div>${c?.dk ? '<p class="fl">Đang ở mặt tối</p>' : ''}${c?.ch ? `<p class="fl">Đang ở chương ${c.ch}</p>` : ''}${c?.ori ? `<p class="fl">Đang ở chiều ${c.ori === 1 ? 'xuôi' : 'ngược'}</p>` : ''}${c?.cp ? '<p class="fl">Đây là bản sao</p>' : ''}${c?.bt ? `<p class="fl">Đang mang ${c.bt} tiền thưởng</p>` : ''}${eq ? `<p class="fl">Đang trang bị cho ${esc(card(eq).n)}</p>` : ''}${c?.no ? `<p class="no">${esc(c.no)}</p>` : ''}${fl.length ? `<p class="fl">Đang chịu tác động: ${fl.map((f) => FLAG_TEXT[f]).join('; ')}</p>` : ''}`;
     this.d.detail.scrollTop = 0; const m = this.d.detail.querySelector('.hl'); if (m) m.scrollIntoView({ block: 'nearest' });
     this.els.forEach((e) => e.classList.remove('lit')); if (c?.eq) this.els.get(c.eq)?.classList.add('lit');
   }
@@ -184,6 +185,12 @@ export class Board {
       case 'lp': { const P = G.pl[e.p], me = e.p === this.me; this.count(e.p, P.lp, e.lp); P.lp = e.lp; this.float(this.g.cx, me ? this.g.H * 0.74 : this.g.H * 0.2, (e.n > 0 ? '+' : '−') + Math.abs(e.n), e.n > 0 ? 'pos' : 'neg'); if (e.n > 0) sfx.heal(); else { sfx.dmg(); if (e.n <= -1500) this.quake(); } return e.why === 'cost' ? 300 : 460; }
       case 'stat': { for (const P of G.pl) for (const c of P.m) if (c?.u === e.u) { c.a = e.a; c.d = e.d; } this.draw(); (e.n > 0 ? sfx.up : sfx.down)(); const [x, y] = this.xy(e.u); fx.ring(x, y, e.n > 0 ? '#8fe3b0' : '#ff9c86', this.g.ch * 0.4); return 240; }
       case 'face': { for (const P of G.pl) for (const c of P.m) if (c?.u === e.u) { c.dk = e.dk; c.a = e.a; c.d = e.d; } this.draw(); sfx.face(); const [x, y] = this.xy(e.u); fx.burst(x, y, e.dk ? ['#2a0a35', '#ff6f9f', '#7a2f9b'] : ['#fff', '#ffc2dc', '#b9f3c6'], 26, 240); this.float(x, y, e.dk ? 'Mặt tối' : 'Mặt sáng', 'msg'); return 560; }
+      case 'bty': { for (const P of G.pl) for (const c of P.m) if (c?.u === e.u) c.bt = e.n; this.draw(); if (e.n) sfx.coin(); const [x, y] = this.xy(e.u); this.float(x, y, e.n ? `Truy nã $${e.n}` : 'Hết tiền thưởng', 'msg'); return 320; }
+      case 'paid': sfx.cash(); this.title(`${e.p === this.me ? 'Bạn' : this.info[e.p].n} lĩnh ${e.n} tiền thưởng`); return 900;
+      case 'clash': {
+        sfx.flip(); const o = 1 - this.me, x = h(`<div class="clash">${[this.me, o].map((q) => `<figure class="${e.v[q] > e.v[1 - q] ? 'w' : ''}"><div>${face(e.ids[q])}</div><figcaption>${q === this.me ? 'Bạn' : esc(this.info[q].n)}: Cấp ${e.v[q]}</figcaption></figure>`).join('')}</div>`);
+        this.d.field.append(x); setTimeout(() => (e.win === (e.p === this.me) ? sfx.up : sfx.down)(), 500); setTimeout(() => x.remove(), 1700); this.status(`Đọ bài: ${e.win ? (e.p === this.me ? 'bạn' : this.info[e.p].n) + ' thắng' : e.v[0] === e.v[1] ? 'hòa, tính là không thắng' : (e.p === this.me ? 'bạn' : this.info[e.p].n) + ' không thắng'}`); return 1750;
+      }
       case 'chap': { for (const P of G.pl) for (const c of P.m) if (c?.u === e.u) c.ch = e.n; this.draw(); if (e.n === 1) return 60; sfx.page(); const [x, y] = this.xy(e.u); fx.ring(x, y, '#f4dca0', this.g.ch * 0.5); this.float(x, y, `Chương ${e.n}`, 'msg'); return 560; }
       case 'ori': { for (const P of G.pl) for (const c of P.m) if (c?.u === e.u) c.ori = e.n; this.draw(); sfx.flip(); const [x, y] = this.xy(e.u); fx.burst(x, y, ['#ffe66b', '#fff', '#5a4a14'], 16, 180); this.float(x, y, e.n === 1 ? 'Xuôi' : 'Ngược', 'msg'); return 560; }
       case 'sched': if (e.n) { (G.sched ||= []).push({ p: e.p, id: e.id, n: e.n }); this.chips(e.p); } sfx.tick(); this.status(e.n ? `${card(e.id).n}: hẹn giờ ${e.n} lượt` : 'Các hẹn giờ đã thay đổi'); return 420;
@@ -217,7 +224,7 @@ export class Board {
   phase() { const mine = this.G.tp === this.me; this.d.tn.textContent = `Lượt ${this.G.turn}`; this.d.duel.querySelectorAll('.phs span').forEach((s) => s.classList.toggle('on', s.dataset.k === this.G.ph)); return mine; }
   my() { return this.req && !this.req.wait && !this.paused ? this.req : null; }
   acts(u) { const q = this.my(); return q?.k === 'idle' ? q.acts.map((a, n) => ({ ...a, n })).filter((a) => a.u === u) : []; }
-  inPlace(q) { return q.cards.every((c) => { const l = this.live?.get(c.u); return l && l.z !== 'g'; }); }
+  inPlace(q) { return q.cards.every((c) => { const l = this.live?.get(c.u); return l && l.z !== 'g' && !(l.z === 'h' && l.p !== this.me); }); } // bài trên tay đối thủ thì phải mở khay để xem
   clearPick() { if (this.on !== null || this.sel.length) { this.on = null; if (this.my()?.k !== 'sel') this.sel = []; this.ui(); } if (this.view) { this.view = null; this.ui(); } }
   marks() {
     const q = this.my(), can = new Set(), tgt = new Set(), on = new Set(this.on ? [this.on] : []);
@@ -245,7 +252,7 @@ export class Board {
     else if (q.k === 'opt' && q.re) { const i = q.re.indexOf(u); if (i >= 0) this.send([i]); }
     else if (q.k === 'chain') { const i = q.cards.findIndex((x) => x.u === u); if (i >= 0) { this.sel = [i]; this.ui(); } }
   }
-  toggle(i) { const q = this.req; const k = this.sel.indexOf(i); if (k >= 0) { if (q.max === 1) return this.send([i]); this.sel.splice(k, 1); } else { if (this.sel.length >= q.max) this.sel.shift(); this.sel.push(i); } sfx.pick(); this.ui(); }
+  toggle(i) { const q = this.req; if (q.look) return; const k = this.sel.indexOf(i); if (k >= 0) { if (q.max === 1) return this.send([i]); this.sel.splice(k, 1); } else { if (this.sel.length >= q.max) this.sel.shift(); this.sel.push(i); } sfx.pick(); this.ui(); }
   openPile(p, k) {
     const P = this.G.pl[p]; sfx.click(); if (k === 'd') return this.status(`Bộ bài còn ${P.dk} lá`); if (k === 'e' && !Array.isArray(P.e)) return this.status(`Extra Deck của đối thủ: ${P.e} lá`);
     if (!P[k].length) return this.status(k === 'g' ? 'Mộ đang trống' : 'Không có lá nào'); this.view = { p, k }; this.ui();
@@ -276,12 +283,13 @@ export class Board {
     for (const x of L) { const b = h(`<button class="btn ${x.n === L[0].n ? 'gold' : ''}">${x.t}</button>`); b.onclick = (e) => { e.stopPropagation(); this.send([x.n]); }; if (x.a?.k === 'act') { const c = this.find(u); b.onpointerenter = b.onfocus = () => this.detail(c.id, c, x.a.i); } p.append(b); }
     this.d.ui.append(p);
   }
-  askBar(q) { const mid = this.g.ys.om + this.g.cell / 2 + this.g.ch * 0.09, onSeam = !q.cards.every((c) => this.live.get(c.u)?.z === 'h'); const a = h(`<div class="ask"><p>${esc(q.prompt)}</p></div>`); a.style.top = (onSeam ? 6 : mid - 26) + 'px'; if (this.sel.length >= q.min && this.sel.length) { const b = h('<button class="btn gold sm">Xác nhận</button>'); b.onclick = () => this.send([...this.sel]); a.append(b); } else if (q.max > 1) a.append(h(`<span>${this.sel.length}/${q.min}</span>`)); this.d.ui.append(a); }
+  askBar(q) { const mid = this.g.ys.om + this.g.cell / 2 + this.g.ch * 0.09, onSeam = !q.cards.every((c) => this.live.get(c.u)?.z === 'h'); const a = h(`<div class="ask"><p>${esc(q.prompt)}</p></div>`); a.style.top = (onSeam ? 6 : mid - 26) + 'px'; if (this.sel.length >= q.min && this.sel.length) { const b = h('<button class="btn gold sm">Xác nhận</button>'); b.onclick = () => this.send([...this.sel]); a.append(b); } else if (!q.min) { const b = h('<button class="btn plain sm">Không chọn</button>'); b.onclick = () => this.send([]); a.append(b); } else if (q.max > 1) a.append(h(`<span>${this.sel.length}/${q.min}</span>`)); this.d.ui.append(a); }
   tray(title, eff) { const t = h(`<div class="tray"><div class="hd"><div><p>${esc(title)}</p>${eff ? `<p class="eff">${esc(eff)}</p>` : ''}</div><button class="btn plain sm">Xem sân</button></div><div class="cs"></div><div class="bt"></div></div>`); if (this.trayMin === this.req) t.classList.add('min'); const m = t.querySelector('.hd button'); const lab = () => { m.textContent = t.classList.contains('min') ? 'Mở lại' : 'Xem sân'; }; lab(); m.onclick = () => { t.classList.toggle('min'); this.trayMin = t.classList.contains('min') ? this.req : null; lab(); }; this.d.ui.append(t); return { t, cs: t.querySelector('.cs'), bt: t.querySelector('.bt') }; }
   tcard(c, on, f) { const b = h(`<button class="tc ${on ? 'on' : ''}">${c.id ? face(c.id) : '<span class="back"></span>'}</button>`); b.onclick = () => { if (c.id) this.detail(c.id, this.find(c.u) || undefined, c.fx); f?.(b); }; return b; }
   selTray(q) {
     const { cs, bt } = this.tray(q.prompt + (q.max > 1 ? ` (${this.sel.length}/${q.max})` : '')), sc = this.scr?.q === q ? this.scr.x : 0;
     q.cards.forEach((c, i) => cs.append(this.tcard(c, this.sel.includes(i), () => { this.scr = { q, x: cs.scrollLeft }; this.toggle(i); }))); cs.scrollLeft = sc;
+    if (q.look) { const o = h('<button class="btn gold">Đã xem</button>'); o.onclick = () => this.send([]); return bt.append(o); }
     const b = h('<button class="btn gold">Xác nhận</button>'); b.disabled = this.sel.length < q.min; b.onclick = () => this.send([...this.sel]); if (!q.min) { const n = h('<button class="btn plain">Không chọn</button>'); n.onclick = () => this.send([]); bt.append(n); } bt.append(b);
   }
   optTray(q) {

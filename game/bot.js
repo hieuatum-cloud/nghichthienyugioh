@@ -38,6 +38,9 @@ export function botAnswer(G, rnd) {
       case 'osac': return opps.length ? Math.min(...opps.map(val)) * (op.n || 1) + 2 : 0; case 'odc': return 6 * Math.min(op.n || 1, G.P[o].h.length);
       case 'copy': return (best([...mine, ...opps].filter((t) => t !== c && t.up), (t) => t.D.atk) - c.D.atk) / 90; case 'copyA': return (best((op.side === 'opp' ? opps : [...mine, ...opps]).filter((t) => t !== c && t.up), (t) => G.atk(t)) - (c.z === 'm' ? G.atk(c) : 0)) / 100;
       case 'forge': return 6; case 'copyS': return best(G.spellPool(p, c), (y) => y.D.fx[0].ops.reduce((s, z) => s + V(z, c, x), 0));
+      case 'wanted': return (op.who === 'to' || op.who === 'summoned' || op.who === 'atker' ? 3 : 0.7) * (op.n || 1) * (op.who === 'mine' ? mine.length : 1);
+      case 'wash': return (op.n * G.btySum(p)) / 200; case 'dmgB': return V({ op: 'dmg', n: Math.min(1000, op.n * G.btySum(p)) }); case 'defect': return G.phase === 'm1' && canHit && best(mine.filter((m) => m !== c), mv) > c.D.atk ? 9 : -6;
+      case 'clash': return 0.45 * op.a.reduce((s, y) => s + V(y, c, x), 0) + 0.55 * op.b.reduce((s, y) => s + V(y, c, x), 0); case 'peek': return 2; case 'both': return 1; case 'recyc': return 1; case 'dmgAtk': return 6;
       case 'sin': return 4 * (op.n || 1); case 'dmgSin': return V({ op: 'dmg', n: Math.min(1000, op.n * G.P[o].sin) }); case 'absolve': return -1.5 * Math.min(op.n, G.P[o].sin);
       case 'rot': return op.who === 'mine' ? 3 * mine.filter((m) => m.D.tarot).length : 5; case 'fate': return 4; case 'scry': return 2;
       case 'mel': return 3 * op.n; case 'climax': return V({ op: 'dmg', n: Math.min(1000, op.n * G.P[p].mel.l) }) - G.P[p].mel.l;
@@ -59,7 +62,7 @@ export function botAnswer(G, rnd) {
       if (c.D.sub === 'field' && G.P[p].f?.up) return -1; return 7;
     }
     let v = e.ops.reduce((s, y) => s + V(y, c, x), 0);
-    if (e.lp) v -= e.lp / (G.P[p].lp > 3000 ? 350 : 130); if (e.disc) v -= 5 * e.disc; if (e.banG) v -= e.banG;
+    if (e.lp) v -= e.lp / (G.P[p].lp > 3000 ? 350 : 130); if (e.disc) v -= 5 * e.disc; if (e.banG) v -= e.banG; if (e.bty) v -= 1.2 * e.bty;
     if (e.trib) v -= G.tribs(c, e, p).map(val).sort((a, b) => a - b).slice(0, e.trib).reduce((a, b) => a + Math.max(1, b), 0);
     if (e.self === 'trib') v -= val(c); if (e.self === 'gy') v -= 4; if (e.self === 'disc') v -= 4;
     if (e.noAtk && canHit) v -= pot / 3;

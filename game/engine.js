@@ -2,9 +2,9 @@
 // Trận đấu được lưu dưới dạng (hạt giống + danh sách câu trả lời) và dựng lại bằng cách chạy lại từ đầu,
 // nên engine phải tất định: không dùng Date/Math.random ở đây.
 import { CARDS, DECKLIST } from './index.js';
-import { condText, costText, isPassive, opText, FLAGS } from './dsl.js';
+import { REWARD, condText, costText, isPassive, opText, FLAGS } from './dsl.js';
 
-export const ENGINE = 4; // tăng số này khi sửa luật hoặc lá bài khiến trận cũ không thể dựng lại
+export const ENGINE = 5; // tăng số này khi sửa luật hoặc lá bài khiến trận cũ không thể dựng lại
 export const START_LP = 8000, HAND = 5, HAND_MAX = 6, ATK_CAP = 5000, FX_DMG_CAP = 1000;
 class Over extends Error {}
 const isRef = (s) => s === 'atker' || s === 'summoned' || s === 'last' || s === 'battled';
@@ -31,7 +31,7 @@ export class Duel {
     const c = { u: this.cards.length + 1, id, D: CARDS[id], own, orig: own, ctl: own, z, i: 0 };
     this.fresh(c); c.used = {}; this.cards.push(c); return c;
   }
-  fresh(c) { if (c.oid) { c.id = c.oid; c.D = CARDS[c.id]; c.oid = null; } c.ch = 0; c.ori = 0; c.up = false; c.pos = 'a'; c.ts = 0; c.atks = 0; c.hit = []; c.posCh = 0; c.ctr = 0; c.eq = 0; c.dk = 0; c.mods = []; c.fl = []; c.back = 0; c.endKill = 0; c.dmgT = 0; c.dmgN = 0; c.onceT = 0; }
+  fresh(c) { if (c.oid) { c.id = c.oid; c.D = CARDS[c.id]; c.oid = null; } c.bty = 0; c.ch = 0; c.ori = 0; c.up = false; c.pos = 'a'; c.ts = 0; c.atks = 0; c.hit = []; c.posCh = 0; c.ctr = 0; c.eq = 0; c.dk = 0; c.mods = []; c.fl = []; c.back = 0; c.endKill = 0; c.dmgT = 0; c.dmgN = 0; c.onceT = 0; }
 
   // ---------- vòng chạy ----------
   step(ans) {
@@ -120,6 +120,7 @@ export class Duel {
       case 'eqd': return this.live().some((e) => e.eq === x?.u);
     }
     if (c.lpMax) return P.lp <= c.lpMax;
+    if (c.bty) return this.btySum(p) >= c.bty;
     if (c.sin) return O.sin >= c.sin;
     if (c.mel) return P.mel.l >= c.mel;
     if (c.sched) return this.sched.some((s) => s.p === p);
@@ -152,6 +153,7 @@ export class Duel {
       let n = 1;
       if (e.per) n = this.sel(s.ctl, e.per.side, e.per.z, e.per.f).length;
       if (e.perCtr) n = s.ctr;
+      if (e.perB) n = s.bty;
       if (e.perV) n = e.perV === 'sin' ? this.P[1 - s.ctl].sin : e.perV === 'mel' ? this.P[s.ctl].mel.l : this.sched.filter((y) => y.p === s.ctl).length;
       a += (e.atk || 0) * n; d += (e.def || 0) * n;
     }
@@ -239,14 +241,23 @@ export class Duel {
     if (by.battle && this.has(c, 'nobd')) { this.emit({ t: 'guard', u: c.u }); return false; }
     if (by.battle && this.has(c, 'once') || by.fx && oppFx && this.has(c, 'once')) { if (c.onceT !== this.turn) { c.onceT = this.turn; this.emit({ t: 'guard', u: c.u }); return false; } }
     if (this.has(c, 'cat')) { const live = this.rnd() < 0.5; this.emit({ t: 'coin', h: live, p: c.ctl, cat: c.u }); if (live) { this.emit({ t: 'guard', u: c.u }); return false; } }
-    const p = c.ctl, isM = c.z === 'm'; c.dieT = this.turn; if (isM && by.p !== undefined && by.p !== p) this.P[by.p].stat.kill++;
+    const p = c.ctl, isM = c.z === 'm', bty = isM ? c.bty : 0; c.dieT = this.turn; if (isM && by.p !== undefined && by.p !== p) this.P[by.p].stat.kill++;
     const snap = { p, isM };
     this.emit({ t: 'die', u: c.u });
     const eligible = c.up || by.battle, ch = c.ch, ori = c.ori;
     this.move(c, 'g', { why: 'die' }); if (c.z === 'g' && isM) { c.ch = ch; c.ori = ori; } // hiệu ứng "khi bị phá hủy" tính theo chương / chiều lúc còn trên sân
+    if (bty && by.p !== undefined && by.p !== p) this.pay(by.p, bty, c);
     if (isM) { if (eligible) this.raise('die', c, { p }); this.raise('myDie', c, snap); this.raise('oppDie', c, snap); }
     return true;
   }
+  // ---------- truy nã ----------
+  btySum(p) { return this.mon(p).reduce((s, m) => s + m.bty, 0); }
+  bounty(c, n) { const v = Math.max(0, Math.min(5, c.bty + n)); if (v === c.bty) return; c.bty = v; this.emit({ t: 'bty', u: c.u, n: v }); }
+  /** Lấy n tiền thưởng trên quái của p, ưu tiên quái mang nhiều nhất. */
+  spendB(p, n) { while (n-- > 0) { const m = this.mon(p).sort((a, b) => b.bty - a.bty)[0]; if (!m?.bty) return; this.bounty(m, -1); } }
+  pay(p, n, c) { this.emit({ t: 'paid', p, n, id: c.id }); this.lp(p, REWARD * n, 'heal'); if (n >= 3 && this.P[p].d.length) this.drawN(p, 1); this.raise('paid', null, { p }); }
+  /** Sau khi quái a gây n sát thương chiến đấu: hút máu. */
+  drainLp(a, n) { if (a.z === 'm' && this.has(a, 'drain')) this.lp(a.ctl, Math.ceil(n / 200) * 100, 'heal'); }
   mod(c, m) { c.mods.push(m); const [a, d] = this.stats(c); this.emit({ t: 'stat', u: c.u, a, d, n: m.h ? -1 : (m.a || m.d) }); }
   until(dur) { return dur === 'perm' ? 1e9 : dur === 'next' ? this.turn + 1 : this.turn; }
   flag(c, f, dur) { c.fl.push({ f, u: this.until(dur) }); this.emit({ t: 'flag', u: c.u, f }); }
@@ -271,6 +282,7 @@ export class Duel {
         else if (e.t === 'oppDie') { if (x.p === p || !this.match(card, e.f, true)) return; }
         else if (e.t === 'mySum' || e.t === 'mySS' || e.t === 'myHurt') { if (card.ctl !== p || !this.match(card, e.f, true)) return; }
         else if (e.t === 'oppSum') { if (card.ctl === p || !card.up || !this.match(card, e.f, true)) return; }
+        else if (e.t === 'paid') { if (x.p !== p) return; }
         else if (e.t === 'fired' || e.t === 'chose' || e.t === 'note') { if (x.p !== p) return; }
         else if (['oDraw', 'oIdle', 'oHeal', 'oFind', 'oppSpell'].includes(e.t)) { if (x.p === p) return; }
         else if (e.t === 'oppSS' || e.t === 'oAtk2') { if (card.ctl === p) return; }
@@ -291,6 +303,7 @@ export class Duel {
     if (e.trib) { const T = this.tribs(c, e, p); if (T.length < e.trib) return false; }
     if (e.banG && P.g.filter((x) => x !== c && this.match(x, e.banF || {})).length < e.banG) return false;
     if (e.ctr && c.ctr < e.ctr) return false;
+    if (e.bty && this.btySum(p) < e.bty) return false;
     if (e.mill && P.d.length < e.mill) return false;
     if (e.noAtk && P.attacked === this.turn) return false;
     return true;
@@ -326,6 +339,7 @@ export class Duel {
     const P = this.P[c.ctl];
     if (c.D.story) { c.ch = 1; this.emit({ t: 'chap', u: c.u, n: 1 }); this.raise('chap', c); }
     if (c.D.tarot) { c.ori = P.fate || (this.rnd() < 0.5 ? 1 : 2); P.fate = 0; this.emit({ t: 'ori', u: c.u, n: c.ori }); this.raise('ori', c); }
+    if (c.D.wt) this.bounty(c, c.D.wt);
     this.playNote(c.ctl, c);
   }
   nextCh(c) { if (!this.pageOk(c, 'page')) return; c.ch++; this.emit({ t: 'chap', u: c.u, n: c.ch }); const [a, d] = this.stats(c); this.emit({ t: 'stat', u: c.u, a, d, n: 0 }); this.raise('chap', c); }
@@ -358,7 +372,8 @@ export class Duel {
       case 'ss': return this.room(p) + free > 0 && this.ssPool(o, p, c).length > 0;
       case 'ssSelf': return this.room(p) + free > 0;
       case 'tok': return this.room(p) + free > 0;
-      case 'pump': case 'half': case 'give': {
+      case 'pump': case 'half': case 'give': case 'wanted': {
+        if (o.who === 'eq') return !!c.eq;
         if (isRef(o.who)) return o.who === 'last' || !!this.ref(o.who, x);
         const T = this.whoTargets(o, p, c); if (T) return T.length > 0;
         if (o.who === 'self') return c.z === 'm';
@@ -391,6 +406,10 @@ export class Duel {
       case 'copyS': return this.spellPool(p, c).length > 0;
       case 'sin': return O.sin < 7; case 'dmgSin': return O.sin > 0; case 'absolve': return O.sin > 0;
       case 'scry': return (o.side === 'me' ? P : O).d.length > 0; case 'climax': return P.mel.l > 0;
+      case 'wash': case 'dmgB': return this.btySum(p) > 0;
+      case 'defect': return c.z === 'm' && c.ctl === p && this.room(1 - p) > 0;
+      case 'clash': return P.d.length > 0 && O.d.length > 0; case 'peek': return O.h.length > 0; case 'both': return P.d.length >= o.n && O.d.length >= o.n;
+      case 'recyc': return P.g.filter((y) => y !== c && y.D.kind === 'M').length >= o.n; case 'dmgAtk': return !!this.battle && this.battle.a.z === 'm';
       case 'send': return P.d.some((y) => this.match(y, o.f));
       case 'loot': return O.d.length > 0;
       case 'evo': return o.who === 't' ? this.whoTargets(o, p, c).length > 0 : c.z === 'm' && this.evoPool(c, p, o.n).length > 0;
@@ -522,7 +541,7 @@ export class Duel {
   }
   optional(e) {
     if (e.lp || e.disc || e.trib || e.banG || e.self || e.mill) return true;
-    const auto = { draw: 1, dmg: 1, dmgP: 1, heal: 1, healP: 1, pump: 1, ctr: 1, maslow: 1, omill: 1, odisc: 1, opick: 1, find: 1, half: 1, give: 1, salv: 1, tok: 1, when: 1, ssSelf: 1, extraNS: 1, setST: 1, turnPos: 0, exile: 1, send: 1, horn: 1, loot: 1, flipF: 1, later: 1, page: 1, dil: 1, osac: 1, odc: 1, copyA: 1, copy: 1, forge: 1, sin: 1, dmgSin: 1, rot: 1, fate: 1, scry: 1, mel: 1, hasten: 1, perish: 1, half: 1, swapAD: 1, dest: 0 };
+    const auto = { draw: 1, dmg: 1, dmgP: 1, heal: 1, healP: 1, pump: 1, ctr: 1, maslow: 1, omill: 1, odisc: 1, opick: 1, find: 1, half: 1, give: 1, salv: 1, tok: 1, when: 1, ssSelf: 1, extraNS: 1, setST: 1, turnPos: 0, exile: 1, send: 1, horn: 1, loot: 1, flipF: 1, later: 1, page: 1, dil: 1, osac: 1, odc: 1, copyA: 1, copy: 1, forge: 1, sin: 1, dmgSin: 1, rot: 1, fate: 1, scry: 1, mel: 1, hasten: 1, perish: 1, wanted: 1, wash: 1, dmgB: 1, clash: 1, peek: 1, both: 1, recyc: 0, half: 1, swapAD: 1, dest: 0 };
     return !e.ops.every((o) => auto[o.op]);
   }
   /** Đưa một hiệu ứng lên chuỗi: lật lá, trả giá, chọn mục tiêu. */
@@ -542,6 +561,7 @@ export class Duel {
     if (e.lp) this.lp(p, -e.lp, 'cost');
     if (e.mill) this.millN(p, e.mill);
     if (e.ctr) c.ctr -= e.ctr;
+    if (e.bty) this.spendB(p, e.bty);
     if (e.disc) for (const y of yield* this.pick(p, P.h.filter((h) => h !== c && this.match(h, e.discF || { k: 'any' })), e.disc, e.disc, `Chọn ${e.disc} lá để bỏ`, 'cost', c)) this.move(y, 'g', { why: 'cost' });
     if (e.trib) for (const y of yield* this.pick(p, this.tribs(c, e, p), e.trib, e.trib, `Chọn ${e.trib} quái để hiến tế`, 'cost', c)) this.move(y, 'g', { why: 'trib' });
     if (e.banG) for (const y of yield* this.pick(p, P.g.filter((h) => h !== c && this.match(h, e.banF || {})), e.banG, e.banG, `Chọn ${e.banG} quái trong Mộ để trục xuất`, 'cost', c)) this.move(y, 'x', { why: 'cost' });
@@ -555,7 +575,7 @@ export class Duel {
       if (['dest', 'bounce', 'ban', 'spin', 'turnPos', 'hide', 'silence', 'steal'].includes(o.op) && !isRef(o.side) && o.side !== 'self' && !(o.z === 'h' || o.z === 'd')) {
         T = this.targets({ z: 'm', side: 'opp', ...o }, p, c, L.x);
         if (o.op === 'turnPos' || o.op === 'silence' || o.op === 'hide') T = T.filter((t) => t.up && !(o.op === 'hide' && t.D.sub === 'token'));
-      } else if (['pump', 'half', 'give', 'evo', 'flipF', 'swapAD', 'page', 'restart', 'rot'].includes(o.op)) { T = this.whoTargets(o, p, c); hint = o.who === 't' ? 'buff' : 'kill'; }
+      } else if (['pump', 'half', 'give', 'wanted', 'evo', 'flipF', 'swapAD', 'page', 'restart', 'rot'].includes(o.op)) { T = this.whoTargets(o, p, c); hint = o.who === 't' ? 'buff' : 'kill'; }
       if (T) {
         txt = opText(o); T = T.filter((t) => !L.tg.some((g) => g?.includes(t)) || T.length === 1);
         L.tg[k] = yield* this.pick(p, T, o.n || 1, o.n || 1, 'Chọn mục tiêu: ' + txt, hint, c);
@@ -709,6 +729,21 @@ export class Duel {
       case 'scry': { const D = o.side === 'me' ? P.d : this.P[q].d, top = D.slice(-o.n).reverse(); const T = yield* this.pick(p, top, 0, top.length, o.side === 'me' ? 'Các lá sắp rút của bạn. Chọn lá muốn đưa xuống đáy' : 'Bộ bài đối thủ. Chọn lá muốn đưa xuống đáy', 'scry', c); for (const t of T) { D.splice(D.indexOf(t), 1); D.unshift(t); } this.emit({ t: 'scry', p, side: o.side === 'me' ? p : q }); break; }
       case 'mel': this.playNote(p, c, o.n || 1); break;
       case 'climax': { const l = P.mel.l; P.mel = { n: 0, l: 0 }; this.emit({ t: 'note', p, n: 0, l: 0 }); this.fxDmg(c, q, Math.min(1000, o.n * l)); break; }
+      case 'wanted': for (const t of this.whom(o, L, tg)) this.bounty(t, o.n || 1); break;
+      case 'wash': { let s = 0; for (const m of this.mon(p)) { s += m.bty; this.bounty(m, -5); } if (s) this.lp(p, s * o.n, 'heal'); break; }
+      case 'dmgB': this.fxDmg(c, q, Math.min(1000, o.n * this.btySum(p))); break;
+      case 'defect': if (c.z === 'm' && c.ctl === p && this.room(q)) {
+        const from = { p, z: 'm', i: c.i }; this.detach(c); const i = this.P[q].m.indexOf(null); this.P[q].m[i] = c; c.ctl = q; c.i = i; c.back = 0; c.atks = 0; c.hit = []; c.posCh = 0;
+        this.emit({ t: 'mv', u: c.u, id: c.id, vis: [true, true], from, to: { p: q, z: 'm', i }, up: c.up, pos: c.pos, why: 'steal' }); this.bounty(c, o.n);
+      } break;
+      case 'clash': {
+        const D = [this.P[0].d, this.P[1].d]; if (!D[0].length || !D[1].length) break; const K = D.map((d) => d.pop()), v = K.map((k) => (k.D.kind === 'M' ? k.D.lv : 0)); K.forEach((k, j) => D[j].unshift(k));
+        const win = v[p] > v[q]; this.emit({ t: 'clash', p, ids: K.map((k) => k.id), v, win }); for (const y of win ? o.a : o.b) if (this.can(y, p, c, x)) yield* this.runLate(y, L); break;
+      }
+      case 'peek': { const H = this.P[q].h; if (H.length) yield { p, k: 'sel', n: H.length, min: 0, max: 0, look: 1, prompt: 'Bài trên tay đối thủ', hint: 'good', src: c.id, cards: H.map((y) => this.brief(y)) }; break; }
+      case 'both': if (P.d.length >= o.n && this.P[q].d.length >= o.n) { this.drawN(p, o.n); this.drawN(q, o.n); } break;
+      case 'recyc': for (const t of yield* this.pick(p, P.g.filter((y) => y !== c && y.D.kind === 'M'), o.n, o.n, `Chọn ${o.n} quái trong Mộ để xáo vào bộ bài`, 'good', c)) this.toDeck(t); break;
+      case 'dmgAtk': { const a = this.battle?.a; if (a?.z === 'm') this.fxDmg(c, q, Math.min(1000, this.atk(a))); break; }
       case 'exile': if (c.z === 'g') this.move(c, 'x', { why: 'ban' }); break;
       case 'send': { const T = yield* this.pick(p, P.d.filter((y) => this.match(y, o.f)), 1, 1, 'Chọn lá từ bộ bài để trục xuất', 'bury', c); for (const t of T) this.move(t, 'x', { why: 'ban' }); this.shuffle(P.d); break; }
       case 'horn': if (this.onField(c)) {
@@ -741,13 +776,13 @@ export class Duel {
   *runLate(o, L) {
     let tg = null; const { c, p, x } = L;
     if (['dest', 'bounce', 'ban', 'spin', 'turnPos', 'hide', 'silence', 'steal'].includes(o.op) && !isRef(o.side)) tg = yield* this.pick(p, this.targets({ z: 'm', side: 'opp', ...o }, p, c, x), o.n || 1, o.n || 1, 'Chọn mục tiêu: ' + opText(o), 'kill', c);
-    else if (['pump', 'half', 'give', 'swapAD', 'page', 'restart', 'rot', 'evo', 'flipF'].includes(o.op)) { const T = this.whoTargets(o, p, c); if (T) tg = yield* this.pick(p, T, 1, 1, 'Chọn mục tiêu: ' + opText(o), o.who === 't' ? 'buff' : 'kill', c); }
+    else if (['pump', 'half', 'give', 'wanted', 'swapAD', 'page', 'restart', 'rot', 'evo', 'flipF'].includes(o.op)) { const T = this.whoTargets(o, p, c); if (T) tg = yield* this.pick(p, T, 1, 1, 'Chọn mục tiêu: ' + opText(o), o.who === 't' ? 'buff' : 'kill', c); }
     yield* this.run(o, L, tg);
   }
   whom(o, L, tg) {
     const { c, p, x } = L, f = { ...(o.f || {}), up: 1 };
     switch (o.who) {
-      case 'self': return c.z === 'm' && c.up ? [c] : [];
+      case 'self': return c.z === 'm' && c.up ? [c] : []; case 'eq': return c.eq && this.cards[c.eq - 1].z === 'm' ? [this.cards[c.eq - 1]] : [];
       case 'mine': return this.sel(p, 'me', 'm', f);
       case 'others': return this.sel(p, 'me', 'm', f).filter((y) => y !== c);
       case 'opps': return this.sel(p, 'opp', 'm', f);
@@ -980,7 +1015,7 @@ export class Duel {
       B.t = T[ch]; a.hit.push(B.t ? B.t.u : 0);
     }
     t = B.t;
-    if (!t) { this.emit({ t: 'hitd', a: a.u, d: 0 }); const n = this.atk(a); if (n) { this.lp(q, -n, 'battle', a); this.raise('hurt', a); } yield* this.settle(null); return; }
+    if (!t) { this.emit({ t: 'hitd', a: a.u, d: 0 }); const n = this.atk(a); if (n) { this.lp(q, -n, 'battle', a); this.drainLp(a, n); if (a.D.wt) this.bounty(a, 1); this.raise('hurt', a); } yield* this.settle(null); return; }
     let flipped = false;
     if (!t.up) { this.setPos(t, 'd'); this.emit({ t: 'flip', u: t.u, id: t.id }); this.enter(t); flipped = true; }
     const A = this.atk(a), D = t.pos === 'a' ? this.atk(t) : this.def(t);
@@ -993,7 +1028,10 @@ export class Duel {
       else if (A > 0) { killT = killA = true; }
     } else if (A > D) { killT = true; if (this.has(a, 'pierce') && !nodmg) { this.lp(q, D - A, 'battle', a); this.raise('hurt', a); } }
     else if (A < D && !nodmg) this.lp(p, A - D, 'battle', t);
+    if (!nodmg && A !== D) { const w = A > D ? a : t; if (w === t || t.pos === 'a' || this.has(a, 'pierce')) { if (w === a || t.pos === 'a') this.drainLp(w, Math.abs(A - D)); } }
     const dt = killT && this.destroy(t, { battle: 1, p }), da = killA && this.destroy(a, { battle: 1, p: q });
+    for (const [w, k] of [[a, dt || (A > D && !nodmg && (t.pos === 'a' || this.has(a, 'pierce')))], [t, da]]) if (k && w.z === 'm' && w.D.wt) this.bounty(w, 1); // gây án thì tiền thưởng tăng
+    if (a.z === 'm' && t.z === 'm') { const va = this.has(a, 'venom'), vt = this.has(t, 'venom'); if (va) this.destroy(t, { fx: 1, p }); if (vt) this.destroy(a, { fx: 1, p: q }); }
     if (dt && a.z === 'm') this.raise('kill', a);
     if (da && t.z === 'm') this.raise('kill', t);
     if (flipped) this.pending.unshift(...t.D.fx.map((e, i) => (e.t === 'flip' ? { c: t, i, p: q, x: { card: t }, flip: 1 } : null)).filter(Boolean));

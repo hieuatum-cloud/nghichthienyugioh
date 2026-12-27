@@ -1,6 +1,6 @@
 # Nghịch Thiên
 
-Game đấu bài 2 người trên 2 thiết bị. Luật cổ điển, 826 lá bài, 22 bộ dựng sẵn (mỗi bộ 50 lá và 4 quái Dung hợp).
+Game đấu bài 2 người trên 2 thiết bị. Luật cổ điển, 900 lá bài, 23 bộ dựng sẵn (mỗi bộ 50 lá và 4 quái Dung hợp).
 
 ## Đưa lên Vercel
 

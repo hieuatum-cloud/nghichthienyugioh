@@ -5,8 +5,8 @@ import { botAnswer, lcg } from '../game/bot.js';
 import { makeView } from '../game/view.js';
 const KEYS = SETS.map((s) => s.key);
 
-test('đủ 826 lá, mỗi bộ 50 lá + 4 Dung hợp, lá nào cũng có bộ dùng', () => {
-  assert.equal(Object.values(CARDS).filter((c) => c.sub !== 'token').length, 826);
+test('đủ 900 lá, mỗi bộ 50 lá + 4 Dung hợp, lá nào cũng có bộ dùng', () => {
+  assert.equal(Object.values(CARDS).filter((c) => c.sub !== 'token').length, 900);
   const used = new Set();
   for (const k of KEYS) {
     const d = DECKLIST[k]; assert.equal(d.main.length, 50); assert.equal(d.extra.length, 4);

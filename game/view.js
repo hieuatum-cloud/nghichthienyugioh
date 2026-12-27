@@ -9,7 +9,7 @@ export function makeView(G, me) {
     if (see) o.id = c.id;
     if (c.z === 'm' && see) { [o.a, o.d] = c.up ? G.stats(c) : [c.D.atk, c.D.def]; if (c.up) o.fl = G.flags(c); }
     if (see && !c.up && c.z === 's' && c.ctl === v) { const w = G.over ? '' : G.whyNot(c, v); if (w) o.no = w; o.sq = c.D.kind === 'T' || c.D.sub === 'quick' ? 1 : 0; }
-    if (c.dk) o.dk = 1; if (c.ch && see) o.ch = c.ch; if (c.ori && see) o.ori = c.ori; if ((c.oid || c.cpy) && see) { o.cp = 1; [o.ba, o.bd] = [c.D.atk, c.D.def]; }
+    if (c.dk) o.dk = 1; if (c.ch && see) o.ch = c.ch; if (c.bty && see) o.bt = c.bty; if (c.ori && see) o.ori = c.ori; if ((c.oid || c.cpy) && see) { o.cp = 1; [o.ba, o.bd] = [c.D.atk, c.D.def]; }
     if (c.ctr) o.ct = c.ctr; if (c.eq) o.eq = c.eq;
     return o;
   };
