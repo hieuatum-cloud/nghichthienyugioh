@@ -3,6 +3,7 @@ import { api, ApiError, errText } from './net.js';
 import { Board } from './board.js';
 import { GUIDE } from './text.js';
 import { motion } from './fx.js';
+import { sceneHtml } from './scene.js';
 import { sfx, soundOn, toggleSound, unlock } from './sfx.js';
 
 const $ = (s, r = document) => r.querySelector(s), app = $('#app'), modal = $('#modal');
@@ -15,19 +16,21 @@ addEventListener('pointerdown', unlock, { capture: true }); addEventListener('ke
 // ---------- trang chủ ----------
 function home(code = '') {
   stop(); chatClose(); S = null; board?.destroy(); board = null; document.body.classList.remove('dueling'); history.replaceState(null, '', code ? `/?p=${code}` : '/');
-  const R = Object.entries(store.rooms).sort((a, b) => b[1].at - a[1].at)[0], fan = ['oly', 'kl', 'dv', 'rg', 'tc'].map((k) => deck(k).boss), nm = localStorage.getItem('nt.name') || '';
-  app.innerHTML = `<div class="home"><div class="drum"></div><div><h1 class="logo"><span>Nghịch</span><span>Thiên</span></h1><p class="tag">Rút một lá, đổi cả thiên mệnh.</p>
+  const R = Object.entries(store.rooms).sort((a, b) => b[1].at - a[1].at)[0], HD = pickHero(), HF = [...HD.main.filter((i) => card(i).k === 'M' && card(i).dk === HD.key && !card(i).boss).sort((x, y) => card(y).a - card(x).a).slice(0, 2), ...HD.extra.slice(0, 2)], nm = localStorage.getItem('nt.name') || '';
+  app.innerHTML = `<div class="home" style="--a:${HD.hue[0]};--b:${HD.hue[1]};--k:${HD.hue[2]}"><div class="scn">${sceneHtml(HD.key, 16)}</div><div class="drum"></div><div><h1 class="logo"><span>Nghịch</span><span>Thiên</span></h1><p class="tag">Rút một lá, đổi cả thiên mệnh.</p>
     <form><label><span>Tên của bạn</span><input class="inp" name="n" maxlength="16" autocomplete="nickname" placeholder="Tên của bạn" value="${esc(nm)}"></label>
     ${code ? `<button class="btn gold" data-a="join">Vào phòng ${esc(code)}</button><button type="button" class="btn plain" data-a="back">Về trang chủ</button>` : `<button type="button" class="btn gold" data-a="create">Tạo phòng</button><div class="join"><input class="inp" name="c" maxlength="5" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Nhập mã phòng" aria-label="Mã phòng"><button class="btn" data-a="join">Vào phòng</button></div>`}</form>
     ${R && !code ? `<div class="resume" style="margin-top:12px"><span>Phòng gần nhất: <b>${R[0]}</b></span><button class="btn sm" data-a="resume">Quay lại</button></div>` : ''}
     <div class="links"><button class="link" data-a="cards">Xem ${Object.values(ALL.cards).filter((c) => c.sb !== 'token').length} lá bài</button><button class="link" data-a="guide">Luật chơi</button></div></div>
-    <div class="fan">${fan.map((id, i) => `<div class="fc" style="--i:${i - 2};--n:${i}">${face(id)}</div>`).join('')}</div></div>`;
+    <div class="hero">${HF.map((id, i) => `<div class="fc" style="--i:${[-2, -1, 1, 2][i]};--n:${i}">${face(id)}</div>`).join('')}<button class="bossc" data-a="boss" aria-label="Xem bộ ${esc(HD.name)}">${face(HD.boss)}</button><p class="cap">${esc(HD.name)}</p></div></div>`;
   const f = $('form', app), name = () => { const n = f.n.value.trim(); localStorage.setItem('nt.name', n); return n; };
   const enter = async (fn, b) => { b.disabled = true; try { const r = await fn(); store.save(r.code, r.token); open(r.code, r.token); } catch (e) { toast(errText(e.code)); b.disabled = false; } };
   const join = (b) => { const c = (code || f.c.value).trim().toUpperCase(); if (c.length !== 5) { toast('Mã phòng gồm 5 ký tự.'); f.c?.focus(); return; } const t = store.rooms[c]?.t; if (t) return open(c, t); enter(() => api({ a: 'join', c, n: name() }), b); };
   f.onsubmit = (e) => { e.preventDefault(); if (!code && !f.c.value.trim()) return enter(() => api({ a: 'create', n: name() }), $('[data-a=create]', f)); join($('[data-a=join]', f)); };
-  app.onclick = (e) => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a; if (a === 'join') return; sfx.click(); if (a === 'create') enter(() => api({ a: 'create', n: name() }), b); if (a === 'back') home(); if (a === 'resume') open(R[0], R[1].t); if (a === 'cards') browse(); if (a === 'guide') guide(); };
+  app.onclick = (e) => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a; if (a === 'join') return; sfx.click(); if (a === 'create') enter(() => api({ a: 'create', n: name() }), b); if (a === 'back') home(); if (a === 'resume') open(R[0], R[1].t); if (a === 'cards') browse(); if (a === 'boss') browse(HD.key, HD.boss); if (a === 'guide') guide(); };
 }
+/** Mỗi lần mở trang chủ là một trùm khác, đi hết 28 bộ rồi mới lặp lại. */
+function pickHero() { let L = []; try { L = JSON.parse(localStorage.getItem('nt.hero')) || []; } catch { /* bỏ qua */ } const all = decks(), R = all.filter((d) => !L.includes(d.key)), P = R.length ? R : all.filter((d) => d.key !== L.at(-1)), d = P[Math.floor(Math.random() * P.length)]; localStorage.setItem('nt.hero', JSON.stringify(R.length ? [...L, d.key] : [d.key])); return d; }
 
 // ---------- kết nối phòng ----------
 function stop() { clearTimeout(timer); timer = 0; }
@@ -125,11 +128,11 @@ const isOut = (w, k) => (w.bl || []).some((x) => x[1] === k), banTurn = (w) => (
 function lobbyHead() {
   const w = S.w, box = $('.lhead .who'); if (!box) return; const two = !!w.pl[1], bt = banTurn(w);
   /** Hai ô cấm của một người; ô đang tới lượt thì sáng lên. */
-  const slots = (i) => { if (!w.bans || !two) return ''; const L = (w.bl || []).filter((x) => x[0] === i); if (w.bans === 'all') return `<span class="bn">Đã cấm ${L.length}</span>`; return `<span class="bs">${Array.from({ length: w.bans }, (_, k) => (L[k] ? `<span class="bk x" role="img" aria-label="Đã cấm ${esc(deck(L[k][1]).name)}" title="${esc(deck(L[k][1]).name)}">${pic(deck(L[k][1]).boss)}</span>` : `<span class="bk ${bt === i && k === L.length ? 'now' : ''}"></span>`)).join('')}</span>`; };
+  const slots = (i) => { if (!w.bans || !two) return ''; const L = (w.bl || []).filter((x) => x[0] === i); return `<span class="bs">${Array.from({ length: 2 }, (_, k) => (L[k] ? `<span class="bk x" role="img" aria-label="Đã cấm ${esc(deck(L[k][1]).name)}" title="${esc(deck(L[k][1]).name)}">${pic(deck(L[k][1]).boss)}</span>` : `<span class="bk ${bt === i && k === L.length ? 'now' : ''}"></span>`)).join('')}</span>`; };
   const st = (i) => { const p = w.pl[i]; if (!p) return '<span class="no">Đang chờ người chơi thứ hai</span>'; return `<span class="pw ${bt === i ? 'now' : ''}"><span><b>${esc(p.n)}</b>${i === w.me ? ' (bạn)' : ''} <span class="${p.ready || bt === i ? 'ok' : 'no'}">${!S.on[i] ? 'mất kết nối' : p.ready ? 'sẵn sàng' : w.phase === 'ban' ? (bt === i ? 'đang cấm' : 'chờ tới lượt') : w.phase === 'pick' ? (w.pk === i ? 'đang chọn' : 'nhận bộ còn lại') : w.two ? 'chưa sẵn sàng' : 'đang chọn bài'}</span></span>${slots(i)}</span>`; };
   box.innerHTML = st(w.me) + st(1 - w.me) + (w.games ? `<span>Tỉ số ${w.score[w.me]} : ${w.score[1 - w.me]}</span>` : ''); $('.lhead [data-a=share]').hidden = two; $('.lhead [data-a=chat]').hidden = !two; badge();
-  const cur = w.bans === 'all' ? 'all' : w.bans ? '2' : '0', M = [['0', 'Tắt'], ['2', '2 bộ'], ['all', 'Tới cùng']];
-  $('.lhead .bans').innerHTML = w.me === 0 ? `<span>Cấm</span>${M.map(([v, t]) => `<button data-n="${v}" aria-pressed="${v === cur}">${t}</button>`).join('')}` : `<span>${{ 0: 'Phòng này không cấm bộ', 2: '', all: 'Cấm tới cùng' }[cur]}</span>`;
+  const cur = w.bans === 'six' ? 'six' : w.bans ? '2' : '0', M = [['0', 'Tắt'], ['2', '2 bộ'], ['six', 'Bốc 6']];
+  $('.lhead .bans').innerHTML = w.me === 0 ? `<span>Cấm</span>${M.map(([v, t]) => `<button data-n="${v}" aria-pressed="${v === cur}">${t}</button>`).join('')}` : `<span>${{ 0: 'Phòng này không cấm bộ', 2: '', six: 'Bốc 6 bộ' }[cur]}</span>`;
 }
 /** Báo khi vừa có người cấm, và khi cấm xong thì chuyển sang chọn bộ. */
 function banNews(prev) {
@@ -141,27 +144,28 @@ function banNews(prev) {
 }
 function lobby(prev) {
   const w = S.w, P = w.pl[w.me], ban = w.phase === 'ban', mine = banTurn(w) === w.me, out = (k) => isOut(w, k); banNews(prev);
-  S.look = S.look || P.deck || localStorage.getItem('nt.deck') || 'oly'; if (!deck(S.look)) S.look = 'oly';
+  if (ban && w.pool && !w.pool.includes(S.look)) S.look = w.pool.find((k) => !out(k)); S.look = S.look || P.deck || localStorage.getItem('nt.deck') || 'oly'; if (!deck(S.look)) S.look = 'oly';
   if (!$('.lobby')) {
     modal.innerHTML = ''; app.innerHTML = `<div class="lobby"><header class="lhead"><button class="btn sm plain" data-a="leave">Rời phòng</button><span>Mã phòng <span class="code">${S.code}</span></span><button class="btn sm" data-a="share">Mời bạn</button><button class="btn sm plain" data-a="chat" data-chat="">Chat</button><div class="bans"></div><div class="who"></div></header><div class="lmain"><div class="decks"><button class="dk rand" data-rand><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 4h28a6 6 0 0 1 6 6v28a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6V10a6 6 0 0 1 6-6z"/><g fill="#2a1206"><circle cx="14" cy="14" r="4"/><circle cx="34" cy="14" r="4"/><circle cx="24" cy="24" r="4"/><circle cx="14" cy="34" r="4"/><circle cx="34" cy="34" r="4"/></g></svg><b>Ngẫu nhiên</b></button>${decks().map((d) => `<button class="dk" data-d="${d.key}" style="--a:${d.hue[0]};--k:${d.hue[2]}">${pic(d.boss)}<b>${esc(d.name)}</b></button>`).join('')}</div><section class="dinfo"></section></div></div>`;
     app.onclick = (e) => { const d = e.target.closest('[data-d]'), a = e.target.closest('[data-a]')?.dataset.a, c = e.target.closest('[data-c]'); if (e.target.closest('[data-rand]')) return randomDeck(); const n = e.target.closest('[data-n]'); if (d || a || c || n) sfx.click();
-      if (n && n.getAttribute('aria-pressed') !== 'true') { const v = n.dataset.n, go = () => act({ a: 'bans', n: v === 'all' ? v : +v }).catch(() => {}); if (S.w.bl?.length || S.w.pl.some((p) => p?.ready)) dialog({ 0: 'Tắt cấm bộ? Các bộ đã cấm sẽ được mở lại.', 2: 'Đổi sang mỗi người cấm 2 bộ? Hai người cấm lại từ đầu.', all: 'Đổi sang cấm tới cùng? Hai người lần lượt cấm tới khi chỉ còn 2 bộ.' }[v], [['Giữ nguyên', 'gold'], ['Đồng ý', '', go]]); else go(); }
+      if (n && n.getAttribute('aria-pressed') !== 'true') { const v = n.dataset.n, go = () => act({ a: 'bans', n: v === 'six' ? v : +v }).catch(() => {}); if (S.w.bl?.length || S.w.pl.some((p) => p?.ready)) dialog({ 0: 'Tắt cấm bộ? Các bộ đã cấm sẽ được mở lại.', 2: 'Đổi sang mỗi người cấm 2 bộ? Hai người cấm lại từ đầu.', six: 'Đổi sang bốc 6 bộ? Game bốc ngẫu nhiên 6 bộ, mỗi người cấm 2, hai bộ còn lại vào trận.' }[v], [['Giữ nguyên', 'gold'], ['Đồng ý', '', go]]); else go(); }
       if (d) { if (S.w.pl[S.w.me].ready) return toast('Bấm “Chọn lại” trước khi đổi bộ bài.'); S.look = d.dataset.d; if (S.w.phase === 'ban') S.tgt = banTurn(S.w) === S.w.me && !isOut(S.w, S.look) ? S.look : null; lobby(); } if (c) browse(S.look, c.dataset.c);
       const pk = e.target.closest('[data-pk]'); if (pk) { sfx.click(); pk.disabled = true; act({ a: 'pick', d: pk.dataset.pk }).catch(() => S && $('.lobby') && lobby()); } if (a === 'viewd') browse(e.target.closest('[data-v]').dataset.v); if (a === 'ready2') { e.target.closest('button').disabled = true; act({ a: 'ready', r: 1 }).catch(() => {}); }
       if (a === 'chat') return chatOpen(); if (a === 'leave') home(); if (a === 'share') share(); if (a === 'view') browse(S.look); if (a === 'guide') guide(); if (a === 'ban' && S.tgt) { e.target.closest('button').disabled = true; act({ a: 'ban', d: S.tgt }).catch(() => S && $('.lobby') && lobby()); }
       if (a === 'ready') { const b = e.target.closest('button'); b.disabled = true; localStorage.setItem('nt.deck', S.look); (async () => { if (S.w.pl[S.w.me].deck !== S.look) await act({ a: 'deck', d: S.look }); await act({ a: 'ready', r: 1 }); })().catch(() => {}); } if (a === 'unready') act({ a: 'ready', r: 0 }).catch(() => {}); };
   }
   lobbyHead(); $('.duo')?.remove(); $('.lobby').classList.toggle('duoing', !!w.two); if (w.two) return duo(w);
-  $('.dk.rand').hidden = ban; $('.decks').classList.toggle('wait', ban && !mine); document.querySelectorAll('.dk[data-d]').forEach((b) => { const k = b.dataset.d, x = out(k); b.setAttribute('aria-pressed', ban ? k === (S.tgt || S.look) && (!mine || k === S.tgt) : k === S.look); b.classList.toggle('out', x); b.classList.toggle('aim', ban && mine && k === S.tgt); const i = b.querySelector('i'); if (x && !i) b.insertAdjacentHTML('beforeend', `<i class="${k === S.fresh ? 'new' : ''}">Bị cấm</i>`); else if (!x) i?.remove(); });
+  $('.lobby').classList.toggle('six', !!w.pool && ban);
+  $('.dk.rand').hidden = ban; $('.decks').classList.toggle('wait', ban && !mine); document.querySelectorAll('.dk[data-d]').forEach((b) => { const k = b.dataset.d, x = out(k); b.hidden = ban && !!w.pool && !w.pool.includes(k); if (ban && w.pool) b.style.animationDelay = w.pool.indexOf(k) * 90 + 'ms'; b.setAttribute('aria-pressed', ban ? k === (S.tgt || S.look) && (!mine || k === S.tgt) : k === S.look); b.classList.toggle('out', x); b.classList.toggle('aim', ban && mine && k === S.tgt); const i = b.querySelector('i'); if (x && !i) b.insertAdjacentHTML('beforeend', `<i class="${k === S.fresh ? 'new' : ''}">Bị cấm</i>`); else if (!x) i?.remove(); });
   const d = deck(S.look), I = $('.dinfo'), tops = [d.boss, ...d.extra].slice(0, 5), op = w.pl[1 - w.me], last = (w.bl || []).at(-1); I.style.setProperty('--b', d.hue[1]); I.style.setProperty('--k', d.hue[2]);
   const foot = ban
     ? mine ? (S.tgt ? `<button class="btn red" data-a="ban">Cấm ${esc(d.name)}</button>` : `<p>${last ? `${last[0] === w.me ? 'Bạn' : esc(op.n)} vừa cấm ${esc(deck(last[1]).name)}. ` : ''}Chạm vào một bộ để cấm, cả hai sẽ không dùng được bộ đó.</p>`) : `<p>Đang chờ ${esc(op.n)} cấm. Bạn có thể xem trước các bộ trong lúc chờ.</p>`
     : P.ready ? `<p>${op ? 'Đang chờ đối thủ sẵn sàng.' : 'Gửi đường dẫn mời để có đối thủ.'}</p><button class="btn plain" data-a="unready">Chọn lại</button>`
-      : `${out(S.look) ? '<p>Bộ này đã bị cấm ở ván này. Hãy chọn bộ khác.</p>' : !op && w.bans ? '<p>Khi bạn của bạn vào phòng, hai người lần lượt cấm bộ rồi mới chọn.</p>' : ''}<button class="btn gold" data-a="ready" ${out(S.look) || (!op && w.bans) ? 'disabled' : ''}>Sẵn sàng với bộ này</button>`;
+      : `${out(S.look) ? '<p>Bộ này đã bị cấm ở ván này. Hãy chọn bộ khác.</p>' : !op && w.bans ? `<p>${w.bans === 'six' ? 'Khi bạn của bạn vào phòng, game sẽ bốc ngẫu nhiên 6 bộ để hai người cấm.' : 'Khi bạn của bạn vào phòng, hai người lần lượt cấm bộ rồi mới chọn.'}</p>` : ''}<button class="btn gold" data-a="ready" ${out(S.look) || (!op && w.bans) ? 'disabled' : ''}>Sẵn sàng với bộ này</button>`;
   I.classList.toggle('banning', ban);
-  I.innerHTML = `${ban ? `<p class="step ${mine ? 'on' : ''}"><b>${mine ? 'Tới lượt bạn cấm' : `${esc(op.n)} đang cấm`}</b><span>${w.bans === 'all' ? `Còn ${decks().length - (w.bl || []).length} bộ` : `Lượt ${(w.bl || []).length + 1}/${2 * w.bans}`}</span></p>` : ''}<h2>${esc(d.name)}</h2><p>${esc(d.desc)}</p><dl class="d"><dt>Trùm</dt><dd>${esc(card(d.boss).n)}</dd><dt>Lối chơi</dt><dd>${esc(d.style)}</dd><dt>Độ khó</dt><dd>${DIFF[d.diff]}</dd></dl><div class="mini">${tops.map((id) => `<button data-c="${id}" aria-label="${esc(card(id).n)}">${face(id)}</button>`).join('')}</div><div class="foot">${foot}<button class="btn plain" data-a="view">Xem <span class="n54">đủ 54 </span>lá</button></div>`;
+  I.innerHTML = `${ban ? `<p class="step ${mine ? 'on' : ''}"><b>${mine ? 'Tới lượt bạn cấm' : `${esc(op.n)} đang cấm`}</b><span>Lượt ${(w.bl || []).length + 1}/4</span></p>` : ''}<h2>${esc(d.name)}</h2><p>${esc(d.desc)}</p><dl class="d"><dt>Trùm</dt><dd>${esc(card(d.boss).n)}</dd><dt>Lối chơi</dt><dd>${esc(d.style)}</dd><dt>Độ khó</dt><dd>${DIFF[d.diff]}</dd></dl><div class="mini">${tops.map((id) => `<button data-c="${id}" aria-label="${esc(card(id).n)}">${face(id)}</button>`).join('')}</div><div class="foot">${foot}<button class="btn plain" data-a="view">Xem <span class="n54">đủ 54 </span>lá</button></div>`;
 }
-/** Cấm tới cùng: hai bộ cuối đối đầu. Một người chọn, người kia nhận bộ còn lại. */
+/** Bốc 6: hai bộ cuối đối đầu. Một người chọn, người kia nhận bộ còn lại. */
 function duo(w) {
   const me = w.me, op = w.pl[1 - me], P = w.pl[me], pick = w.phase === 'pick', mine = w.pk === me, own = (k) => (pick ? '' : P.deck === k ? 'Bộ của bạn' : `Bộ của ${esc(op.n)}`);
   const head = pick ? (mine ? 'Bạn được chọn trước' : `${esc(op.n)} đang chọn, bạn nhận bộ còn lại`) : P.ready ? `Đang chờ ${esc(op.n)} sẵn sàng` : 'Hai bộ cuối đã có chủ';

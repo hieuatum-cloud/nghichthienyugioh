@@ -57,6 +57,10 @@ export const MOTIF = {
   staff: '<path d="M0 10h40M0 16h40M0 22h40M0 28h40" stroke-width="1.2"/><ellipse cx="12" cy="27" rx="4.500" ry="3.400" transform="rotate(-20 12 27)"/><path d="M16 26V8l12-3v17" fill="none" stroke-width="2.4"/><ellipse cx="24" cy="23" rx="4.500" ry="3.400" transform="rotate(-20 24 23)"/>',
   scales: '<path d="M20 4v30M12 36h16M6 10h28M6 10l-5 13h10zM34 10l-5 13h10z" fill="none" stroke-width="2.4"/><path d="M1 23a5 5 0 0 0 10 0zM29 23a5 5 0 0 0 10 0z"/>',
   check: '<path d="M0 0h20v20H0zM20 20h20v20H20z" stroke="none" opacity=".55"/>',
+  moon: '<path d="M26 5a16 16 0 1 0 8 24A14 14 0 0 1 26 5z" fill="none" stroke-width="2.6"/><path d="M8 38l3-6 3 6M17 38l3-8 3 8" fill="none" stroke-width="2"/>',
+  eye: '<path d="M2 20c10-14 26-14 36 0-10 14-26 14-36 0z" fill="none" stroke-width="2.6"/><path d="M20 11l7 9-7 9-7-9z" fill="none" stroke-width="2.2"/><circle cx="20" cy="20" r="2.6"/>',
+  fist: '<circle cx="20" cy="20" r="16" fill="none" stroke-width="2.4"/><path d="M20 4a8 8 0 0 1 0 16 8 8 0 0 0 0 16A16 16 0 0 0 20 4z"/><circle cx="20" cy="12" r="2.6"/>',
+  target: '<circle cx="20" cy="20" r="14" fill="none" stroke-width="2"/><circle cx="20" cy="20" r="6" fill="none" stroke-width="2"/><path d="M20 1v11M20 28v11M1 20h11M28 20h11" stroke-width="2.4"/>',
   coin: '<circle cx="20" cy="20" r="14" fill="none" stroke-width="2.4"/><path d="M15 15h10v10H15z" fill="none" stroke-width="2.4"/>',
 };
 // 8 kiểu bố cục nền
@@ -86,6 +90,16 @@ function drawn(id) {
 }
 export const motifSvg = (key, color) => { const s = D.decks.find((d) => d.key === key); return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><g stroke="${color || s.hue[1]}" fill="${color || s.hue[1]}" stroke-linecap="round">${MOTIF[s.motif]}</g></svg>`)}")`; };
 export const iconPath = (n) => I[n];
+const backs = new Map();
+/** Lưng bài riêng của từng bộ: huy hiệu là biểu tượng của trùm, nền là hoa văn của bộ. */
+export function backUrl(key) {
+  const s = D.decks.find((d) => d.key === key); if (!s?.boss) return ''; if (backs.has(key)) return backs.get(key);
+  const [a, b, k] = s.hue, m = MOTIF[s.motif], ic = I[D.cards[s.boss].ic], tri = [[20, 20, 0], [98, 20, 90], [98, 152, 180], [20, 152, 270]].map(([x, y, r]) => `<g transform="translate(${x} ${y}) rotate(${r})"><path d="M-9 9V-4a5 5 0 0 1 5-5H9M-4 6V0a4 4 0 0 1 4-4h6" fill="none" stroke="${b}" stroke-width="1.8"/></g>`).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 118 172"><defs><radialGradient id="g" cy=".5" r=".75"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${k}"/></radialGradient><linearGradient id="o" x2=".6" y2="1"><stop offset="0" stop-color="#fff3c9"/><stop offset=".45" stop-color="${b}"/><stop offset="1" stop-color="#8a5a1c"/></linearGradient><pattern id="p" width="40" height="40" patternUnits="userSpaceOnUse" patternTransform="translate(19 6) scale(.62)"><g stroke="${b}" fill="${b}" stroke-linecap="round">${m}</g></pattern></defs><rect width="118" height="172" fill="${k}"/><rect x="6" y="6" width="106" height="160" rx="4" fill="url(#g)"/><rect x="6" y="6" width="106" height="160" fill="url(#p)" opacity=".26"/><rect x="6" y="6" width="106" height="160" rx="4" fill="none" stroke="url(#o)" stroke-width="2.4"/><rect x="11" y="11" width="96" height="150" rx="2" fill="none" stroke="${b}" stroke-width=".8" opacity=".7"/>${tri}<path d="M59 32l39 54-39 54-39-54z" fill="${k}" stroke="url(#o)" stroke-width="2"/><circle cx="59" cy="86" r="31" fill="url(#g)" stroke="url(#o)" stroke-width="2.6"/><circle cx="59" cy="86" r="27" fill="none" stroke="${b}" stroke-width=".8" opacity=".8"/><g transform="translate(37 64) scale(.0859)"><path d="${ic}" fill="${k}" stroke="${k}" stroke-width="34" stroke-linejoin="round"/><path d="${ic}" fill="url(#o)"/></g></svg>`;
+  const u = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })); backs.set(key, u); return u;
+}
+/** Thẻ lưng bài; key là bộ của người đang cầm lá. */
+export const back = (key, css = '') => { const u = key && backUrl(key); return `<span class="back${u ? ' own' : ''}" style="${u ? `background-image:url(${u});` : ''}${css}"></span>`; };
 export const card = (id) => D.cards[id];
 export const feud = (i) => ({ ...D.feuds[i], label: D.feudFx[D.feuds[i].fx] });
 export const deck = (k) => D.decks.find((d) => d.key === k);
@@ -99,6 +113,6 @@ const cls = (c) => (c.k === 'S' ? 'sp' : c.k === 'T' ? 'tr' : { normal: 'mn', ef
 /** Mặt lá bài thu nhỏ (trên sân, trên tay, trong danh sách). */
 export function face(id) {
   const c = D.cards[id];
-  return `<div class="face ${cls(c)}${c.boss ? ' boss' : ''}"><div class="nm">${esc(c.n)}</div>${pic(id, 'ar')}${c.nt ? `<span class="nt">${NOTES[c.nt]}</span>` : ''}${c.pc ? `<span class="nt pc"><svg viewBox="0 0 512 512" aria-hidden="true"><path d="${I[`chess-${{ P: 'pawn', R: 'rook', B: 'bishop', N: 'knight', Q: 'queen', K: 'king' }[c.pc]}`]}"/></svg></span>` : ''}${c.k === 'M' ? `${stars(c.lv)}<div class="ad"><b>${c.a}</b><i>${c.d}</i></div>` : `<div class="kd">${c.kd}</div>`}</div>`;
+  return `<div class="face ${cls(c)}${c.boss ? ' boss' : ''}"><div class="nm">${esc(c.n)}</div>${pic(id, 'ar')}${c.nt ? `<span class="nt">${NOTES[c.nt]}</span>` : ''}${c.pc ? `<span class="nt pc"><svg viewBox="0 0 512 512" aria-hidden="true"><path d="${I[`chess-${{ P: 'pawn', R: 'rook', B: 'bishop', N: 'knight', Q: 'queen', K: 'king' }[c.pc]}`]}"/></svg></span>` : ''}${c.k === 'M' ? `${stars(c.lv)}<div class="ad"><b>${c.a}</b><i>${c.d}</i></div>` : `<div class="kd">${c.kd}</div>`}${c.boss || c.sb === 'fusion' ? '<i class="foil"></i>' : ''}</div>`;
 }
 export const kindClass = (id) => cls(D.cards[id]);

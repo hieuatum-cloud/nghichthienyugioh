@@ -11,6 +11,7 @@ export function makeView(G, me) {
     if (c.z === 'm' && see) { [o.a, o.d] = c.up ? G.stats(c) : [c.D.atk, c.D.def]; if (c.up) o.fl = G.flags(c); }
     if (see && !c.up && c.z === 's' && c.ctl === v) { const w = G.over ? '' : G.whyNot(c, v); if (w) o.no = w; o.sq = c.D.kind === 'T' || c.D.sub === 'quick' ? 1 : 0; }
     if (c.dk) o.dk = 1; if (c.ch && see) o.ch = c.ch; if (c.bty && see) o.bt = c.bty; if (c.z === 'm' && c.up && c.D.pc === 'P') o.sp = c.stp; if (c.ori && see) o.ori = c.ori; if ((c.oid || c.cpy) && see) { o.cp = 1; [o.ba, o.bd] = [c.D.atk, c.D.def]; }
+    if (c.z === 'm' && c.up) { if (G.vs) o.th = G.th(c); if (c.D.air) o.fu = c.fuel; if (c.bond && G.cards[c.bond - 1].bond === c.u && G.cards[c.bond - 1].z === 'm') o.bd2 = c.bond; if (G.given(c)) o.gv = 1; }
     if (c.ctr) o.ct = c.ctr; if (c.eq) o.eq = c.eq;
     return o;
   };
@@ -24,12 +25,12 @@ export function makeView(G, me) {
   };
   const hideCard = (b) => { const c = G.cards[b.u - 1]; if ((c.z === 'm' || c.z === 's' || c.z === 'f') && !c.up && c.ctl !== me) return { u: b.u, z: b.z, p: b.p }; return b; };
   let req = null;
-  if (G.req) req = G.req.p === me ? { ...G.req, cards: G.req.cards?.map(hideCard) } : { wait: 1, k: G.req.k };
+  if (G.req) req = G.req.p === me ? { ...G.req, cards: G.req.look ? G.req.cards : G.req.cards?.map(hideCard) } : { wait: 1, k: G.req.k };
   const ev = G.ev.slice(-EV_KEEP).map((e) => {
     if (!e.vis) return e;
     const { vis, ...r } = e; if (!vis[me]) delete r.id; return r;
   });
-  return { me, lp0: START_LP, turn: G.turn, tp: G.tp, ph: G.phase, st: G.steps, pl: [side(0), side(1)], chain: G.chain.map((l) => ({ u: l.c.u, id: l.c.id, p: l.p })), req, ev, seq: G.ev.length, over: G.over, aim: G.cols ? [0, 1].map((p) => [0, 1, 2, 3, 4].map((i) => G.mon(1 - p).filter((m) => G.aimed(m).includes(i)).length)) : undefined, sched: G.sched.length ? G.sched.map((s) => ({ p: s.p, id: s.id, n: s.t - G.turn })) : undefined, sum: G.over ? summary(G) : undefined };
+  return { me, lp0: START_LP, turn: G.turn, tp: G.tp, ph: G.phase, st: G.steps, pl: [side(0), side(1)], chain: G.chain.map((l) => ({ u: l.c.u, id: l.c.id, p: l.p })), req, ev, seq: G.ev.length, over: G.over, sky: G.sky ? { ...G.sky } : undefined, aim: G.cols ? [0, 1].map((p) => [0, 1, 2, 3, 4].map((i) => G.mon(1 - p).filter((m) => G.aimed(m).includes(i)).length)) : undefined, sched: G.sched.length ? G.sched.map((s) => ({ p: s.p, id: s.id, n: s.t - G.turn })) : undefined, sum: G.over ? summary(G) : undefined };
 }
 /** Số liệu cho màn tổng kết trận. */
 export function summary(G) {
@@ -44,7 +45,7 @@ export function matchLog(G, me) {
       switch (e.why) {
         case 'draw': if (last?.[0] === 'draw' && last[1] === p) { last[3].n++; if (c) last[3].ids.push(c); } else add('draw', p, 0, { n: 1, ids: c ? [c] : [] }); break;
         case 'set': add('set', p, c, { m: e.to.z === 'm' ? 1 : 0 }); break;
-        case 'find': case 'salv': case 'loot': case 'bury': case 'mill': case 'bounce': case 'ban': case 'disc': case 'steal': case 'back': add(e.why, e.why === 'bounce' || e.why === 'ban' ? f : p, c); break;
+        case 'find': case 'salv': case 'loot': case 'bury': case 'mill': case 'bounce': case 'ban': case 'disc': case 'steal': case 'back': case 'foist': add(e.why, e.why === 'bounce' || e.why === 'ban' ? f : p, c); break;
         case 'cost': add(e.to.z === 'x' ? 'banc' : 'cost', f, c); break;
         case 'trib': add('trib', f, c); break; case 'mat': add('mat', f, c); break;
       }
@@ -58,6 +59,7 @@ export function matchLog(G, me) {
     else if (e.t === 'lp') add('lp', e.p, 0, { n: e.n, lp: e.lp, w: e.why }); else if (e.t === 'feud') add('feud', e.p, 0, { i: e.i });
     else if (e.t === 'clash') add('clash', e.p, 0, { ids: e.ids, v: e.v, win: e.win ? 1 : 0 }); else if (e.t === 'chose') add('chose', e.p, 0, { x: e.x });
     else if (e.t === 'fired' || e.t === 'paid') add(e.t, e.p, e.id, e.n ? { n: e.n } : undefined); else if (e.t === 'sin') add('sin', e.p, 0, { n: e.n });
+    else if (e.t === 'sky') { if (!e.more) add('sky', -1, 0, { n: e.n }); } else if (e.t === 'th') add('th', G.cards[e.u - 1].ctl, see(e.u), { n: e.n }); else if (e.t === 'hang') add('hang', e.p, see(e.u)); else if (e.t === 'brawl') add('brawl', e.p, see(e.a), { b: see(e.b), A: e.A, B: e.B }); else if (e.t === 'bond' && !e.end) add('bond', G.cards[e.a - 1].ctl, see(e.a), { b: see(e.b) });
     else if (e.t === 'dice') add('dice', e.p, 0, { n: e.n }); else if (e.t === 'guess') { id[e.u] = e.id; add('guess', e.p, e.id, { ok: e.ok ? 1 : 0 }); } else if (e.t === 'trade') { id[e.a] = e.ids[0]; id[e.b] = e.ids[1]; add('trade', e.p, e.ids[0], { b: e.ids[1] }); }
     else if (e.t === 'step') { if (e.n > 1) add('step', G.cards[e.u - 1].ctl, see(e.u), { n: e.n }); } else if (e.t === 'promo') add('promo', e.p, 0);
     else if (e.t === 'coin') add('coin', e.p ?? -1, 0, { h: e.h ? 1 : 0, cat: e.cat ? 1 : undefined }); else if (e.t === 'over') add('over', e.w, 0, { why: e.why });

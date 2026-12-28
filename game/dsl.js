@@ -6,7 +6,7 @@ export const DECKS = {
   oly: 'Olympus', tc: 'Thiên Cung', lh: 'Lạc Hồng', bq: 'Bách Quỷ', th: 'Tranh Hùng',
   dv: 'Đại Việt', vm: 'Vương Miện', tt: 'Tâm Trí', pm: 'Phát Minh', mv: 'Đa Vũ Trụ',
   rg: 'Ragnarök', pr: 'Pharaoh', ht: 'Hắc Kỳ', ct: 'Cổ Tích', kl: 'Khủng Long',
-  vl: 'Định Luật', vh: 'Văn Đàn', tg: 'Triết Gia', bt: 'Kiệt Tác', dt: 'Đại Tội', ta: 'Ẩn Chính', nv: 'Nhạc Viện', pt: 'Tội Nhân', cv: 'Bàn Cờ', c: 'Chung',
+  vl: 'Định Luật', vh: 'Văn Đàn', tg: 'Triết Gia', bt: 'Kiệt Tác', dt: 'Đại Tội', ta: 'Ẩn Chính', nv: 'Nhạc Viện', pt: 'Tội Nhân', cv: 'Bàn Cờ', ms: 'Làng Sói', dn: 'Ma Ám', vd: 'Võ Đài', qs: 'Bão Thép', c: 'Chung',
 };
 
 // ---------- Khai báo hiệu ứng ----------
@@ -102,6 +102,17 @@ export const clash = op('clash', ['a', 'b']); export const peek = op('peek', [])
 export const step = op('step', ['who', 'n', 'f']); export const slide = op('slide', ['who', 'f']); export const rice = op('rice', []); export const sacAll = op('sacAll', []); export const lose = op('lose', ['n']);
 // Lá chung đợt ba: xúc xắc, đoán bài, thay tay, đổi tù binh
 export const dice = op('dice', ['a', 'b', 'c']); export const guess = op('guess', ['n']); export const redraw = op('redraw', []); export const trade = op('trade', []);
+// Làng Ma Sói: ngày đêm, treo cổ, tình nhân, soi bài úp
+export const dusk = op('dusk', ['w']); export const hang = op('hang', []); export const bind = op('bind', []); export const spy = op('spy', []);
+export const NI = (...L) => L.map((e) => ({ ...e, sky: 'n' })), DY = (...L) => L.map((e) => ({ ...e, sky: 'd' }));
+// Đồ Vật Bị Nguyền: gửi vật nguyền sang sân đối thủ
+export const haunt = op('haunt', []); export const foist = op('foist', ['from', 'f']); export const grow = op('grow', ['n']);
+// Võ Đài: thế võ khắc nhau, đấu tay đôi
+export const stance = op('stance', []); export const brawl = op('brawl', []); export const lastone = op('lastone', []);
+export const TC = (n, ...L) => L.map((e) => ({ ...e, tc: n }));
+export const TV = ['', 'Cương', 'Nhu', 'Khí']; /** Thế x khắc thế BEAT[x]. */ export const BEAT = [0, 3, 1, 2]; export const VS_BONUS = 500;
+// Bão Thép: nhiên liệu, chỉ điểm
+export const refuel = op('refuel', []); export const MARK = 500, FUEL = 2, GIVEN_MAX = 2;
 export const PIECE = { P: 'Tốt', R: 'Xe', B: 'Tượng', N: 'Mã', Q: 'Hậu', K: 'Vua' };
 export const RICE = [50, 100, 200, 400, 800];
 export const LI = (e) => ({ ...e, face: 'l' });
@@ -151,6 +162,8 @@ export function fText(f = {}) {
   if (f.dn) s += ' đang úp';
   if (f.cu) s += ' đang bị nguyền';
   if (f.st) s += ' cướp được';
+  if (f.gv) return 'vật nguyền bạn đã gửi sang';
+  if (f.mk) s += ' đang bị chỉ điểm';
   if (f.du) s += ' hai mặt';
   if (f.ch) s += ` ở chương ${f.ch}`;
   if (f.aim) s += AIMT(f.aim);
@@ -160,13 +173,14 @@ const AIMT = (n) => (n > 1 ? ' đang bị chiếu' : ' đang bị quân cờ c�
 const own = { me: ' của bạn', opp: ' của đối thủ', any: '' };
 const zoneT = { m: ' trên sân', s: ' trên sân', ms: ' trên sân', g: ' trong Mộ', h: ' trên tay', d: ' trong bộ bài', x: ' đã bị trục xuất' };
 export function selText(side, z, f = {}, n) {
+  if (f.gv) return (n ? n + ' ' : '') + 'vật nguyền bạn đã gửi sang đối thủ';
   if (f.aim) { const { aim, ...g } = f; return selText(side, z, g, n) + AIMT(aim); }
   let ff = f;
   if (!f.k && !f.nm && !f.tk) { if (z === 's') ff = { ...f, k: 'ST' }; if (z === 'ms') ff = { ...f, k: 'any' }; }
   const where = z === 'm' || z === 's' || z === 'ms' ? (side === 'any' ? zoneT[z] : own[side]) : zoneT[z] + own[side];
   return (n ? n + ' ' : '') + fText(ff) + where;
 }
-const FROM = { h: 'từ tay', d: 'từ bộ bài', g: 'từ Mộ', x: 'từ vùng trục xuất', hg: 'từ tay hoặc Mộ', hd: 'từ tay hoặc bộ bài', gd: 'từ Mộ hoặc bộ bài', dg: 'từ bộ bài hoặc Mộ' };
+const FROM = { h: 'từ tay', d: 'từ bộ bài', g: 'từ Mộ', x: 'từ vùng trục xuất', hg: 'từ tay hoặc Mộ', hd: 'từ tay hoặc bộ bài', hdg: 'từ tay, bộ bài hoặc Mộ', gd: 'từ Mộ hoặc bộ bài', dg: 'từ bộ bài hoặc Mộ' };
 const WHO = {
   self: () => 'lá này', eq: () => 'quái được trang bị', mine: (f) => `mọi ${fText(f)} của bạn`, opps: (f) => `mọi ${fText(f)} của đối thủ`,
   all: (f) => `mọi ${fText(f)} trên sân`, others: (f) => `mọi ${fText(f)} khác của bạn`,
@@ -188,11 +202,13 @@ export const FLAGS = {
   all: 'có thể tấn công mọi quái của đối thủ, mỗi con 1 lần', nobd: 'không bị phá hủy trong chiến đấu',
   noed: 'không bị hiệu ứng của đối thủ phá hủy', notgt: 'không thể bị hiệu ứng của đối thủ chọn làm mục tiêu',
   once: 'được bảo vệ khỏi lần phá hủy đầu tiên mỗi lượt', nodmg: 'không khiến bạn mất LP khi chiến đấu',
-  taunt: 'buộc đối thủ phải tấn công nó trước', shy: 'không thể bị tấn công khi bạn còn quái khác',
+  taunt: 'buộc đối thủ phải tấn công nó trước', shy: 'không thể bị tấn công khi bạn còn quái khác đứng chắn',
   noatk: 'không thể tấn công', must: 'phải tấn công nếu có thể', nopos: 'không thể đổi thế',
   free: 'có thể được Triệu hồi thường không cần hiến tế', trib2: 'được tính là 2 vật hiến tế khi Triệu hồi thường',
   rite: 'có thể một mình thay toàn bộ vật hiến tế cho Nghi lễ', wild: 'có thể thay thế 1 nguyên liệu Dung hợp bất kỳ',
   chk: 'bị chiếu (không thể tấn công và đổi thế)',
+  stuck: 'không thể bị hiến tế hay dùng làm nguyên liệu', mark: 'bị chỉ điểm (quái “Bão Thép” giao chiến với nó được tăng 500 CÔNG/THỦ)',
+  aa: 'bắn được máy bay đang bay', fly: 'đang bay', dive: 'đang lặn', land: 'đang hạ cánh (không thể tấn công)',
   sil: 'bị vô hiệu hiệu ứng', curse: 'bị nguyền (mất 300 CÔNG mỗi đầu lượt của chủ nó)',
   cat: 'ở trạng thái vừa sống vừa chết (sắp bị phá hủy thì tung đồng xu, ngửa là sống)',
   drain: 'hút máu (bạn hồi LP bằng một nửa sát thương chiến đấu nó gây ra)', venom: 'tẩm độc (quái nào giao chiến với nó mà còn sống thì bị phá hủy)',
@@ -301,6 +317,19 @@ Object.assign(OPT, {
   redraw: () => 'xáo cả tay vào bộ bài và rút lại bấy nhiêu lá',
   trade: () => 'đổi hẳn 1 quái của bạn lấy 1 quái của đối thủ',
 });
+Object.assign(OPT, {
+  dusk: (o) => ({ n: 'trời tối thành đêm', d: 'trời sáng thành ngày', x: 'đổi ngày thành đêm hoặc đêm thành ngày' }[o.w] + ', kéo dài đến hết lượt kế tiếp'),
+  hang: () => 'biểu quyết treo cổ: bạn đề cử 2 quái của đối thủ (chỉ có 1 thì đề cử 1), đối thủ chọn 1 trong số đó để phá hủy',
+  bind: () => 'se duyên 1 quái của bạn với 1 quái của đối thủ: một trong hai bị phá hủy thì con kia cũng bị phá hủy',
+  spy: () => 'xem mọi lá úp trên sân đối thủ',
+  haunt: () => 'gửi lá này sang sân đối thủ ở Thế Thủ',
+  foist: (o) => `gửi 1 ${fText(o.f)} ${FROM[o.from]} sang sân đối thủ ở Thế Thủ`,
+  grow: (o) => `đặt 1 dấu ấn lên lá này, rồi bạn mất ${o.n} LP cho mỗi dấu ấn trên nó (tối đa 1000)`,
+  stance: () => 'đổi thế võ của lá này',
+  brawl: () => 'chọn 1 quái của bạn và 1 quái ngửa của đối thủ để đấu tay đôi: so CÔNG (tính cả khắc thế), quái thấp hơn bị phá hủy, không ai mất LP',
+  lastone: () => 'mỗi người tự chọn 1 quái của mình để giữ lại, phá hủy mọi quái khác trên sân',
+  refuel: () => 'đổ đầy nhiên liệu cho mọi quái tộc Không Quân của bạn',
+});
 export const opText = (o) => OPT[o.op](o);
 
 export function condText(c) {
@@ -312,6 +341,7 @@ export function condText(c) {
   if (c === 'duo') return 'bạn có cả quái “DC” và “Marvel” trên sân';
   if (c === 'alone') return 'đây là quái duy nhất của bạn';
   if (c === 'few') return 'trên sân có từ 3 quái trở xuống, tính cả hai bên';
+  if (c === 'tri') return 'bạn có đủ quái tộc Lục Quân, Hải Quân và Không Quân trên sân';
   if (c === 'eqd') return 'lá này đang được trang bị';
   if (c.lpMax) return `LP của bạn từ ${c.lpMax} trở xuống`;
   if (c.bty) return `quái của bạn mang tổng cộng từ ${c.bty} tiền thưởng trở lên`;
@@ -321,6 +351,7 @@ export function condText(c) {
   if (c.ch3) return 'bạn có quái đang ở chương 3';
   if (c.tgt) return `mục tiêu là quái ${fText(c.tgt).replace(/^quái /, '')}`;
   if (c.ctr) return `tháp đã đủ ${c.ctr} tầng`;
+  if (c.have?.[2]?.gv) return 'đối thủ đang giữ vật nguyền bạn gửi sang';
   if (c.have) { const [s, z, f, n = 1] = c.have; return s === 'opp' ? `đối thủ có từ ${n} ${selText('any', z, f)} trở lên` : n > 1 ? `bạn có từ ${n} ${selText('any', z, f)} trở lên` : `bạn có ${selText('any', z, f)}`; }
   throw new Error('cond ' + JSON.stringify(c));
 }
@@ -362,6 +393,7 @@ const TRG = {
   myDie: (e) => `Khi ${fText(e.f)} khác của bạn bị phá hủy`, oppDie: (e) => `Khi ${fText(e.f)} của đối thủ bị phá hủy`,
   mySpell: () => 'Khi bạn kích hoạt Phép', myTrap: () => 'Khi bạn kích hoạt Bẫy', oppAtk: () => 'Khi đối thủ tuyên bố tấn công',
   myHurt: (e) => `Khi ${fText(e.f)} của bạn gây sát thương chiến đấu cho đối thủ`,
+  night: () => 'Khi đêm xuống', day: () => 'Khi trời sáng',
   oppPos: () => 'Khi quái của đối thủ bị đổi thế bởi hiệu ứng', hit: () => 'Khi bạn mất LP',
 };
 const WIN = {
@@ -370,7 +402,7 @@ const WIN = {
   free: () => '', hurtw: () => 'Khi bạn nhận sát thương chiến đấu',
 };
 export const isPassive = (e) => e.t === 'aura' || e.t === 'flag';
-export function fxText(e, d) { return (e.face ? (e.face === 'd' ? 'Mặt tối ▸ ' : 'Mặt sáng ▸ ') : '') + (e.ch ? `Chương ${e.ch} ▸ ` : '') + (e.ori ? (e.ori === 1 ? 'Xuôi ▸ ' : 'Ngược ▸ ') : '') + fxText0(e, d); }
+export function fxText(e, d) { return (e.face ? (e.face === 'd' ? 'Mặt tối ▸ ' : 'Mặt sáng ▸ ') : '') + (e.ch ? `Chương ${e.ch} ▸ ` : '') + (e.ori ? (e.ori === 1 ? 'Xuôi ▸ ' : 'Ngược ▸ ') : '') + (e.sky ? (e.sky === 'n' ? 'Ban đêm ▸ ' : 'Ban ngày ▸ ') : '') + (e.tc ? `Thế ${TV[e.tc]} ▸ ` : '') + fxText0(e, d); }
 function fxText0(e, d) {
   const cond = e.if ? condText(e.if) : '';
   if (e.t === 'aura') {
@@ -411,6 +443,9 @@ const PCT = {
   Q: `Quân Hậu: ngắm cột đối diện và 2 cột chéo. Cột đối diện không có quái thì được tấn công trực tiếp, quái ở 2 cột chéo giảm ${BISHOP} CÔNG.`,
   K: 'Quân Vua.',
 };
+/** Thế võ tự nhiên theo chỉ số gốc. */
+export const natural = (d) => (d.atk >= d.def + 500 ? 1 : d.def >= d.atk ? 2 : 3);
+const SKY = (d) => d.fx.some((e) => e.sky || e.t === 'night' || e.t === 'day' || JSON.stringify(e.ops || []).includes('"dusk"'));
 export function cardText(d) {
   const out = [];
   if (d.mats) out.push('Nguyên liệu: ' + d.mats.map((m) => (m.nm ? `“${m.nm}”` : `1 ${fText(m)}`)).join(' + ') + (d.contact ? '. Có thể triệu hồi từ Extra Deck bằng cách đưa nguyên liệu trên sân của bạn xuống Mộ, không cần lá Dung hợp' : '') + '.');
@@ -426,5 +461,11 @@ export function cardText(d) {
   if (d.sub === 'equip') out.push(`Trang bị cho 1 ${fText(d.eqF || {})} của bạn.`);
   out.map = {}; // chỉ số hiệu ứng → dòng chữ
   d.fx.forEach((e, i) => { const t = fxText(e, d); if (e.ops ? e.ops.length || costText(e) : t !== '.') { out.map[i] = out.length; out.push(t); } });
+  // giải thích luật riêng để sau cùng, hiệu ứng của chính lá đọc trước
+  if (SKY(d)) out.push('Ngày và đêm: trận bắt đầu lúc ban ngày, cứ 2 lượt lại đổi.');
+  if (d.vs) out.push(`Võ Sư: ra sân ở thế ${TV[natural(d)]}. Cương khắc Khí, Khí khắc Nhu, Nhu khắc Cương: khi giao chiến, bên khắc thế được tăng ${VS_BONUS} CÔNG/THỦ. Quái không phải Võ Sư có thế cố định: CÔNG gốc hơn THỦ gốc từ 500 là Cương, THỦ gốc bằng hoặc hơn CÔNG là Nhu, còn lại là Khí.`);
+  if (d.air) out.push(`Máy bay: mang ${FUEL} nhiên liệu, mỗi đầu lượt của bạn tốn 1. Đang bay thì chỉ quái hệ Phong, Không Quân hoặc phòng không đánh tới, nhưng cũng không chắn đòn cho bạn. Hết nhiên liệu thì hạ cánh 1 lượt, không thể tấn công, đầu lượt sau của bạn lại đầy.`);
+  if (d.dive) out.push('Tàu ngầm: khi đang lặn thì không bị tấn công, không bị hiệu ứng của đối thủ chọn làm mục tiêu, nhưng cũng không chắn đòn cho bạn. Tấn công xong thì nổi lên đến đầu lượt sau của bạn.');
+  if (d.cur) out.push(`Vật nguyền: chữ “bạn” dưới đây là người đang giữ lá này trên sân. Ở sân đối thủ thì không chắn được đòn tấn công trực tiếp. Mỗi người chỉ bị gửi tối đa ${GIVEN_MAX} vật nguyền cùng lúc.`);
   return out;
 }

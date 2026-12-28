@@ -1,8 +1,9 @@
 // Máy tự đấu, chỉ dùng để kiểm thử và cân bằng các bộ bài (không có trong game).
+import { BEAT } from './dsl.js';
 export function botAnswer(G, rnd) {
   const q = G.req, p = q.p, o = 1 - p;
   const mv = (c) => (c.z === 'm' ? (c.up ? G.atk(c) : 1200) : c.D.atk || 0);
-  const val = (c) => (c.D.kind === 'M' ? mv(c) / 100 + (c.D.sub === 'token' ? -4 : c.D.fx.length ? 4 : 0) : 10);
+  const val = (c) => (G.given(c) ? -8 : c.D.kind === 'M' ? mv(c) / 100 + (c.D.sub === 'token' ? -4 : c.D.fx.length ? 4 : 0) : 10);
   const opps = G.mon(o), mine = G.mon(p);
   const oMax = Math.max(0, ...opps.filter((c) => c.up && c.pos === 'a').map(mv));
   const best = (L, f) => Math.max(0, ...L.map(f));
@@ -62,6 +63,13 @@ export function botAnswer(G, rnd) {
       case 'rice': return 3; case 'lose': return -op.n / 130; case 'sacAll': return -mine.filter((m) => m.D.deck === 'cv' && m.D.pc !== 'K').reduce((s, m) => s + val(m), 0);
       case 'dice': { const f = (L) => L.reduce((s, y) => s + V(y, c, x), 0); return (2 * f(op.a) + 3 * f(op.b) + f(op.c)) / 6; } case 'guess': return 4 * op.n; case 'redraw': return G.P[p].h.length < 3 ? 0 : -1;
       case 'trade': { const T = opps.filter((t) => !G.has(t, 'notgt')); return T.length && mine.length ? best(T, val) - Math.min(...mine.map(val)) : 0; }
+      case 'dusk': { if (!G.sky) return 0; const n = op.w === 'x' ? 1 - G.sky.n : op.w === 'n' ? 1 : 0, w = mine.filter((m) => m.D.race === 'Ma Sói').length, d = mine.filter((m) => m.D.race === 'Dân Làng').length; return n === G.sky.n ? 0.5 : (n ? w * 4 - d * 2 : d * 2 - w * 4) + 1; }
+      case 'hang': { const L = opps.filter((t) => !G.has(t, 'notgt')).map(val).sort((a, b) => b - a); return L[Math.min(1, L.length - 1)] || 0; }
+      case 'bind': return best(opps, val) / 3; case 'spy': return 2;
+      case 'haunt': return 8; case 'foist': return 10; case 'grow': return -3; case 'stance': { const f = (t) => opps.filter((y) => y.up && BEAT[t] === G.th(y)).length - opps.filter((y) => y.up && BEAT[G.th(y)] === t).length; return Math.max(...[1, 2, 3].map(f)) > f(G.th(c)) ? 4 : 0; }
+      case 'brawl': { let v = 0; for (const a of mine) for (const b of opps) if (a.up && b.up && !G.has(b, 'notgt')) { const [x1, y1] = G.edge(a, b); if (G.atk(a) + x1 > G.atk(b) + y1) v = Math.max(v, val(b)); } return v; }
+      case 'lastone': return opps.reduce((s, t) => s + val(t), 0) - best(opps, val) - mine.reduce((s, t) => s + val(t), 0) + best(mine, val);
+      case 'refuel': return mine.filter((m) => m.D.air && !m.fuel).length * 7 + 1;
       case 'extraNS': return G.P[p].h.some((h) => h.D.kind === 'M' && h.D.lv <= 4) ? 4 : -4;
       case 'lock': return opps.length ? 5 + oMax / 400 : 0; case 'silence': return 3; case 'noAtk': return canHit ? -pot / 3 : 0;
       case 'when': return G.cond(op.c, p, c) ? op.a.reduce((s, y) => s + V(y, c, x), 0) : 0;
@@ -96,6 +104,7 @@ export function botAnswer(G, rnd) {
     if (q.yes) { const c = G.cards[q.su - 1]; return [fxVal(c, q.fx, { card: c }) > 0 ? 0 : 1]; }
     if (q.re) { const a = G.cards[q.su - 1]; const [k, b] = argmax(q.re, (u) => (u ? mv(a) - (G.cards[u - 1].pos === 'a' ? mv(G.cards[u - 1]) : G.def(G.cards[u - 1])) : 9999)); return [b > 0 ? k : q.n - 1]; }
     if (q.opts[0] === 'Quái' && q.opts[2] === 'Bẫy') return [0];
+    if (q.th) { const [k] = argmax(q.th, (t) => opps.filter((y) => y.up && BEAT[t] === G.th(y)).length - opps.filter((y) => y.up && BEAT[G.th(y)] === t).length); return [k]; }
     if (q.dl && G.dl) { const f = (L) => L.reduce((s, y) => s + (y.op === 'draw' ? 8 * y.n : y.op === 'dmg' ? y.n / 110 + (G.P[p].lp <= y.n ? 200 : 0) : y.op === 'heal' ? y.n / 220 : y.op === 'osac' ? (mine.length ? Math.min(...mine.map(val)) : 0) * y.n : y.op === 'odc' ? 6 * Math.min(y.n, G.P[p].h.length) : y.op === 'dest' ? (y.z === 's' ? 9 * Math.min(y.n, G.sel(p, 'me', 's', {}).length) : best(mine, val)) : 7), 0); return [f(G.dl.o.a) <= f(G.dl.o.b) ? 0 : 1]; }
     return [Math.floor(rnd() * q.n)];
   }
@@ -108,7 +117,7 @@ export function botAnswer(G, rnd) {
     const [k, b] = argmax(q.atks, (a) => {
       const A = G.cards[a.a - 1], v = mv(A); if (!a.d && !a.t) return v / 50 + (G.P[o].lp <= v ? 1000 : 0);
       const T = G.cards[a.t - 1]; if (!T.up) return v >= 1500 ? 6 : v >= 1000 && mv(A) > 0 ? 0.5 : -2;
-      const D = T.pos === 'a' ? G.atk(T) : G.def(T);
+      const D = (T.pos === 'a' ? G.atk(T) : G.def(T)) + (a.y || 0) - (a.x || 0); if (G.given(T)) return -10;
       return v > D ? 8 + val(T) - v / 400 + (T.pos === 'a' ? (v - D) / 100 : 0) : v === D && T.pos === 'a' ? (val(T) - val(A)) : -10;
     });
     return [b > 0 || !q.stop ? k : q.n - 1];
@@ -121,7 +130,7 @@ export function botAnswer(G, rnd) {
       case 'end': return 0;
       case 'battle': return 1.2;
       case 'act': { const v = fxVal(c, a.i, {}); return v > 2 ? Math.max(0.3, v + 3 + nb) : -5; }
-      case 'ns': { if (a.tr) { const T = mine.map((m) => mv(m)).sort((x, y) => x - y).slice(0, a.tr).reduce((s, y) => s + y, 0); return (c.D.atk - T * 0.7) / 100; } if (c.D.fx.some((e) => e.t === 'flip')) return 1; if (c.D.atk < oMax && c.D.def > c.D.atk && !c.D.fx.some((e) => e.t === 'sum' || e.t === 'nsum')) return 1; return 5 + c.D.atk / 300 + (c.D.fx.some((e) => e.t === 'sum' || e.t === 'nsum') ? 3 : 0) + nb; }
+      case 'ns': { if (c.D.cur) return -4; if (a.tr) { const T = mine.map((m) => mv(m)).sort((x, y) => x - y).slice(0, a.tr).reduce((s, y) => s + y, 0); return (c.D.atk - T * 0.7) / 100; } if (c.D.fx.some((e) => e.t === 'flip')) return 1; if (c.D.atk < oMax && c.D.def > c.D.atk && !c.D.fx.some((e) => e.t === 'sum' || e.t === 'nsum')) return 1; return 5 + c.D.atk / 300 + (c.D.fx.some((e) => e.t === 'sum' || e.t === 'nsum') ? 3 : 0) + nb; }
       case 'set': return a.tr ? -5 : c.D.fx.some((e) => e.t === 'flip') ? 7 : c.D.atk < oMax ? 4 + c.D.def / 1000 : 0.5;
       case 'sst': return c.D.kind === 'T' ? 4 : c.D.sub === 'quick' && G.phase === 'm2' ? 1 : -5;
       case 'pos': { const at = G.atk(c); if (c.pos === 'd') return at >= 1000 && at > oMax ? 5 : -5; return at < oMax && G.def(c) > at || (at < 1000 && opps.length) ? (G.phase === 'm2' || !G.attackers(p).includes(c) ? 3 : -1) : -5; }

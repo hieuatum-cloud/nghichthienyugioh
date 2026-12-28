@@ -1,6 +1,6 @@
 // Cơ chế riêng của 7 bộ mới và lá hỗ trợ theo hệ.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Duel } from '../game/engine.js'; import fs from 'node:fs'; import { CARDS, nameToId, publicCards } from '../game/index.js'; import { makeView, matchLog, summary } from '../game/view.js';
+import { Duel } from '../game/engine.js'; import fs from 'node:fs'; import { CARDS, nameToId, publicCards } from '../game/index.js'; import { botAnswer, lcg } from '../game/bot.js'; import { makeView, matchLog, summary } from '../game/view.js';
 const auto = (q, pick) => pick?.(q) ?? (q.k === 'sel' ? [...Array(Math.max(q.min, Math.min(1, q.max))).keys()] : q.k === 'chain' ? [] : [0]);
 function arena(a, b = 'tc') { // lượt 3 của người 0, sân và tay trống
   const g = new Duel({ decks: [a, b], seed: 7, first: 0 });
@@ -83,8 +83,8 @@ test('lá chung mới: hút máu, tẩm độc, đọ bài, soi tay, luân hồi
 });
 test('chỉ 3 lá chung có mặt ở mọi bộ', async () => { const { DECKLIST } = await import('../game/index.js'); const D = Object.values(DECKLIST), all = D[0].main.filter((i) => i[0] === 'c' && /^c\d/.test(i) && D.every((d) => d.main.includes(i))); assert.equal(new Set(all).size, 3); });
 
-test('Oan gia ngõ hẹp: đủ 41 cặp, gặp ở hai phía đối diện mới diễn, đúng hiệu ứng, mỗi cặp 1 lần mỗi trận', () => {
-  const F = publicCards().feuds; assert.equal(F.length, 41); assert.equal(new Set(F.map((f) => f.a + f.b)).size, 41); for (const f of F) { assert.notEqual(f.a, f.b); assert.ok(f.qa && f.qb && f.why); }
+test('Oan gia ngõ hẹp: đủ 47 cặp, gặp ở hai phía đối diện mới diễn, đúng hiệu ứng, mỗi cặp 1 lần mỗi trận', () => {
+  const F = publicCards().feuds; assert.equal(F.length, 47); assert.equal(new Set(F.map((f) => f.a + f.b)).size, 47); for (const f of F) { assert.notEqual(f.a, f.b); assert.ok(f.qa && f.qb && f.why); }
   const run = (g) => { const it = g.settle(null); let r = it.next(), n = 0; while (!r.done && n++ < 50) r = it.next(auto(r.value)); };
   F.forEach((f, i) => { for (const p of [0, 1]) { // người nói trước đứng ở phía nào cũng được
     const g = arena('oly'), a = g.put(p, CARDS[f.a].name), b = g.put(1 - p, CARDS[f.b].name), v = [g.atk(a), g.atk(b)], lp = g.P.map((P) => P.lp), h = g.P.map((P) => P.h.length); g.feud();
@@ -164,3 +164,108 @@ test('cái giá khi triệu hồi là bắt buộc: Hiệp Sĩ Gãy Kiếm phả
 test('câu chữ của thế lưỡng nan khớp số thật, không lệch khi chỉnh số', () => {
   let n = 0; for (const c of Object.values(CARDS)) for (const e of c.fx) for (const o of e.ops || []) if (o.op === 'dil') for (const [L, t] of [[o.a, o.ta], [o.b, o.tb]]) for (const y of L) if (y.op === 'heal' || y.op === 'dmg') { n++; assert.ok(t.includes(`${y.op === 'heal' ? 'hồi' : 'Mất'} ${y.n} LP`), `${c.name}: ${t}`); } assert.ok(n > 8);
 });
+
+// ---------- cơ chế của 4 bộ mới: ngày đêm, treo cổ, se duyên, vật nguyền, thế võ, máy bay, tàu ngầm, chỉ điểm ----------
+{
+/** Tìm mã lá theo tên đầy đủ hoặc phần trước dấu phẩy. */
+const nameToId = (n) => { const c = Object.values(CARDS).find((x) => x.name === n) || Object.values(CARDS).find((x) => x.name.split(',')[0] === n); assert.ok(c, 'không có lá ' + n); return c.id; };
+const auto = (q, pick) => pick?.(q) ?? (q.k === 'sel' ? [...Array(Math.max(q.min, Math.min(1, q.max))).keys()] : q.k === 'chain' ? [] : [0]);
+function arena(a, b = 'tc') { // lượt 3 của người 0, sân và tay trống
+  const g = new Duel({ decks: [a, b], seed: 7, first: 0 });
+  g.all = (pick) => { let n = 0; while (!g.over && g.req && g.req.k !== 'idle' && g.req.k !== 'battle' && n++ < 80) assert.ok(g.answer(g.req.p, auto(g.req, pick)), JSON.stringify(g.req).slice(0, 200)); };
+  g.has1 = (k, c, i) => g.req?.acts?.some((x) => x.k === k && (!c || x.u === c.u) && (i === undefined || x.i === i));
+  g.do = (k, c, i, pick) => { const n = g.req.acts.findIndex((x) => x.k === k && (!c || x.u === c.u) && (i === undefined || x.i === i)); assert.ok(n >= 0, `không có hành động ${k} ${c?.D.name || ''}`); assert.ok(g.answer(g.req.p, [n])); g.all(pick); };
+  g.hit = (a, t, pick) => { const n = g.req.atks.findIndex((x) => x.a === a.u && x.t === (t?.u || 0)); assert.ok(n >= 0, `không đánh được ${t?.D.name || 'trực tiếp'}`); assert.ok(g.answer(g.req.p, [n])); g.all(pick); };
+  g.aims2 = (a, t) => g.req.k === 'battle' && g.req.atks.some((x) => x.a === a.u && x.t === (t?.u || 0));
+  g.pass = (pick) => { if (g.req.k === 'battle') { g.answer(g.req.p, [g.req.n - 1]); g.all(pick); } g.do('end', null, undefined, pick); };
+  g.all(); g.pass(); g.pass(); assert.equal(g.turn, 3);
+  for (const P of g.P) { P.h.length = 0; P.m.fill(null); P.s.fill(null); P.f = null; }
+  g.put = (p, name, z = 'm', o = {}) => { const c = g.mk(nameToId(name), p, 'none'); if (z === 'h' || z === 'g' || z === 'd') { g.P[p][z].push(c); c.z = z; c.up = z === 'g'; } else { const q = o.on ?? p; c.ctl = q; const i = g.P[q][z].indexOf(null); g.P[q][z][i] = c; c.i = i; c.z = z; c.up = o.up ?? true; c.pos = o.pos || 'a'; c.ts = 1; if (z === 'm' && c.up) g.enter(c); g.pending.length = 0; } return c; };
+  g.go = () => { g.it = (function* () { g.setPhase('m1'); for (;;) { const r = yield* g.idle(true); if (r === 'battle') { g.setPhase('bp'); yield* g.battlePhase(); g.setPhase('m2'); yield* g.idle(false); } break; } g.setPhase('end'); g.raise('end'); yield* g.settle({ t: 'end', p: g.tp }); for (const c of g.allField()) { c.mods = c.mods.filter((m) => m.u > g.turn); c.fl = c.fl.filter((f) => f.u > g.turn); } for (;;) { g.tp = 1 - g.tp; yield* g.doTurn(); } })(); g.step(); g.all(); };
+  return g;
+}
+const idx = (c, t, op) => c.D.fx.findIndex((e) => e.t === t && (!op || e.ops.some((o) => o.op === op)));
+
+test('ngày đêm: 2 lượt đổi một lần, trận không có Ma Sói thì không có trời', () => {
+  assert.equal(new Duel({ decks: ['oly', 'tc'], seed: 1 }).sky, null);
+  const g = new Duel({ decks: ['oly', 'ms'], seed: 3 }), r = lcg(5), S = {}; let n = 0; while (!g.over && g.turn < 9 && n++ < 3000) { S[g.turn] ??= []; if (g.req.k === 'idle') S[g.turn].push(g.sky.n); const L = g.req; g.answer(L.p, L.k === 'idle' ? [L.n - 1] : L.k === 'chain' ? [] : L.k === 'battle' ? [L.n - 1] : botAnswer(g, r)); }
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8].map((t) => S[t][0]), [0, 0, 1, 1, 0, 0, 1, 1]);
+});
+test('Ma Sói chỉ mạnh ban đêm; Trăng Tròn kéo đêm đến hết lượt sau; Đêm Nay Ai Chết? chạy cả hai chiều', () => {
+  const g = arena('ms'); g.setSky(0); const w = g.put(0, 'Ma Sói Đầu Đàn'), v = g.put(0, 'Sói Đội Lốt Cừu'), s = g.put(0, 'Trăng Tròn', 'h'); g.put(0, 'Đêm Nay Ai Chết?', 's'); g.pending.length = 0; g.go(); const lp = g.P[1].lp;
+  assert.equal(g.atk(w), 2700); assert.equal(g.has(v, 'shy'), true); assert.equal(g.has(w, 'all'), false);
+  g.do('act', s); assert.equal(g.sky.n, 1); assert.equal(g.atk(w), 2700 + 300 + 500); assert.equal(g.atk(v), 1700 + 500 + 300 + 500); assert.equal(g.has(v, 'shy'), false); assert.equal(g.has(w, 'all'), true); assert.equal(g.P[1].lp, lp - 500);
+  const t = g.turn, me = g.P[0].lp; g.pass(); assert.equal(g.turn, t + 1); assert.equal(g.sky.n, 1, 'lượt kế tiếp vẫn là đêm'); g.pass(); assert.equal(g.sky.n, 0, 'rồi trời sáng'); assert.equal(g.P[0].lp, me + 700); assert.equal(g.atk(w), 2700);
+});
+test('treo cổ: mình đề cử 2, đối thủ chọn 1; chỉ có 1 quái thì chết luôn; ban đêm Trưởng Làng không bỏ phiếu được', () => {
+  const g = arena('ms'); g.setSky(0); const h = g.put(0, 'Trưởng Làng'), a = g.put(1, 'Zeus'), b = g.put(1, 'Ares'), c = g.put(1, 'Hera'); g.go(); let who = [];
+  g.do('act', h, idx(h, 'ign', 'hang'), (q) => { who.push(q.p); return q.p === 0 ? [q.cards.findIndex((x) => x.u === a.u), q.cards.findIndex((x) => x.u === b.u)] : [q.cards.findIndex((x) => x.u === b.u)]; });
+  assert.deepEqual(who, [0, 1]); assert.equal(b.z, 'g'); assert.equal(a.z, 'm'); assert.equal(c.z, 'm');
+  const g2 = arena('ms'); g2.setSky(0); const s = g2.put(0, 'Biểu Quyết Treo Cổ', 'h'), z = g2.put(1, 'Zeus'); g2.go(); g2.do('act', s); assert.equal(z.z, 'g'); assert.equal(g2.P[0].lp, 12000 - 700);
+  const g3 = arena('ms'); g3.setSky(1); const t = g3.put(0, 'Trưởng Làng'); g3.put(1, 'Zeus'); g3.go(); assert.equal(g3.has1('act', t), false);
+});
+test('se duyên: một bên bị phá hủy thì bên kia chết theo, kể cả quái miễn phá hủy; về tay thì hết duyên', () => {
+  for (const back of [0, 1]) { const g = arena('ms'), c = g.put(0, 'Bán Sói'), t = g.put(1, 'Zeus'), o = g.put(1, 'Hera'); c.bond = t.u; t.bond = c.u; g.flag(t, 'noed', 'perm'); g.flag(t, 'nobd', 'perm'); if (back) { g.move(c, 'h'); assert.equal(t.z, 'm'); g.destroy(o, {}); assert.equal(t.z, 'm'); } else { g.destroy(c, { fx: 1, p: 1 }); assert.equal(t.z, 'g'); assert.equal(o.z, 'm'); assert.equal(c.bond, 0); } }
+  const g = arena('ms'), c = g.put(0, 'Thần Tình Yêu Cupid', 'h'), t = g.put(1, 'Zeus'); g.go(); g.do('ns', c); assert.equal(c.bond, t.u); assert.equal(t.bond, c.u); const v = makeView(g, 1); assert.equal(v.pl[1].m[t.i].bd2, c.u); assert.ok(matchLog(g, 0).some((x) => x[0] === 'bond'));
+});
+test('soi bài úp: chỉ người dùng thấy, đối thủ không thấy, lá vẫn úp', () => {
+  const g = arena('ms'), t = g.put(0, 'Tiên Tri'); const x = g.put(1, 'Hố Bẫy Không Đáy', 's', { up: false }); g.go(); const n = g.req.acts.findIndex((a) => a.u === t.u && a.k === 'act'); g.answer(0, [n]); for (let k = 0; k < 9 && !g.req.look; k++) g.answer(g.req.p, []); assert.ok(g.req.look);
+  assert.equal(makeView(g, 0).req.cards[0].id, x.id); assert.equal(makeView(g, 1).req.cards, undefined); assert.equal(x.up, false); g.answer(0, []); assert.equal(makeView(g, 0).pl[1].s[x.i].id, undefined, 'xem xong thì lại không thấy nữa');
+});
+test('vật nguyền: gửi sang sân đối thủ, hại người giữ, tối đa 2, không chắn đòn trực tiếp, không hiến tế được', () => {
+  const g = arena('dn'), r = g.put(0, 'Búp Bê Robert', 'h'), b = g.put(0, 'Ghế Tử Thần Busby', 'h'), o = g.put(0, 'Bình Cổ Basano', 'h'), k = g.put(0, 'Tên Trộm Mộ Xui Xẻo'), hand = () => g.P[0].h.length; g.go();
+  const n0 = hand(); g.do('act', r, idx(r, 'hand')); assert.equal(r.ctl, 1); assert.equal(r.own, 0); assert.equal(r.z, 'm'); assert.equal(r.pos, 'd'); assert.equal(hand(), n0, 'gửi đi thì rút bù 1 lá');
+  g.do('act', b, idx(b, 'hand')); assert.equal(g.givenN(1), 2); assert.equal(g.has1('act', o), false, 'không gửi được món thứ ba'); assert.equal(g.has(r, 'stuck'), true); assert.equal(g.has(r, 'noatk'), true);
+  g.do('battle'); assert.ok(g.aims2(k, null), 'vật nguyền không chắn đòn'); assert.ok(g.aims2(k, r), 'vẫn đánh vào vật nguyền được'); const lp = g.P[1].lp; g.hit(k, null); assert.equal(g.P[1].lp, lp - 1800);
+  const l2 = g.P[1].lp; g.pass(); assert.equal(g.tp, 1); assert.equal(g.P[1].lp, l2 - 500, 'Robert hút LP đầu lượt người giữ'); const big = g.put(1, 'Zeus', 'h'), sm = g.put(1, 'Hồng Hài Nhi', 'h'); g.go(); assert.equal(g.has1('ns', big), false, 'không hiến tế vật nguyền');
+  const l3 = g.P[1].lp; g.do('ns', sm); assert.equal(g.P[1].lp, l3 - 500, 'Busby hại khi triệu hồi'); const l4 = g.P[1].lp; g.do('act', r, idx(r, 'ign')); assert.equal(g.P[1].lp, l4 - 800); assert.equal(r.z, 'g'); assert.ok(g.P[0].g.includes(r), 'về Mộ của chủ cũ');
+});
+test('vật nguyền: hiệu ứng hại không được phép bỏ qua; Porsche bị phá thì người giữ mất LP; giữ nguyên quyền thu hồi', () => {
+  const g = arena('dn'), t = g.put(0, 'Tranh Cậu Bé Khóc', 'm', { on: 1, pos: 'd' }), p = g.put(0, 'Chiếc Porsche Little Bastard', 'm', { on: 1, pos: 'd' }), s = g.put(0, 'Thu Hồi Tang Vật', 'h'); g.go(); const lp = g.P[1].lp, asked = [];
+  g.destroy(p, { fx: 1, p: 0 }); g.it = (function* () { yield* g.settle(null); yield* g.idle(true); })(); g.step(); g.all((q) => { asked.push(q.k); }); assert.equal(g.P[1].lp, lp - 1000); assert.equal(asked.includes('opt'), false);
+  const h = g.P[0].h.length; g.do('act', s); assert.equal(t.z, 'h'); assert.ok(g.P[0].h.includes(t)); assert.equal(g.P[0].h.length, h + 1); const d = arena('dn'), x = d.put(0, 'Tranh Cậu Bé Khóc', 'm', { on: 1, pos: 'd' }); d.go(); const n = d.P[1].d.length; d.pass((q) => (q.k === 'opt' && q.p === 1 ? assert.fail('đã hỏi người giữ') : undefined)); assert.equal(d.P[1].d.length, n - 1 - 3); assert.equal(x.ctl, 1);
+});
+test('thế võ: Cương khắc Khí khắc Nhu khắc Cương, thắng thế được +500; đổi thế 1 lần mỗi lượt', () => {
+  const g = arena('vd'), a = g.put(0, 'Tomoe Gozen'), t = g.put(1, 'Nữ Oa Vá Trời'); assert.equal(g.th(a), 1); t.D = { ...t.D, atk: 2000, def: 1700 }; assert.equal(g.th(t), 3); assert.deepEqual(g.edge(a, t), [500, 0]); t.D = { ...t.D, atk: 2000, def: 2500 }; assert.deepEqual(g.edge(a, t), [0, 500]);
+  g.go(); g.do('act', a, idx(a, 'ign', 'stance'), (q) => (q.th ? [q.th.indexOf(3)] : undefined)); assert.equal(g.th(a), 3); assert.deepEqual(g.edge(a, t), [500, 0], 'Khí khắc Nhu'); assert.equal(g.has1('act', a), false); assert.equal(makeView(g, 1).pl[0].m[a.i].th, 3);
+  g.do('battle'); const w = g.req.atks.find((x) => x.a === a.u && x.t === t.u); assert.equal(w.x, 500); t.pos = 'a'; const lp = g.P[1].lp; g.hit(a, t); assert.equal(t.z, 'g'); assert.equal(g.P[1].lp, lp - (1900 + 500 - 2000));
+  const o = arena('oly', 'tc'), x = o.put(0, 'Zeus'), y = o.put(1, 'Na Tra'); assert.deepEqual(o.edge(x, y), [0, 0]); assert.equal(makeView(o, 0).pl[0].m[0].th, undefined);
+});
+test('hiệu ứng theo thế: Trương Tam Phong thế Nhu mới không bị phá hủy trong chiến đấu', () => {
+  const g = arena('vd'), z = g.put(0, 'Trương Tam Phong'); assert.equal(g.th(z), 2); assert.equal(g.has(z, 'nobd'), true); z.th = 1; assert.equal(g.has(z, 'nobd'), false); const d = g.put(0, 'Bồ Đề Đạt Ma'); g.go(); assert.equal(g.has1('act', d, idx(d, 'ign', 'heal')), false, 'ra sân ở thế Nhu'); d.th = 3; g.go(); assert.ok(g.has1('act', d, idx(d, 'ign', 'heal')));
+});
+test('đấu tay đôi: kẻ yếu chết, không ai mất LP; quyết chiến: mỗi bên giữ 1 quái', () => {
+  const g = arena('vd'), a = g.put(0, 'Milo Xứ Croton'), t = g.put(1, 'Hồng Hài Nhi'), s = g.put(0, 'Thách Đấu Tay Đôi', 'h'); g.go(); g.do('act', s); assert.equal(t.z, 'g'); assert.equal(a.z, 'm'); assert.equal(g.P[1].lp, 12000); assert.equal(g.P[0].lp, 12000);
+  const h = arena('vd'), m = [h.put(0, 'Milo Xứ Croton'), h.put(0, 'Diệp Vấn')], n = [h.put(1, 'Na Tra'), h.put(1, 'Nữ Oa Vá Trời'), h.put(1, 'Hằng Nga Cung Trăng')], q = h.put(0, 'Quyết Chiến Trên Đỉnh Núi', 'h'); h.P[0].lp = 5000; h.go(); h.do('act', q); assert.equal(h.mon(0).length, 1); assert.equal(h.mon(1).length, 1); assert.equal(h.P[0].lp, 6000); assert.ok(m && n);
+});
+test('máy bay: bay 2 lượt của mình rồi hạ cánh 1 lượt; đang bay chỉ hệ Phong, máy bay và phòng không đánh tới; không chắn đòn', () => {
+  const g = arena('qs'), f = g.put(0, 'MiG-21', 'h'), e = g.put(1, 'Ngưu Ma Vương'), w = g.put(1, 'Tề Thiên Đại Thánh'); g.go(); g.do('ns', f); assert.equal(f.fuel, 2); assert.equal(g.flying(f), true); assert.equal(g.reach(e, f), false); assert.equal(g.reach(w, f), true, 'hệ Phong đánh tới'); assert.equal(makeView(g, 1).pl[0].m[f.i].fu, 2);
+  g.pass(); g.do('battle'); assert.ok(g.aims2(e, null), 'chỉ có máy bay thì đánh thẳng được'); assert.equal(g.aims2(e, f), false); assert.equal(g.aims2(w, f), true); g.pass(); assert.equal(f.fuel, 1); g.pass(); g.pass(); assert.equal(f.fuel, 0); assert.equal(g.flying(f), false); assert.equal(g.has(f, 'noatk'), true); assert.equal(g.reach(e, f), true); assert.deepEqual(g.flags(f).includes('land'), true); g.pass(); g.pass(); assert.equal(f.fuel, 2); assert.equal(g.has(f, 'noatk'), false);
+  const s = g.put(1, 'Hồng Hài Nhi'); g.flag(s, 'aa', 'perm'); assert.equal(g.reach(s, f), true); g.flag(f, 'sil', 'turn'); assert.equal(g.flying(f), false, 'bị vô hiệu thì rơi');
+});
+test('tàu ngầm: đang lặn thì không đánh, không chọn làm mục tiêu được; bắn xong nổi lên, đầu lượt sau lặn lại', () => {
+  const g = arena('qs'), k = g.put(0, 'Tàu Ngầm Kilo'), t = g.put(1, 'Hồng Hài Nhi'), e = g.put(1, 'Ngưu Ma Vương'); g.go(); assert.equal(g.has(k, 'notgt'), true); assert.equal(g.reach(e, k), false); g.do('battle'); g.hit(k, t); assert.equal(k.dv, 0); assert.equal(g.has(k, 'notgt'), false); g.pass(); g.do('battle'); assert.equal(g.aims2(e, k), true); assert.equal(g.aims2(e, null), false); g.pass(); assert.equal(k.dv, 1);
+  g.destroy(k, { fx: 1, p: 1 }); assert.equal(k.z, 'g', 'hiệu ứng phá tất cả vẫn trúng');
+});
+test('chỉ điểm: Bão Thép giao chiến với quái bị đánh dấu được +500, hết hạn thì thôi', () => {
+  const g = arena('qs'), s = g.put(0, 'Xạ Thủ Bắn Tỉa'), l = g.put(0, 'Xe Tăng Leopard 2'), t = g.put(1, 'Ngưu Ma Vương'); g.go(); assert.deepEqual(g.edge(l, t), [0, 0]); g.do('act', s, idx(s, 'ign')); assert.equal(g.has(t, 'mark'), true); assert.deepEqual(g.edge(l, t), [500, 0]); assert.deepEqual(g.edge(t, l), [0, 500]); const a = g.put(0, 'Tên Lửa Tomahawk', 'h'); g.go(); const h = g.P[0].h.length; g.do('act', a); assert.equal(t.z, 'g'); assert.equal(g.P[0].h.length, h, 'trúng mục tiêu bị chỉ điểm thì rút 1');
+  const u = g.put(1, 'Zeus'); g.flag(u, 'mark', 'next'); g.pass(); g.pass(); assert.equal(g.has(u, 'mark'), false);
+});
+test('ba quân chủng: cần đủ Lục, Hải, Không; tàu sân bay phóng máy bay thật sự biết bay', () => {
+  const g = arena('qs'), c = g.put(0, 'Tàu Sân Bay Nimitz'), s = g.put(0, 'Hiệp Đồng Ba Quân Chủng', 'h'); g.go(); assert.equal(g.has1('act', s), false); g.do('act', c, idx(c, 'ign', 'tok')); const h = g.mon(0).find((m) => m.D.sub === 'token'); assert.equal(h.fuel, 2); assert.equal(g.flying(h), true); assert.equal(g.atk(h), 2100); g.put(0, 'Xe Tăng Leopard 2'); g.go(); assert.ok(g.has1('act', s)); const n = g.P[0].h.length; g.do('act', s); assert.equal(g.P[0].h.length, n + 1);
+});
+test('bản sao mang theo luật riêng của lá gốc; bản chép tay thì không', () => {
+  const g = arena('bt', 'qs'), f = g.put(1, 'MiG-21'), c = g.put(0, 'Vincent van Gogh'); g.go(); const L = { c, p: 0, x: {}, tg: [] }; const run = (o) => { g.it = (function* () { yield* g.run(o, L); yield* g.idle(true); })(); g.step(); g.all(); };
+  run({ op: 'copy', side: 'opp' }); assert.equal(c.D.name, 'MiG-21'); assert.equal(g.flying(c), true); assert.equal(g.has(c, 'noatk'), false); run({ op: 'forge', side: 'opp' }); const t = g.mon(0).find((m) => m.cpy); assert.equal(g.has(t, 'noatk'), false); assert.equal(g.flying(t), false); assert.ok(f);
+});
+test('mọi hiệu ứng của 136 lá mới đều chạy được, không lỗi, ở nhiều thế trận', () => {
+  const N = Object.values(CARDS).filter((c) => ['ms', 'dn', 'vd', 'qs'].includes(c.deck) && c.sub !== 'token'); let ran = 0; const dead = [];
+  for (const d of N) for (let i = 0; i < d.fx.length; i++) { const e = d.fx[i]; if (!e.ops) continue; let ok = 0;
+    for (const sky of [0, 1]) for (const th of [1, 3]) { const g = arena(d.deck, 'tc'), r = lcg(i + 9); if (g.sky) g.setSky(sky); for (const n of ['Na Tra', 'Nữ Oa Vá Trời', 'Hồng Hài Nhi']) g.put(1, n); g.put(1, 'Hố Bẫy Không Đáy', 's', { up: false }); g.put(1, 'Zeus', 'h');
+      const S = CARDS[Object.keys(CARDS).find((k) => CARDS[k].deck === d.deck && CARDS[k].kind === 'M' && CARDS[k].lv === 4)].name; g.put(0, S); g.put(0, S, 'g'); g.put(0, S, 'h'); if (d.deck === 'dn') { g.put(0, 'Búp Bê Robert', 'm', { on: 1 }); g.put(0, 'Búp Bê Okiku', 'g'); } if (d.deck === 'qs') { g.put(0, 'MiG-21'); g.put(0, 'Tàu Ngầm Kilo'); g.flag(g.mon(1)[0], 'mark', 'next'); } g.P[0].lp = 9000;
+      const c = g.put(0, d.name, d.kind === 'M' ? (e.t === 'hand' ? 'h' : e.t === 'grave' || e.t === 'die' ? 'g' : 'm') : 's'); if (c.D.vs) c.th = th; if (d.sub === 'equip') c.eq = g.mon(0)[0].u; if (c.D.fx.some((q) => q.ctr)) c.ctr = 2; const L = { c, p: 0, i, e, x: { card: g.mon(1)[0], last: undefined }, tg: [] }; g.battle = { a: g.mon(1)[0], t: null, neg: false }; if (!g.faceOk(c, e)) continue;
+      g.it = (function* () { for (const o of e.ops) if (g.can(o, 0, c, L.x)) { yield* g.runLate(o, L); ok = 1; } g.battle = null; yield* g.settle(null); yield* g.idle(true); })(); g.step(); let n = 0; while (!g.over && g.req && g.req.k !== 'idle' && n++ < 60) { assert.ok(g.answer(g.req.p, botAnswer(g, r)), d.name); makeView(g, 0); makeView(g, 1); } assert.ok(n < 60, d.name + ' kẹt'); for (const p of [0, 1]) for (const m of g.mon(p)) assert.equal(g.P[p].m[m.i], m); }
+    if (ok) ran++; else dead.push(d.name + ' #' + i); }
+  assert.ok(ran > 170, 'đã chạy ' + ran); assert.deepEqual(dead.filter((x) => !/Bị Cáo|Ai Chạm|Thân Kinh|Phá Sóng/.test(x)), []);
+});
+}

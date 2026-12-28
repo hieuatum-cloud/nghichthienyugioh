@@ -217,5 +217,11 @@ export const RIVALS = [
   ['Faust Ký Khế Ước', 'Niccolò Paganini', 'tl', 'Ngươi ký với hắn bao nhiêu?', 'Người ta đồn thôi. Tôi chỉ tập nhiều.', 'Lời đồn bán linh hồn cho quỷ'],
   ['Thần Tự Do Trên Chiến Lũy', 'Jeanne d\'Arc', 'hn', 'Tiến lên!', 'Câu đó là của tôi mà.', 'Hai biểu tượng nước Pháp'],
   ['Khổng Tử', 'Tần Thủy Hoàng', 'sb', 'Ngươi đốt sách của ta.', 'Vẫn còn sót à?', 'Đốt sách chôn nho'],
+  ['Cô Bé Quàng Khăn Đỏ', 'Sói Đội Lốt Cừu', 'ac', 'Lần này cháu nhận ra ngay.', 'Bộ lông này không êm à?', 'Cô bé và con sói giả dạng'],
+  ['Aphrodite, Nữ Thần Sắc Đẹp', 'Thần Tình Yêu Cupid', 'hn', 'Con lại bắn linh tinh rồi.', 'Tại mẹ dạy con mà.', 'Hai mẹ con thần tình yêu'],
+  ['Anubis, Kẻ Phán Xét Linh Hồn', 'Quan Tài Công Chúa Amen-Ra', 'sb', 'Ai cho ngươi rời khỏi lăng mộ?', 'Người ta mang ta đi mà.', 'Chiếc quan tài bị đánh cắp'],
+  ['Milo Xứ Croton', 'Bầy Sói Hoang', 'sa', 'Tay ta kẹt trong thân cây rồi!', 'Gâu.', 'Lực sĩ bị bầy sói ăn thịt'],
+  ['Victor Lustig', 'Viên Kim Cương Hope', 'sa', 'Ngài mua kim cương không? Hàng thật.', 'Ngươi chắc muốn cầm ta chứ?', 'Kẻ lừa đảo gặp món đồ nguyền'],
+  ['Xe Tăng Của Da Vinci', 'Xe Tăng T-90', 'dd', 'Ta vẽ ra trước ngươi năm trăm năm.', 'Bản vẽ của cụ bị ngược bánh răng.', 'Hai chiếc xe tăng cách năm thế kỷ'],
   ['Trang Tử Hóa Bướm', 'Con Mèo Của Schrödinger', 'tl', 'Ta là người mơ thành bướm hay bướm mơ thành người?', 'Cả hai, cho đến khi mở hộp.', 'Hai câu đố về tồn tại'],
 ];

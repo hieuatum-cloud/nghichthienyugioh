@@ -25,4 +25,22 @@ export const COMMON = {
   nv: { ...base, 'Bạch Tuộc Biển Sâu': 1, 'Cua Hoàng Đế': 1, 'Thủy Triều Bất Tận': 1, 'Tiếng Gọi Của Nước': 1, 'Thủy Diệt Hỏa': 1, 'Vệ Sĩ Trung Thành': 1, 'Gỡ Bẫy': 1, 'Hợp Nhất Từ Tàn Tro': 1, 'Cá Chép Vượt Vũ Môn': 1, 'Trao Đổi Sinh Mệnh': 1, 'Gọi Hồn': 1, 'Người Tuyết Himalaya': 1, 'Cá Mập Đói': 1, 'Lột Xác': 1, 'Phù Thủy Gương': 1, 'Nữ Y Tá Chiến Trường': 1 },
   pt: { ...base, 'Thợ Săn Tiền Thưởng': 1, 'Hiệp Khách Lang Thang': 1, 'Bóng Tối Lan Tràn': 1, 'Tiếng Gọi Của Bóng Tối': 1, 'Ám Diệt Quang': 1, 'Treo Thưởng Đầu Người': 1, 'Mưa Thiên Thạch': 1, 'Thiên Mệnh Khước Từ': 1, 'Tận Thế Giáng Lâm': 1, 'Cửa Sập Dưới Chân': 1, 'Áo Choàng Hút Máu': 1, 'Hố Bẫy Không Đáy': 1, 'Vùng Trọng Lực': 1, 'Cháy Nhà Ra Mặt Chuột': 1, 'Lục Lọi Kho Báu': 1, 'Vật Tế Thần': 1 },
   cv: { ...base, 'Người Gác Cổng Thiên Mệnh': 1, 'Vệ Sĩ Trung Thành': 1, 'Hào Quang Bất Diệt': 1, 'Tiếng Gọi Của Ánh Sáng': 1, 'Quang Diệt Ám': 1, 'Hố Bẫy Không Đáy': 1, 'Gọi Hồn': 1, 'Hai Con Đường': 1, 'Trao Đổi Sinh Mệnh': 1, 'Hiệp Sĩ Gãy Kiếm': 1, 'Cô Bé Chặn Cổng': 1, 'Người Đá Ngàn Năm': 1, 'Cửa Sập Dưới Chân': 1, 'Dây Xích Trói Buộc': 1, 'Kẻ Phá Khiên': 1, 'Phản Lực': 1 },
+  ms: { ...base, 'Bầy Sói Hoang': 1, 'Bóng Tối Lan Tràn': 1, 'Tiếng Gọi Của Bóng Tối': 1, 'Ám Diệt Quang': 1, 'Kẻ Phá Khiên': 1, 'Hiệp Khách Lang Thang': 1, 'Hố Bẫy Không Đáy': 1, 'Dây Xích Trói Buộc': 1, 'Vuốt Cuồng Thú': 1, 'Gọi Hồn': 1, 'Trao Đổi Sinh Mệnh': 1, 'Kẻ Trộm Bóng Đêm': 1, 'Người Thắp Đèn Phố Cổ': 1, 'Ma Cà Rồng Lữ Khách': 1, 'Lột Xác': 1, 'Phản Lực': 1 },
+  dn: { ...base, 'Kẻ Đào Mộ': 1, 'Phù Thủy Gương': 1, 'Bóng Tối Lan Tràn': 1, 'Tiếng Gọi Của Bóng Tối': 1, 'Ám Diệt Quang': 1, 'Hiệp Khách Lang Thang': 1, 'Kẻ Phá Khiên': 1, 'Bóng Ma Trong Mộ': 1, 'Kỵ Sĩ Không Đầu': 1, 'Hố Bẫy Không Đáy': 1, 'Dây Xích Trói Buộc': 1, 'Trao Đổi Sinh Mệnh': 1, 'Người Đá Ngàn Năm': 1, 'Dao Tẩm Độc': 1, 'Vệ Sĩ Trung Thành': 1, 'Lục Lọi Kho Báu': 1 },
+  vd: { ...base, 'Hiệp Khách Lang Thang': 1, 'Võ Sĩ Cô Độc': 1, 'Ngọn Lửa Vĩnh Cửu': 1, 'Tiếng Gọi Của Lửa': 1, 'Hỏa Diệt Phong': 1, 'Kẻ Phá Khiên': 1, 'Hiệp Sĩ Gãy Kiếm': 1, 'Thanh Gươm Lang Bạt': 1, 'Áo Giáp Kiên Cường': 1, 'Bộc Phá Sức Mạnh': 1, 'Hố Bẫy Không Đáy': 1, 'Gọi Hồn': 1, 'Trao Đổi Sinh Mệnh': 1, 'Vệ Sĩ Trung Thành': 1, 'Phản Lực': 1, 'Ngọn Cờ Khởi Nghĩa': 1 },
+  qs: { ...base, 'Kẻ Phá Khiên': 1, 'Đất Mẹ Che Chở': 1, 'Tiếng Gọi Của Đất': 1, 'Thổ Diệt Thủy': 1, 'Gió Lành Muôn Phương': 1, 'Vệ Sĩ Trung Thành': 1, 'Hiệp Khách Lang Thang': 1, 'Nữ Y Tá Chiến Trường': 1, 'Triệu Gọi Vệ Binh': 1, 'Hố Bẫy Không Đáy': 1, 'Phục Binh Bốn Phía': 1, 'Trao Đổi Sinh Mệnh': 1, 'Bộc Phá Sức Mạnh': 1, 'Gỡ Bẫy': 1, 'Mưa Thiên Thạch': 1, 'Khiên Ánh Sáng': 1 },
+};
+
+// ---------- kiểu đánh của từng quái ----------
+/** s chém, t đâm, a tên, c cào cắn, h nện, k quyền cước, g súng, n đại bác, r tên lửa, b sét, f lửa, w nước, i băng, v gió, m phép, d bóng tối, o âm thanh. */
+export const STRIKE_NAME = { s: 'Chém', t: 'Đâm thương', a: 'Bắn tên', c: 'Cào, cắn', h: 'Nện, húc', k: 'Quyền cước', g: 'Súng', n: 'Đại bác', r: 'Tên lửa', b: 'Sét, điện', f: 'Lửa', w: 'Nước', i: 'Băng', v: 'Gió', m: 'Phép', d: 'Bóng tối', o: 'Âm thanh' };
+/** Mỗi bộ: chuỗi theo thứ tự quái trong bộ, chuỗi cho 4 quái Dung hợp, rồi quái phụ. */
+export const STRIKE = {
+  oly: ['bwdtsmaavmhmcvht', 'bffs'], tc: ['httmamhhmwhfchvh', 'htsh', 'h'], lh: ['hwhwhmmsmwvshmho', 'wwft', 't'], bq: ['cfsddbvfiwvhfhfs', 'wcbm', 'd'], th: ['avsttsttsamdmsst', 'stvt', 't'],
+  dv: ['sfsswshswttmmhsh', 'shfa', 't'], vm: ['nststnssssssssta', 'nsct', 'g'], tt: ['dmocbbmmkkddmmcm', 'didm'], pm: ['bbafvfohmmfmhhnh', 'bhhv', 'h'], mv: ['kksbwghdmkhbhmmk', 'bmhd'],
+  rg: ['tbmccmdottsmsssm', 'bcsv'], pr: ['dfdcvmtcmsmmdhct', 'dfca'], ht: ['nswnnsngssoshhos', 'nwdn'], ct: ['ihmmchmmwmhfdtww', 'imch', 'hh'], kl: ['ccchhchcchvdccch', 'cchf', 'h'],
+  vl: ['mhdmfcombbmfffhv', 'mdmd'], vh: ['ssohhhhdmhwhdfmc', 'osht'], tg: ['mhmmmmwhmdwavmwo', 'mhmc'], bt: ['mdhgmommmwmsdshg', 'mmwd'], dt: ['dfhwfvhdmmcfmhtw', 'dfmf'],
+  ta: ['vmmmsmatcmhsdswfbmdfom', 'mdmv'], nv: ['oooooooooooooowo', 'otos'], pt: ['ftsdmgsdsdssggmh', 'dggm', 't'], cv: ['mhbhhhhhhhhshhtttt', 'dhbt'],
+  ms: ['ccccccshmdaahhoh', 'chdc'], dn: ['mswidhhddhfohsdmh', 'sddh'], vd: ['svmkkktkkkvskkvhk', 'cksk'], qs: ['rrrrgrrnnrgfgcbrr', 'rnrr', 'rg'],
+  c: ['mtscmmhcvshhmhadcfmhmsh' + 'vswhvwfmsswhf' + 'hhhocfcchcsmihfsh', '', 'h'],
 };
