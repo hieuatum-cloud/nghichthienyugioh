@@ -82,6 +82,15 @@ test('cấm tới cùng: cấm lần lượt tới khi còn 2 bộ, người kh�
   for (let i = 0; i < K.length - 2; i++) { w = await see(0); await call(w.bt, { a: 'ban', d: K[i] }); } w = (await call(0, { a: 'bans', n: 2 })).w; assert.equal(w.phase, 'ban'); assert.equal(w.bans, 2); assert.equal(w.two, undefined); w = (await call(0, { a: 'bans', n: 0 })).w; assert.equal(w.phase, 'lobby');
 });
 
+test('trò chuyện: hai người gửi cùng lúc không mất tin, gửi lại không nhân đôi, chỉ tải tin còn thiếu, chặn nhắn dồn', async () => {
+  const { call, tick, H, A } = await setup(), poll = async (p, cn) => (await call(p, { a: 'poll', v: 0, cn })).ch; assert.equal(await poll(0, [0, 0]), undefined);
+  await Promise.all([call(0, { a: 'chat', x: 'Chào  bạn\n<b>nhé</b>', k: 'a1' }), call(1, { a: 'chat', x: '  Hello 😎 ', k: 'b1' })]); let L = await poll(1, [0, 0]); assert.equal(L.length, 2); assert.equal(L.find((m) => m.p === 0).x, 'Chào bạn <b>nhé</b>'); assert.equal(L.find((m) => m.p === 1).x, 'Hello 😎');
+  const r = await call(0, { a: 'chat', x: 'Chào', k: 'a1' }); assert.equal(r.ch[0].i, 1); assert.equal(await poll(1, [1, 1]), undefined, 'đủ tin rồi thì không gửi lại'); tick(100); await call(0, { a: 'chat', x: 'x'.repeat(500), k: 'a2' }); L = await poll(1, [1, 1]); assert.equal(L.length, 1); assert.equal(L[0].x.length, 200);
+  for (const x of ['', '   ', '\u202e\n', null, 5, ['a'], {}]) await no(call(0, { a: 'chat', x }), 'bad'); await no(H({ a: 'chat', c: A.code, t: '0giả', x: 'hi' }), 'auth');
+  for (let i = 0; i < 6; i++) await call(0, { a: 'chat', x: 'tin ' + i }); await no(call(0, { a: 'chat', x: 'nữa' }), 'slow'); tick(9000); for (let i = 0; i < 80; i++) { tick(2000); await call(0, { a: 'chat', x: 'dài ' + i }); } L = await poll(1, [0, 0]); assert.equal(L.filter((m) => m.p === 0).length, 60); assert.equal(L.at(-1).x, 'dài 79'); assert.equal(L.at(-1).i, 88);
+  const v = (await call(1, { a: 'poll', v: 0 })).v; await call(1, { a: 'chat', x: 'không đụng tới trận' }); assert.equal((await call(1, { a: 'poll', v })).w, undefined);
+});
+
 test('nhật ký và câu khiêu khích qua API; đầu hàng rồi máy chủ khởi động lại vẫn xem được kết quả', async () => {
   const { call } = await setup(); await no(call(0, { a: 'log' }), 'state'); await call(0, { a: 'deck', d: 'dv' }); await call(1, { a: 'deck', d: 'pt' }); await call(0, { a: 'ready', r: 1 }); await call(1, { a: 'ready', r: 1 });
   const a = (await call(0, { a: 'log' })).log, b = (await call(1, { a: 'log' })).log; const d = (L, p) => L.find((r) => r[0] === 'draw' && r[1] === p)[3]; assert.equal(d(a, 0).ids.length, 5); assert.equal(d(a, 1).ids.length, 0); assert.equal(d(b, 1).ids.length, 5);

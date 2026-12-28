@@ -21,7 +21,7 @@ export class Board {
     this.root = root;
     root.innerHTML = `<div class="duel"><aside class="side"><button class="plate op"></button><section class="detail" aria-live="polite" tabindex="0"></section><button class="plate me"></button><div class="chips op"></div><div class="chips me"></div></aside>
       <main class="field"><div class="half op"></div><div class="half me"></div><div class="bg"></div><div class="slots"></div><div class="layer"></div><canvas></canvas><div class="ui"></div></main>
-      <aside class="side ctl"><div class="tn"></div><div class="phs">${Object.entries(PHASES).map(([k, v]) => `<span data-k="${k}">${v}</span>`).join('')}</div><p class="st" role="status"></p><div class="grow"></div><div class="acts"></div><div class="tools"><button class="wide log" data-t="log">Nhật ký</button><button class="wide" data-t="auto"></button><button data-t="emo" aria-label="Gửi emoji và câu khiêu khích">${ICON.emo}</button><button data-t="snd" aria-label="Âm thanh"></button><button data-t="menu" aria-label="Mở menu">${ICON.menu}</button></div></aside></div>`;
+      <aside class="side ctl"><div class="tn"></div><div class="phs">${Object.entries(PHASES).map(([k, v]) => `<span data-k="${k}">${v}</span>`).join('')}</div><p class="st" role="status"></p><div class="grow"></div><div class="acts"></div><div class="tools"><button class="half2" data-t="log">Nhật ký</button><button class="half2" data-t="chat" data-chat="">Chat</button><button class="wide" data-t="auto"></button><button data-t="emo" aria-label="Gửi emoji và câu khiêu khích">${ICON.emo}</button><button data-t="snd" aria-label="Âm thanh"></button><button data-t="menu" aria-label="Mở menu">${ICON.menu}</button></div></aside></div>`;
     const q = (s) => root.querySelector(s);
     this.d = { field: q('.field'), slots: q('.slots'), layer: q('.layer'), ui: q('.ui'), detail: q('.detail'), op: q('.plate.op'), me: q('.plate.me'), acts: q('.acts'), st: q('.st'), tn: q('.tn'), tools: q('.tools'), duel: q('.duel') };
     fx.mount(q('canvas'));
@@ -46,10 +46,12 @@ export class Board {
   beat() { const lp = this.G?.pl[this.me]?.lp; if (this.dead || this.G?.over || this.over || !(lp < 3000)) return; if (!document.hidden && !this.paused && !this.fin) sfx.heart(lp < 1500 ? 1 : 0.6); this.heartT = setTimeout(() => this.beat(), lp < 1500 ? 850 : 1350); }
   sound() { this.d.tools.querySelector('[data-t=snd]').innerHTML = this.cb.soundOn() ? ICON.on : ICON.off; this.d.tools.querySelector('[data-t=snd]').className = this.cb.soundOn() ? '' : 'off'; }
   tool(t) {
-    if (t === 'snd') { this.cb.toggleSound(); this.sound(); } else if (t === 'menu') this.cb.menu(); else if (t === 'auto') this.cb.auto(); else if (t === 'log') this.toggleLog();
+    if (t === 'snd') { this.cb.toggleSound(); this.sound(); } else if (t === 'menu') this.cb.menu(); else if (t === 'auto') this.cb.auto(); else if (t === 'log') this.toggleLog(); else if (t === 'chat') this.cb.chat();
     else { const o = this.d.duel.querySelector('.emos'); if (o) return o.remove(); const e = h(`<div class="emos"><div class="em">${EMOS.map((x, i) => `<button data-e="${i}">${x}</button>`).join('')}</div><div class="ta">${TAUNTS.map((x, i) => `<button data-e="${EMOS.length + i}">${esc(x)}</button>`).join('')}</div></div>`); e.onclick = (v) => { const b = v.target.closest('button'); if (b) { this.cb.emote(+b.dataset.e); e.remove(); } }; this.d.duel.append(e); }
   }
   emote(p, e) { const pl = p === this.me ? this.d.me : this.d.op; pl.querySelector('.emo')?.remove(); const say = e >= EMOS.length, x = h(say ? `<span class="emo say">${esc(TAUNTS[e - EMOS.length] || '')}</span>` : `<span class="emo">${EMOS[e]}</span>`); pl.append(x); sfx.emote(); setTimeout(() => x.remove(), say ? 3600 : 2600); }
+  /** Tin nhắn vừa tới, hiện thành bong bóng cạnh tên người gửi; chạm để mở khung chat. */
+  say(p, t) { const pl = p === this.me ? this.d.me : this.d.op; pl.querySelector('.emo')?.remove(); const x = h('<span class="emo say msg"></span>'); x.textContent = t; x.onclick = (e) => { e.stopPropagation(); x.remove(); this.cb.chat(); }; pl.append(x); setTimeout(() => x.remove(), Math.min(9000, 3800 + t.length * 45)); }
   /** Nhật ký cả trận; chạm một dòng để đọc lá đó. */
   async toggleLog(keep) {
     const old = this.d.field.querySelector('.logp'); if (old && !keep) return old.remove(); if (keep && !old) return;

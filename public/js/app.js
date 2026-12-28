@@ -13,7 +13,7 @@ addEventListener('pointerdown', unlock, { capture: true }); addEventListener('ke
 
 // ---------- trang chủ ----------
 function home(code = '') {
-  stop(); S = null; board?.destroy(); board = null; document.body.classList.remove('dueling'); history.replaceState(null, '', code ? `/?p=${code}` : '/');
+  stop(); chatClose(); S = null; board?.destroy(); board = null; document.body.classList.remove('dueling'); history.replaceState(null, '', code ? `/?p=${code}` : '/');
   const R = Object.entries(store.rooms).sort((a, b) => b[1].at - a[1].at)[0], fan = ['oly', 'kl', 'dv', 'rg', 'tc'].map((k) => deck(k).boss), nm = localStorage.getItem('nt.name') || '';
   app.innerHTML = `<div class="home"><div class="drum"></div><div><h1 class="logo"><span>Nghịch</span><span>Thiên</span></h1><p class="tag">Rút một lá, đổi cả thiên mệnh.</p>
     <form><label><span>Tên của bạn</span><input class="inp" name="n" maxlength="16" autocomplete="nickname" placeholder="Tên của bạn" value="${esc(nm)}"></label>
@@ -32,25 +32,61 @@ function home(code = '') {
 function stop() { clearTimeout(timer); timer = 0; }
 function open(code, token) {
   stop(); app.onclick = null; history.replaceState(null, '', `/?p=${code}`); store.save(code, token);
-  S = { code, token, v: -1, w: null, on: [true, true], hb: 0, em: 0, first: true, fail: 0 }; app.innerHTML = '<p class="boot">Đang vào phòng…</p>'; poll(); keepAwake();
+  S = { code, token, v: -1, w: null, on: [true, true], hb: 0, em: 0, first: true, fail: 0, chat: [], cn: [0, 0], wait: [], read: +(localStorage.getItem('nt.read.' + code) || 0) }; chatClose(); app.innerHTML = '<p class="boot">Đang vào phòng…</p>'; poll(); keepAwake();
 }
 async function poll() {
   stop(); const me = S; if (!me || document.hidden) return; const now = Date.now(), hb = now - me.hb > 3500 ? 1 : 0;
-  try { const r = await api({ a: 'poll', c: me.code, t: me.token, v: me.v, hb }); if (S !== me) return; if (hb) me.hb = now; if (me.fail > 1) toast('Đã kết nối lại.'); me.fail = 0; take(r); }
+  try { const r = await api({ a: 'poll', c: me.code, t: me.token, v: me.v, hb, cn: me.cn }); if (S !== me) return; if (hb) me.hb = now; if (me.fail > 1) toast('Đã kết nối lại.'); me.fail = 0; take(r); }
   catch (e) { if (S !== me) return; if (e.code === 'noroom' || e.code === 'auth') { store.drop(me.code); toast(errText(e.code), 6000); return home(); } me.fail++; if (me.fail === 2 || e.code === 'noredis') toast(errText(e.code), 8000); }
   next();
 }
-function next() { stop(); if (!S || document.hidden) return; const w = S.w, q = w?.G?.req, solo = w && !S.on[1 - w.me]; timer = setTimeout(poll, S.fail ? Math.min(6000, 900 * S.fail) : solo ? 2200 : w?.phase === 'duel' ? (q?.wait ? 850 : 2600) : w?.phase === 'ban' || w?.phase === 'pick' ? 1000 : 1500); }
+function next() { stop(); if (!S || document.hidden) return; const w = S.w, q = w?.G?.req, solo = w && !S.on[1 - w.me]; timer = setTimeout(poll, S.fail ? Math.min(6000, 900 * S.fail) : solo ? 2200 : chatBox ? 900 : w?.phase === 'duel' ? (q?.wait ? 850 : 2600) : w?.phase === 'ban' || w?.phase === 'pick' ? 1000 : 1500); }
 async function call(b) { const me = S; const r = await api({ ...b, c: me.code, t: me.token }); if (S !== me) return r; if (r.w) me.hb = Date.now(); take(r); next(); return r; }
 const act = (b) => call(b).catch((e) => { toast(errText(e.code)); if (e.code === 'late' || e.code === 'state') { S.v = -1; } poll(); throw e; });
 function take(r) {
   const old = S.on; if (r.on) S.on = r.on;
   if (r.em && r.em.s > S.em) { if (S.em || Date.now() - r.em.t < 5000) board?.emote(r.em.p, r.em.e); S.em = r.em.s; }
+  const news = r.ch ? chatTake(r.ch) : null;
   if (r.w && r.v > S.v) { const p = S.w; S.v = r.v; S.w = r.w; if (p && p.phase !== 'duel' && p.pl.filter(Boolean).length < r.w.pl.filter(Boolean).length) sfx.join(); render(p); } else if (S.w && old.some((x, i) => x !== S.on[i])) presence(old);
+  if (news) chatNews(news); S.first = false;
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S) { S.hb = 0; poll(); keepAwake(); } else stop(); });
 addEventListener('online', () => S && poll());
 async function keepAwake() { try { wake = await navigator.wakeLock?.request('screen'); } catch { wake = null; } }
+
+// ---------- trò chuyện ----------
+let chatBox = null;
+/** Ghép tin mới vào danh sách; trả về các tin vừa thêm. */
+function chatTake(L) {
+  const add = L.filter((m) => !S.chat.some((y) => y.p === m.p && y.i === m.i)); for (const m of add) { S.wait = S.wait.filter((y) => y.k !== m.k); S.cn[m.p] = Math.max(S.cn[m.p], m.i); }
+  S.chat = [...S.chat, ...add].sort((a, b) => a.t - b.t || a.p - b.p || a.i - b.i).slice(-120);
+  return add;
+}
+const unread = () => (S?.w ? Math.max(0, S.cn[1 - S.w.me] - S.read) : 0);
+function chatRead() { if (!S?.w) return; S.read = S.cn[1 - S.w.me]; localStorage.setItem('nt.read.' + S.code, S.read); badge(); }
+function badge() { const n = unread(); document.querySelectorAll('[data-chat]').forEach((b) => { b.dataset.chat = n > 9 ? '9+' : n || ''; b.setAttribute('aria-label', n ? `Trò chuyện, ${n} tin chưa đọc` : 'Trò chuyện'); }); }
+function chatNews(L) {
+  if (!S.w) return; const N = L.filter((m) => m.p !== S.w.me); if (chatBox) { chatDraw(); chatRead(); if (N.length && !S.first) sfx.msg(); return; } badge(); if (S.first || !N.length) return;
+  const m = N.at(-1); sfx.msg(); if (board) board.say(m.p, m.x); else toast(`${S.w.pl[m.p].n}: ${m.x}`, 4500);
+}
+function chatClose() { chatBox?.remove(); chatBox = null; visualViewport?.removeEventListener('resize', chatFit); visualViewport?.removeEventListener('scroll', chatFit); }
+/** Bàn phím ảo che mất nửa màn hình: co khung chat vừa phần còn nhìn thấy. */
+function chatFit() { const v = visualViewport; if (!chatBox || !v) return; const kb = innerHeight - v.height > 90; chatBox.classList.toggle('kb', kb); chatBox.style.setProperty('--vt', v.offsetTop + 'px'); chatBox.style.setProperty('--vh', v.height + 'px'); chatEnd(); }
+const chatEnd = () => { const l = chatBox?.querySelector('.cl'); if (l) l.scrollTop = l.scrollHeight; };
+function chatDraw() {
+  const l = chatBox.querySelector('.cl'), end = l.scrollHeight - l.scrollTop - l.clientHeight < 80, me = S.w.me, tm = (t) => new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }); let last = -1;
+  l.innerHTML = S.chat.map((m, i) => { const nx = S.chat[i + 1], end = !nx || nx.p !== m.p || nx.t - m.t > 120000; const nm = m.p !== last && m.p !== me ? `<i>${esc(S.w.pl[m.p]?.n || '')}</i>` : ''; last = m.p; return `<div class="${m.p === me ? 'me' : 'op'}">${nm}<p>${esc(m.x)}</p>${end ? `<time>${tm(m.t)}</time>` : ''}</div>`; }).join('') + S.wait.map((m) => `<div class="me ${m.bad ? 'bad' : 'wt'}"><p>${esc(m.x)}</p>${m.bad ? `<button data-re="${m.k}">Chưa gửi được. Chạm để gửi lại</button>` : '<time>Đang gửi…</time>'}</div>`).join('') || '<p class="empty">Chưa có tin nào. Nhắn gì đó cho đối thủ đi.</p>'; if (end) chatEnd();
+}
+/** Gửi lần lượt từng tin để giữ đúng thứ tự. */
+async function chatSend(m) {
+  const me = S; delete m.bad; if (me.sending) return; me.sending = true; let n; while (S === me && (n = me.wait.find((x) => !x.bad))) { try { const r = await api({ a: 'chat', c: me.code, t: me.token, x: n.x, k: n.k }); if (S !== me) break; me.wait = me.wait.filter((x) => x.k !== n.k); chatTake(r.ch); } catch (e) { n.bad = 1; if (S === me && e.code === 'slow') toast(errText(e.code)); } if (chatBox && S === me) chatDraw(); } me.sending = false;
+}
+function chatOpen() {
+  if (!S?.w) return; if (chatBox) return chatClose(); $('#toast').classList.remove('on'); chatBox = h('<section class="chat" aria-label="Trò chuyện"><header><h3>Trò chuyện</h3><button class="btn sm" data-x>Đóng</button></header><div class="cl" role="log" aria-live="polite"></div><form><input class="inp" maxlength="200" autocomplete="off" enterkeyhint="send" placeholder="Nhắn tin…" aria-label="Nội dung tin nhắn"><button class="btn gold sm">Gửi</button></form></section>');
+  const f = chatBox.querySelector('form'), i = f.firstChild; f.onsubmit = (e) => { e.preventDefault(); const x = i.value.trim(); if (!x) return; i.value = ''; i.focus(); const m = { x, k: Math.random().toString(36).slice(2, 12) + Date.now().toString(36) }; S.wait.push(m); sfx.pick(); chatDraw(); chatEnd(); chatSend(m); };
+  chatBox.onclick = (e) => { if (e.target.closest('[data-x]')) return chatClose(); const r = e.target.closest('[data-re]'), m = r && S.wait.find((y) => y.k === r.dataset.re); if (m) { delete m.bad; chatDraw(); chatSend(m); } }; chatBox.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Escape') chatClose(); };
+  document.body.append(chatBox); chatDraw(); chatEnd(); chatRead(); visualViewport?.addEventListener('resize', chatFit); visualViewport?.addEventListener('scroll', chatFit); chatFit(); if (matchMedia('(pointer: fine)').matches) i.focus(); poll();
+}
 
 // ---------- phòng chờ ----------
 const PRE = ['lobby', 'ban', 'pick']; // các bước trước khi vào trận
@@ -60,8 +96,8 @@ function render(prev) {
   if (w.note === 'updated' && prev) toast('Game vừa được cập nhật luật nên trận cũ không tiếp tục được. Hãy bắt đầu trận mới.', 7000);
   if (w.note === 'autoon') toast('Đã bật lại Hỏi phản ứng vì bạn vừa úp bài.');
   if (PRE.includes(w.phase)) { if (board) { board.destroy(); board = null; } document.body.classList.remove('dueling'); return lobby(prev); }
-  if (!board) { modal.innerHTML = ''; app.onclick = null; app.innerHTML = '<div id="b"></div>'; document.body.classList.add('dueling'); board = new Board($('#b'), { act: (i, s) => act({ a: 'act', i, s }), auto: () => act({ a: 'auto', r: S.w.pl[S.w.me].auto ? 0 : 1 }).then(() => toast(S.w.pl[S.w.me].auto ? 'Đã tắt: bạn sẽ không phản ứng, kể cả với Bẫy đang úp.' : 'Đã bật hỏi phản ứng.')).catch(() => {}), emote: (e) => call({ a: 'emote', e }).catch(() => {}), log: () => api({ a: 'log', c: S.code, t: S.token }).catch((e) => { toast(errText(e.code)); throw e; }), soundOn, toggleSound, menu, settled: () => cover() }); full(); }
-  w.G.gid = w.games - (w.phase === 'over' ? 1 : 0); board.push(w.G, w.me, w.pl); presence(S.on, true);
+  if (!board) { modal.innerHTML = ''; app.onclick = null; app.innerHTML = '<div id="b"></div>'; document.body.classList.add('dueling'); board = new Board($('#b'), { act: (i, s) => act({ a: 'act', i, s }), auto: () => act({ a: 'auto', r: S.w.pl[S.w.me].auto ? 0 : 1 }).then(() => toast(S.w.pl[S.w.me].auto ? 'Đã tắt: bạn sẽ không phản ứng, kể cả với Bẫy đang úp.' : 'Đã bật hỏi phản ứng.')).catch(() => {}), emote: (e) => call({ a: 'emote', e }).catch(() => {}), chat: () => chatOpen(), log: () => api({ a: 'log', c: S.code, t: S.token }).catch((e) => { toast(errText(e.code)); throw e; }), soundOn, toggleSound, menu, settled: () => cover() }); full(); }
+  w.G.gid = w.games - (w.phase === 'over' ? 1 : 0); board.push(w.G, w.me, w.pl); presence(S.on, true); badge();
 }
 function presence(old, quiet) { const w = S.w; if (PRE.includes(w.phase)) return lobbyHead(); if (!quiet && w.phase === 'duel' && old[1 - w.me] !== S.on[1 - w.me]) (S.on[1 - w.me] ? sfx.join : sfx.pause)(); board?.pause(w.phase === 'duel' && !S.on[1 - w.me]); cover(); }
 function cover() {
@@ -90,7 +126,7 @@ function lobbyHead() {
   /** Hai ô cấm của một người; ô đang tới lượt thì sáng lên. */
   const slots = (i) => { if (!w.bans || !two) return ''; const L = (w.bl || []).filter((x) => x[0] === i); if (w.bans === 'all') return `<span class="bn">Đã cấm ${L.length}</span>`; return `<span class="bs">${Array.from({ length: w.bans }, (_, k) => (L[k] ? `<span class="bk x" role="img" aria-label="Đã cấm ${esc(deck(L[k][1]).name)}" title="${esc(deck(L[k][1]).name)}">${pic(deck(L[k][1]).boss)}</span>` : `<span class="bk ${bt === i && k === L.length ? 'now' : ''}"></span>`)).join('')}</span>`; };
   const st = (i) => { const p = w.pl[i]; if (!p) return '<span class="no">Đang chờ người chơi thứ hai</span>'; return `<span class="pw ${bt === i ? 'now' : ''}"><span><b>${esc(p.n)}</b>${i === w.me ? ' (bạn)' : ''} <span class="${p.ready || bt === i ? 'ok' : 'no'}">${!S.on[i] ? 'mất kết nối' : p.ready ? 'sẵn sàng' : w.phase === 'ban' ? (bt === i ? 'đang cấm' : 'chờ tới lượt') : w.phase === 'pick' ? (w.pk === i ? 'đang chọn' : 'nhận bộ còn lại') : w.two ? 'chưa sẵn sàng' : 'đang chọn bài'}</span></span>${slots(i)}</span>`; };
-  box.innerHTML = st(w.me) + st(1 - w.me) + (w.games ? `<span>Tỉ số ${w.score[w.me]} : ${w.score[1 - w.me]}</span>` : ''); $('.lhead [data-a=share]').hidden = two;
+  box.innerHTML = st(w.me) + st(1 - w.me) + (w.games ? `<span>Tỉ số ${w.score[w.me]} : ${w.score[1 - w.me]}</span>` : ''); $('.lhead [data-a=share]').hidden = two; $('.lhead [data-a=chat]').hidden = !two; badge();
   const cur = w.bans === 'all' ? 'all' : w.bans ? '2' : '0', M = [['0', 'Tắt'], ['2', '2 bộ'], ['all', 'Tới cùng']];
   $('.lhead .bans').innerHTML = w.me === 0 ? `<span>Cấm</span>${M.map(([v, t]) => `<button data-n="${v}" aria-pressed="${v === cur}">${t}</button>`).join('')}` : `<span>${{ 0: 'Phòng này không cấm bộ', 2: '', all: 'Cấm tới cùng' }[cur]}</span>`;
 }
@@ -106,12 +142,12 @@ function lobby(prev) {
   const w = S.w, P = w.pl[w.me], ban = w.phase === 'ban', mine = banTurn(w) === w.me, out = (k) => isOut(w, k); banNews(prev);
   S.look = S.look || P.deck || localStorage.getItem('nt.deck') || 'oly'; if (!deck(S.look)) S.look = 'oly';
   if (!$('.lobby')) {
-    modal.innerHTML = ''; app.innerHTML = `<div class="lobby"><header class="lhead"><button class="btn sm plain" data-a="leave">Rời phòng</button><span>Mã phòng <span class="code">${S.code}</span></span><button class="btn sm" data-a="share">Mời bạn</button><div class="bans"></div><div class="who"></div></header><div class="lmain"><div class="decks"><button class="dk rand" data-rand><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 4h28a6 6 0 0 1 6 6v28a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6V10a6 6 0 0 1 6-6z"/><g fill="#2a1206"><circle cx="14" cy="14" r="4"/><circle cx="34" cy="14" r="4"/><circle cx="24" cy="24" r="4"/><circle cx="14" cy="34" r="4"/><circle cx="34" cy="34" r="4"/></g></svg><b>Ngẫu nhiên</b></button>${decks().map((d) => `<button class="dk" data-d="${d.key}" style="--a:${d.hue[0]};--k:${d.hue[2]}">${pic(d.boss)}<b>${esc(d.name)}</b></button>`).join('')}</div><section class="dinfo"></section></div></div>`;
+    modal.innerHTML = ''; app.innerHTML = `<div class="lobby"><header class="lhead"><button class="btn sm plain" data-a="leave">Rời phòng</button><span>Mã phòng <span class="code">${S.code}</span></span><button class="btn sm" data-a="share">Mời bạn</button><button class="btn sm plain" data-a="chat" data-chat="">Chat</button><div class="bans"></div><div class="who"></div></header><div class="lmain"><div class="decks"><button class="dk rand" data-rand><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 4h28a6 6 0 0 1 6 6v28a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6V10a6 6 0 0 1 6-6z"/><g fill="#2a1206"><circle cx="14" cy="14" r="4"/><circle cx="34" cy="14" r="4"/><circle cx="24" cy="24" r="4"/><circle cx="14" cy="34" r="4"/><circle cx="34" cy="34" r="4"/></g></svg><b>Ngẫu nhiên</b></button>${decks().map((d) => `<button class="dk" data-d="${d.key}" style="--a:${d.hue[0]};--k:${d.hue[2]}">${pic(d.boss)}<b>${esc(d.name)}</b></button>`).join('')}</div><section class="dinfo"></section></div></div>`;
     app.onclick = (e) => { const d = e.target.closest('[data-d]'), a = e.target.closest('[data-a]')?.dataset.a, c = e.target.closest('[data-c]'); if (e.target.closest('[data-rand]')) return randomDeck(); const n = e.target.closest('[data-n]'); if (d || a || c || n) sfx.click();
       if (n && n.getAttribute('aria-pressed') !== 'true') { const v = n.dataset.n, go = () => act({ a: 'bans', n: v === 'all' ? v : +v }).catch(() => {}); if (S.w.bl?.length || S.w.pl.some((p) => p?.ready)) dialog({ 0: 'Tắt cấm bộ? Các bộ đã cấm sẽ được mở lại.', 2: 'Đổi sang mỗi người cấm 2 bộ? Hai người cấm lại từ đầu.', all: 'Đổi sang cấm tới cùng? Hai người lần lượt cấm tới khi chỉ còn 2 bộ.' }[v], [['Giữ nguyên', 'gold'], ['Đồng ý', '', go]]); else go(); }
       if (d) { if (S.w.pl[S.w.me].ready) return toast('Bấm “Chọn lại” trước khi đổi bộ bài.'); S.look = d.dataset.d; if (S.w.phase === 'ban') S.tgt = banTurn(S.w) === S.w.me && !isOut(S.w, S.look) ? S.look : null; lobby(); } if (c) browse(S.look, c.dataset.c);
       const pk = e.target.closest('[data-pk]'); if (pk) { sfx.click(); pk.disabled = true; act({ a: 'pick', d: pk.dataset.pk }).catch(() => S && $('.lobby') && lobby()); } if (a === 'viewd') browse(e.target.closest('[data-v]').dataset.v); if (a === 'ready2') { e.target.closest('button').disabled = true; act({ a: 'ready', r: 1 }).catch(() => {}); }
-      if (a === 'leave') home(); if (a === 'share') share(); if (a === 'view') browse(S.look); if (a === 'guide') guide(); if (a === 'ban' && S.tgt) { e.target.closest('button').disabled = true; act({ a: 'ban', d: S.tgt }).catch(() => S && $('.lobby') && lobby()); }
+      if (a === 'chat') return chatOpen(); if (a === 'leave') home(); if (a === 'share') share(); if (a === 'view') browse(S.look); if (a === 'guide') guide(); if (a === 'ban' && S.tgt) { e.target.closest('button').disabled = true; act({ a: 'ban', d: S.tgt }).catch(() => S && $('.lobby') && lobby()); }
       if (a === 'ready') { const b = e.target.closest('button'); b.disabled = true; localStorage.setItem('nt.deck', S.look); (async () => { if (S.w.pl[S.w.me].deck !== S.look) await act({ a: 'deck', d: S.look }); await act({ a: 'ready', r: 1 }); })().catch(() => {}); } if (a === 'unready') act({ a: 'ready', r: 0 }).catch(() => {}); };
   }
   lobbyHead(); $('.duo')?.remove(); $('.lobby').classList.toggle('duoing', !!w.two); if (w.two) return duo(w);

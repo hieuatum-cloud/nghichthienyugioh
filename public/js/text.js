@@ -30,6 +30,8 @@ export const GUIDE = `<div>
 <ul><li>Có 41 cặp nhân vật khác bộ mang duyên nợ với nhau. Khi cả hai cùng ngửa mặt ở hai phía đối diện, họ đối đáp một câu và để lại một hiệu ứng nhỏ. Mỗi cặp chỉ diễn 1 lần mỗi trận. Chạm vào màn hình để bỏ qua.</li></ul>
 <h3>Sân đấu biết đau</h3>
 <ul><li>LP dưới 4500 thì nửa sân của người đó bắt đầu nứt, dưới 3000 thì ửng đỏ, dưới 1500 thì vỡ nặng. Hồi LP thì sân lành lại. Đây chỉ là hình ảnh, không đổi luật.</li><li>Mỗi bộ có một màn kết liễu riêng khi hạ đối thủ. Chạm vào màn hình để bỏ qua.</li></ul>
+<h3>Trò chuyện</h3>
+<ul><li>Nút <b>Chat</b> có ở phòng chờ và trong trận. Chấm đỏ là số tin chưa đọc. Tin mới hiện thành bong bóng cạnh tên đối thủ, chạm vào để trả lời. Phòng giữ 60 tin gần nhất của mỗi người.</li></ul>
 <h3>Khi một người rời trận</h3>
 <ul><li>Mất kết nối, chuyển tab hoặc tắt màn hình quá khoảng 13 giây thì trận tạm dừng, chờ bao lâu cũng được.</li><li>Mở lại đường dẫn trên <b>đúng thiết bị và trình duyệt cũ</b> để đấu tiếp. Phòng bỏ trống 30 ngày sẽ bị xóa.</li></ul>
 <h3>Nguồn</h3>
