@@ -250,7 +250,7 @@ export class Board {
       case 'over': {
         this.over = true; clearTimeout(this.heartT); const end = () => (e.w === this.me ? sfx.win : sfx.lose)(); if (e.why !== 'lp') { end(); return 500; }
         const k = G.pl[e.w].key; this.d.field.querySelectorAll('.call,.ttl,.float,.logp').forEach((x) => x.remove()); this.status(`${e.w === this.me ? 'Bạn' : this.info[e.w].n} tung đòn kết liễu`); this.unaim(); sfx.finish(k);
-        this.fin = fx.finish(k, this.d.duel, deck(k).hue, { field: this.d.field, win: e.w === this.me, boss: deck(k).boss, motif: motifSvg(k), loser: this.info[1 - e.w].n, icon: (id) => iconPath(card(id).ic), pic }); this.fin.onclick = (v) => { v.stopPropagation(); this.skip?.(); }; this.finEnd = () => { sfx.hush(); end(); }; return this.fin.ms;
+        try { this.fin = fx.finish(k, this.d.duel, deck(k).hue, { field: this.d.field, win: e.w === this.me, boss: deck(k).boss, motif: motifSvg(k), loser: this.info[1 - e.w].n, icon: (id) => iconPath(card(id).ic), pic }); this.fin.onclick = (v) => { v.stopPropagation(); this.skip?.(); }; this.finEnd = () => { sfx.hush(); end(); }; return this.fin.ms; } catch (x) { console.error(x); this.d.duel.querySelectorAll('.fin').forEach((y) => y.remove()); end(); return 500; }
       }
     }
     return 0;

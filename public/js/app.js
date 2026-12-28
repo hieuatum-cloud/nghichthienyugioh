@@ -2,6 +2,7 @@ import { pic, card, deck, decks, esc, face, motifSvg, setArt, stars } from './ar
 import { api, ApiError, errText } from './net.js';
 import { Board } from './board.js';
 import { GUIDE } from './text.js';
+import { motion } from './fx.js';
 import { sfx, soundOn, toggleSound, unlock } from './sfx.js';
 
 const $ = (s, r = document) => r.querySelector(s), app = $('#app'), modal = $('#modal');
@@ -96,7 +97,7 @@ function render(prev) {
   if (w.note === 'updated' && prev) toast('Game vừa được cập nhật luật nên trận cũ không tiếp tục được. Hãy bắt đầu trận mới.', 7000);
   if (w.note === 'autoon') toast('Đã bật lại Hỏi phản ứng vì bạn vừa úp bài.');
   if (PRE.includes(w.phase)) { if (board) { board.destroy(); board = null; } document.body.classList.remove('dueling'); return lobby(prev); }
-  if (!board) { modal.innerHTML = ''; app.onclick = null; app.innerHTML = '<div id="b"></div>'; document.body.classList.add('dueling'); board = new Board($('#b'), { act: (i, s) => act({ a: 'act', i, s }), auto: () => act({ a: 'auto', r: S.w.pl[S.w.me].auto ? 0 : 1 }).then(() => toast(S.w.pl[S.w.me].auto ? 'Đã tắt: bạn sẽ không phản ứng, kể cả với Bẫy đang úp.' : 'Đã bật hỏi phản ứng.')).catch(() => {}), emote: (e) => call({ a: 'emote', e }).catch(() => {}), chat: () => chatOpen(), log: () => api({ a: 'log', c: S.code, t: S.token }).catch((e) => { toast(errText(e.code)); throw e; }), soundOn, toggleSound, menu, settled: () => cover() }); full(); }
+  if (!board) { modal.innerHTML = ''; app.onclick = null; app.innerHTML = '<div id="b"></div>'; document.body.classList.add('dueling'); board = new Board($('#b'), { act: (i, s) => act({ a: 'act', i, s }), auto: () => act({ a: 'auto', r: S.w.pl[S.w.me].auto ? 0 : 1 }).then(() => toast(S.w.pl[S.w.me].auto ? 'Đã tắt: bạn sẽ không phản ứng, kể cả với Bẫy đang úp.' : 'Đã bật hỏi phản ứng.')).catch(() => {}), emote: (e) => call({ a: 'emote', e }).catch(() => {}), chat: () => chatOpen(), log: () => api({ a: 'log', c: S.code, t: S.token }).catch((e) => { toast(errText(e.code)); throw e; }), soundOn, toggleSound, menu, settled: () => cover() }); full(); askMotion(); }
   w.G.gid = w.games - (w.phase === 'over' ? 1 : 0); board.push(w.G, w.me, w.pl); presence(S.on, true); badge();
 }
 function presence(old, quiet) { const w = S.w; if (PRE.includes(w.phase)) return lobbyHead(); if (!quiet && w.phase === 'duel' && old[1 - w.me] !== S.on[1 - w.me]) (S.on[1 - w.me] ? sfx.join : sfx.pause)(); board?.pause(w.phase === 'duel' && !S.on[1 - w.me]); cover(); }
@@ -171,7 +172,7 @@ function duo(w) {
 let rolling = 0;
 function randomDeck() {
   if (rolling) return; const w = S.w; if (w.pl[w.me].ready) return toast('Bấm “Chọn lại” trước khi đổi bộ bài.');
-  const L = decks().map((d) => d.key).filter((k) => !isOut(w, k) && k !== S.look), pick = () => L[Math.floor(Math.random() * L.length)]; let n = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 9; const me = S; rolling = 1;
+  const L = decks().map((d) => d.key).filter((k) => !isOut(w, k) && k !== S.look), pick = () => L[Math.floor(Math.random() * L.length)]; let n = !motion.on ? 1 : 9; const me = S; rolling = 1;
   const step = () => { if (S !== me || S.w.phase !== 'lobby' || S.w.pl[S.w.me].ready) { rolling = 0; return; } S.look = pick(); sfx.pick(); lobby(); if (--n > 0) return setTimeout(step, 60 + (9 - n) * 16); rolling = 0; sfx.summon(); $(`.dk[data-d=${S.look}]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); toast(`Bốc được bộ ${deck(S.look).name}.`); }; step();
 }
 function full() { if (matchMedia('(pointer: coarse)').matches && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); }
@@ -188,8 +189,10 @@ async function credits() {
   const C = await loadCred(); const u = $('.cr', modal); if (u) u.innerHTML = Object.entries(C).map(([i, c]) => `<li><b>${esc(card(i)?.n || i)}</b>: ${credLine(c)}</li>`).join('');
 }
 function dialog(t, L) { modal.innerHTML = `<div class="dlg"><div role="dialog" aria-modal="true"><h2>${t}</h2><div style="display:grid;gap:9px"></div></div></div>`; const b = $('.dlg div div', modal); L.forEach(([n, c, f]) => { const x = h(`<button class="btn ${c}">${n}</button>`); x.onclick = () => { close(); f?.(); }; b.append(x); }); $('.dlg', modal).onclick = (e) => { if (e.target.className === 'dlg') close(); }; }
+/** Máy bật "giảm chuyển động" thì hỏi một lần, đừng lặng lẽ tắt hiệu ứng. */
+function askMotion() { if (!motion.ask || modal.firstChild) return; dialog('Máy bạn đang bật chế độ giảm chuyển động nên game sẽ tắt gần hết hiệu ứng, kể cả đòn kết liễu. Bật hiệu ứng trong game không?', [['Bật hiệu ứng', 'gold', () => { motion.set(true); toast('Đã bật hiệu ứng.'); }], ['Giữ tắt', '', () => motion.set(false)]]); }
 function menu() {
-  const L = [['Đấu tiếp', 'gold'], ['Luật chơi', '', guide], ['Xem bộ bài của tôi', '', () => browse(S.w.pl[S.w.me].deck)], ['Rời phòng, quay lại sau', '', () => dialog('Rời phòng?', [['Ở lại', 'gold'], ['Rời phòng. Trận sẽ tạm dừng chờ tôi', '', () => home()]])]];
+  const L = [['Đấu tiếp', 'gold'], ['Luật chơi', '', guide], [`Hiệu ứng động: ${motion.on ? 'Bật' : 'Tắt'}`, '', () => { motion.set(!motion.on); toast(motion.on ? 'Đã bật hiệu ứng.' : 'Đã tắt hiệu ứng.'); }], ['Xem bộ bài của tôi', '', () => browse(S.w.pl[S.w.me].deck)], ['Rời phòng, quay lại sau', '', () => dialog('Rời phòng?', [['Ở lại', 'gold'], ['Rời phòng. Trận sẽ tạm dừng chờ tôi', '', () => home()]])]];
   if (S.w.phase === 'duel') L.push(['Đầu hàng', 'red', () => dialog('Đầu hàng ván này?', [['Đấu tiếp', 'gold'], ['Đầu hàng', 'red', () => act({ a: 'surrender' }).catch(() => {})]])]); dialog('Tạm nghỉ', L);
 }
 function browse(key = 'oly', focus) {
@@ -207,6 +210,6 @@ let ALL = null; const cardsOf = (k) => Object.keys(ALL.cards).filter((i) => ALL.
 // ---------- khởi động ----------
 (async () => {
   try { const [c, i, x] = await Promise.all(['cards.json', 'icons.json', 'art/index.json'].map((f) => fetch(f).then((r) => { if (!r.ok) throw 0; return r.json(); }))); ALL = c; setArt(c, i, x); } catch { app.innerHTML = '<p class="boot">Không tải được dữ liệu bài. Hãy tải lại trang.</p>'; return; }
-  const code = (new URLSearchParams(location.search).get('p') || '').toUpperCase(), r = store.rooms[code]; if (/^[A-Z2-9]{5}$/.test(code)) r ? open(code, r.t) : home(code); else home();
+  const code = (new URLSearchParams(location.search).get('p') || '').toUpperCase(), r = store.rooms[code]; if (/^[A-Z2-9]{5}$/.test(code)) r ? open(code, r.t) : home(code); else home(); if (!r) askMotion();
 })();
 export { ApiError };

@@ -203,4 +203,4 @@ h1, h2, h3 { font-family: Grenze, serif; font-weight: 800; line-height: 1.05; te
 @media (max-height: 480px) and (orientation: landscape) { .chat { top: 6px; height: calc(100dvh - 12px); width: min(340px, 52vw); } .tools .half2 { font-size: 13px; } .chat header { padding: 3px 8px 3px 12px; } }
 @media (orientation: portrait) and (max-width: 820px) { body:not(.dueling) .chat { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; height: min(60dvh, 460px); } }
 @media (max-width: 600px) and (orientation: landscape) { .tools .half2 { font-size: 12px; } .decks { --n: 3; } }
-@media (prefers-reduced-motion: reduce) { .home .drum, .fan .fc, .bossfx .band::before, .feud, .feud *, .half .red, .half .emb, .bk.now, .dk i.new, .dz, .vs > i { animation: none !important; } .quake, .card.shake { animation: none; } }
+html.calm .home .drum, html.calm .fan .fc, html.calm .bossfx .band::before, html.calm .feud, html.calm .feud *, html.calm .half .red, html.calm .half .emb, html.calm .bk.now, html.calm .dk i.new, html.calm .dz, html.calm .vs > i { animation: none !important; } html.calm .quake, html.calm .card.shake { animation: none; }

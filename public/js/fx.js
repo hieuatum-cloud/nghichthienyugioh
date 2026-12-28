@@ -1,7 +1,12 @@
 // Hiệu ứng hạt trên canvas. Mỗi bộ bài có một kiểu hạt riêng khi trùm xuất hiện.
 let lite = false, heavy = false, ema = 0.016; // máy đuối thì tự giảm độ nét và số hạt
 let cv, g, P = [], raf = 0, last = 0, W = 0, H = 0, dpr = 1;
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
+// Hiệu ứng động: người chơi tự bật tắt trong game; chưa chọn thì theo cài đặt "giảm chuyển động" của máy.
+const os = matchMedia('(prefers-reduced-motion: reduce)');
+const calm = { get matches() { const v = localStorage.getItem('nt.fx'); return v ? v === '0' : os.matches; } };
+const paintCalm = () => document.documentElement.classList.toggle('calm', calm.matches);
+paintCalm(); os.addEventListener?.('change', paintCalm);
+export const motion = { get on() { return !calm.matches; }, /** Máy đang giảm chuyển động mà người chơi chưa tự chọn. */ get ask() { return os.matches && !localStorage.getItem('nt.fx'); }, set(v) { localStorage.setItem('nt.fx', v ? '1' : '0'); paintCalm(); } };
 export function mount(canvas) { cv = canvas; g = cv.getContext('2d'); size(); P = []; }
 export function size() { if (!cv) return; dpr = lite ? 1 : Math.min(2, devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; }
 const R = (a, b) => a + Math.random() * (b - a);
@@ -140,10 +145,10 @@ export function finish(key, root, hue, o) {
   el(`inset:0;background:linear-gradient(transparent 46%,${hue[2]}f2 88%)`, '', intro); if (!quiet) { speed(330, 700, hue[1]); flash(330, hue[1], 0.5, 260, intro); shake(350, 12, 300); }
   const tl = el(`left:3%;right:3%;bottom:11%;text-align:center;font:800 min(15vh,9.6vw)/1 Grenze,serif;color:${hue[1]};text-shadow:0 .05em 0 #000,0 0 .4em #000;letter-spacing:.01em`, name, intro); an(tl, quiet ? [{ opacity: 1 }, { opacity: 1 }] : [{ transform: 'scale(3.4) rotate(-5deg)', opacity: 0 }, { transform: 'scale(1) rotate(-3deg)', opacity: 1, offset: 0.22 }, { transform: 'scale(1.05) rotate(-3deg)', opacity: 1 }], 1000, 430);
   box.stop = () => { if (box.done) return; box.done = 1; heavy = false; T.forEach(clearTimeout); if (old?.isConnected) mount(old); if (quiet || !box.isConnected) return box.remove(); box.style.pointerEvents = 'none'; box.animate([{ opacity: 1 }, { opacity: 0 }], 260).onfinish = () => box.remove(); };
-  if (quiet) { box.ms = 1900; return box; }
+  if (quiet) { box.querySelector('.hint').textContent = 'Hiệu ứng động đang tắt. Bật lại trong Menu'; box.ms = 2600; return box; }
   an(intro, [{ clipPath: 'inset(0 0 0 0)', opacity: 1 }, { clipPath: 'inset(49% 0 49% 0)', opacity: 1, offset: 0.85 }, { clipPath: 'inset(50% 0 50% 0)', opacity: 0 }], 230, 1290, 'cubic-bezier(.7,0,.8,.3)'); flash(1420, '#fff', 0.8, 300); B = 1420;
-  SCENE({ key, hue, o, W, H, X, Y, U, F, FX, LY, T, stage, cam, top, el, an, at, many, svg, path, ico, fill, fade, flash, shake, zoom, rays, wave, speed, slam, blast, smoke, rain, embers, flames, zap, strike, snap, shards, cracks, ghost, sub: subs, shot, N });
-  box.ms = 5600; return box;
+  box.ms = 5600; try { SCENE({ key, hue, o, W, H, X, Y, U, F, FX, LY, T, stage, cam, top, el, an, at, many, svg, path, ico, fill, fade, flash, shake, zoom, rays, wave, speed, slam, blast, smoke, rain, embers, flames, zap, strike, snap, shards, cracks, ghost, sub: subs, shot, N }); } catch (e) { console.error('Đòn kết liễu', key, e); box.err = String(e); box.ms = 2600; }
+  return box;
 }
 
 /** 24 kịch bản, tính giờ từ lúc màn dạo đầu kết thúc. */
