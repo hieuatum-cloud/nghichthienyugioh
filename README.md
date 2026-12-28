@@ -41,7 +41,7 @@ Mở `http://localhost:3000`. Điện thoại cùng wifi mở địa chỉ thứ
 
 ## Cấm bộ
 
-Hai người lần lượt cấm từng bộ một, mỗi người 2 bộ, công khai, xong mới chọn bộ. Ván đầu bốc ngẫu nhiên người cấm trước, ván sau đổi lại. Chủ phòng có thể tắt. Đổi số bộ mỗi người được cấm ở `BANS` trong `lib/room.js`.
+Hai người lần lượt cấm từng bộ một, mỗi người 2 bộ, công khai, xong mới chọn bộ. Ván đầu bốc ngẫu nhiên người cấm trước, ván sau đổi lại. Chủ phòng có thể tắt, hoặc chọn “Tới cùng”: cấm cho tới khi còn 2 bộ, người không cấm lượt cuối chọn trước, người kia nhận bộ còn lại (chạy được với mọi số bộ). Đổi số bộ mỗi người được cấm ở `BANS` trong `lib/room.js`.
 
 ## Khi một người out
 

@@ -71,6 +71,17 @@ test('cấm bộ: lần lượt A B A B, công khai, sai lượt bị chặn, xo
   await call(0, { a: 'ban', d: 'kl' }); w = (await call(1, { a: 'ban', d: 'pt' })).w; assert.equal(w.phase, 'lobby');
 });
 
+test('cấm tới cùng: cấm lần lượt tới khi còn 2 bộ, người không cấm lượt cuối chọn trước, không trùng bộ', async () => {
+  const { DECKLIST } = await import('../game/index.js'), K = Object.keys(DECKLIST), { call } = await setup(true), see = async (p) => (await call(p, { a: 'poll', v: 0 })).w; await no(call(1, { a: 'bans', n: 'all' }), 'host'); let w = (await call(0, { a: 'bans', n: 'all' })).w; assert.equal(w.bans, 'all'); assert.equal(w.phase, 'ban');
+  let last = -1, n = [0, 0]; for (let i = 0; i < K.length - 2; i++) { w = await see(0); assert.equal(w.phase, 'ban'); assert.notEqual(w.bt, last, 'luân phiên'); last = w.bt; await no(call(1 - last, { a: 'ban', d: K[i] }), 'turn'); if (i) await no(call(last, { a: 'ban', d: K[0] }), 'banned'); await call(last, { a: 'ban', d: K[i] }); n[last]++; }
+  w = await see(1); assert.equal(w.phase, 'pick'); assert.deepEqual(w.two, K.slice(-2)); assert.equal(w.pk, 1 - last); assert.ok(n[1 - last] <= n[last], 'người chọn trước không bao giờ cấm nhiều hơn'); const [x, y] = K.slice(-2), a = w.pk, b = 1 - a;
+  await no(call(b, { a: 'pick', d: x }), 'turn2'); for (const d of [K[0], null, [x], 'zz']) await no(call(a, { a: 'pick', d }), 'bad'); await no(call(a, { a: 'deck', d: x }), 'state'); await no(call(a, { a: 'ready', r: 1 }), 'state');
+  await call(a, { a: 'pick', d: y }); w = await see(b); assert.equal(w.phase, 'lobby'); assert.equal(w.pl[a].deck, y); assert.equal(w.pl[b].deck, x); await no(call(b, { a: 'deck', d: y }), 'state'); await no(call(a, { a: 'pick', d: x }), 'state');
+  await call(0, { a: 'ready', r: 1 }); w = (await call(1, { a: 'ready', r: 1 })).w; assert.equal(w.phase, 'duel'); assert.equal(w.G.pl[a].key, y);
+  await call(0, { a: 'surrender' }); const f = (n[0] === n[1] ? 1 - last : last); w = (await call(1, { a: 'again' })).w; assert.equal(w.phase, 'ban'); assert.equal(w.bt, 1 - f, 'ván sau đổi người cấm trước'); assert.equal(w.pl[1].deck, null); assert.deepEqual(w.bl, []);
+  for (let i = 0; i < K.length - 2; i++) { w = await see(0); await call(w.bt, { a: 'ban', d: K[i] }); } w = (await call(0, { a: 'bans', n: 2 })).w; assert.equal(w.phase, 'ban'); assert.equal(w.bans, 2); assert.equal(w.two, undefined); w = (await call(0, { a: 'bans', n: 0 })).w; assert.equal(w.phase, 'lobby');
+});
+
 test('nhật ký và câu khiêu khích qua API; đầu hàng rồi máy chủ khởi động lại vẫn xem được kết quả', async () => {
   const { call } = await setup(); await no(call(0, { a: 'log' }), 'state'); await call(0, { a: 'deck', d: 'dv' }); await call(1, { a: 'deck', d: 'pt' }); await call(0, { a: 'ready', r: 1 }); await call(1, { a: 'ready', r: 1 });
   const a = (await call(0, { a: 'log' })).log, b = (await call(1, { a: 'log' })).log; const d = (L, p) => L.find((r) => r[0] === 'draw' && r[1] === p)[3]; assert.equal(d(a, 0).ids.length, 5); assert.equal(d(a, 1).ids.length, 0); assert.equal(d(b, 1).ids.length, 5);

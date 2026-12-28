@@ -1,4 +1,4 @@
-import { pic, card, deck, decks, esc, face, setArt, stars } from './art.js';
+import { pic, card, deck, decks, esc, face, motifSvg, setArt, stars } from './art.js';
 import { api, ApiError, errText } from './net.js';
 import { Board } from './board.js';
 import { GUIDE } from './text.js';
@@ -40,7 +40,7 @@ async function poll() {
   catch (e) { if (S !== me) return; if (e.code === 'noroom' || e.code === 'auth') { store.drop(me.code); toast(errText(e.code), 6000); return home(); } me.fail++; if (me.fail === 2 || e.code === 'noredis') toast(errText(e.code), 8000); }
   next();
 }
-function next() { stop(); if (!S || document.hidden) return; const w = S.w, q = w?.G?.req, solo = w && !S.on[1 - w.me]; timer = setTimeout(poll, S.fail ? Math.min(6000, 900 * S.fail) : solo ? 2200 : w?.phase === 'duel' ? (q?.wait ? 850 : 2600) : 1500); }
+function next() { stop(); if (!S || document.hidden) return; const w = S.w, q = w?.G?.req, solo = w && !S.on[1 - w.me]; timer = setTimeout(poll, S.fail ? Math.min(6000, 900 * S.fail) : solo ? 2200 : w?.phase === 'duel' ? (q?.wait ? 850 : 2600) : w?.phase === 'ban' || w?.phase === 'pick' ? 1000 : 1500); }
 async function call(b) { const me = S; const r = await api({ ...b, c: me.code, t: me.token }); if (S !== me) return r; if (r.w) me.hb = Date.now(); take(r); next(); return r; }
 const act = (b) => call(b).catch((e) => { toast(errText(e.code)); if (e.code === 'late' || e.code === 'state') { S.v = -1; } poll(); throw e; });
 function take(r) {
@@ -53,16 +53,17 @@ addEventListener('online', () => S && poll());
 async function keepAwake() { try { wake = await navigator.wakeLock?.request('screen'); } catch { wake = null; } }
 
 // ---------- phòng chờ ----------
+const PRE = ['lobby', 'ban', 'pick']; // các bước trước khi vào trận
 const DIFF = ['', 'Dễ', 'Vừa', 'Khó'];
 function render(prev) {
   const w = S.w;
   if (w.note === 'updated' && prev) toast('Game vừa được cập nhật luật nên trận cũ không tiếp tục được. Hãy bắt đầu trận mới.', 7000);
   if (w.note === 'autoon') toast('Đã bật lại Hỏi phản ứng vì bạn vừa úp bài.');
-  if (w.phase === 'lobby' || w.phase === 'ban') { if (board) { board.destroy(); board = null; } document.body.classList.remove('dueling'); return lobby(prev); }
+  if (PRE.includes(w.phase)) { if (board) { board.destroy(); board = null; } document.body.classList.remove('dueling'); return lobby(prev); }
   if (!board) { modal.innerHTML = ''; app.onclick = null; app.innerHTML = '<div id="b"></div>'; document.body.classList.add('dueling'); board = new Board($('#b'), { act: (i, s) => act({ a: 'act', i, s }), auto: () => act({ a: 'auto', r: S.w.pl[S.w.me].auto ? 0 : 1 }).then(() => toast(S.w.pl[S.w.me].auto ? 'Đã tắt: bạn sẽ không phản ứng, kể cả với Bẫy đang úp.' : 'Đã bật hỏi phản ứng.')).catch(() => {}), emote: (e) => call({ a: 'emote', e }).catch(() => {}), log: () => api({ a: 'log', c: S.code, t: S.token }).catch((e) => { toast(errText(e.code)); throw e; }), soundOn, toggleSound, menu, settled: () => cover() }); full(); }
   w.G.gid = w.games - (w.phase === 'over' ? 1 : 0); board.push(w.G, w.me, w.pl); presence(S.on, true);
 }
-function presence(old, quiet) { const w = S.w; if (w.phase === 'lobby' || w.phase === 'ban') return lobbyHead(); if (!quiet && w.phase === 'duel' && old[1 - w.me] !== S.on[1 - w.me]) (S.on[1 - w.me] ? sfx.join : sfx.pause)(); board?.pause(w.phase === 'duel' && !S.on[1 - w.me]); cover(); }
+function presence(old, quiet) { const w = S.w; if (PRE.includes(w.phase)) return lobbyHead(); if (!quiet && w.phase === 'duel' && old[1 - w.me] !== S.on[1 - w.me]) (S.on[1 - w.me] ? sfx.join : sfx.pause)(); board?.pause(w.phase === 'duel' && !S.on[1 - w.me]); cover(); }
 function cover() {
   const f = $('.field'); if (!f || !S?.w || !board) return; const w = S.w, op = w.pl[1 - w.me], paused = w.phase === 'duel' && !S.on[1 - w.me]; const key = paused ? 'p' : w.phase === 'over' && !board.busy ? 'o' : ''; const cur = $('.cover', f); if (cur?.dataset.k === key) return; cur?.remove(); if (!key) return;
   let e;
@@ -87,14 +88,15 @@ const isOut = (w, k) => (w.bl || []).some((x) => x[1] === k), banTurn = (w) => (
 function lobbyHead() {
   const w = S.w, box = $('.lhead .who'); if (!box) return; const two = !!w.pl[1], bt = banTurn(w);
   /** Hai ô cấm của một người; ô đang tới lượt thì sáng lên. */
-  const slots = (i) => { if (!w.bans || !two) return ''; const L = (w.bl || []).filter((x) => x[0] === i); return `<span class="bs">${Array.from({ length: w.bans }, (_, k) => (L[k] ? `<span class="bk x" role="img" aria-label="Đã cấm ${esc(deck(L[k][1]).name)}" title="${esc(deck(L[k][1]).name)}">${pic(deck(L[k][1]).boss)}</span>` : `<span class="bk ${bt === i && k === L.length ? 'now' : ''}"></span>`)).join('')}</span>`; };
-  const st = (i) => { const p = w.pl[i]; if (!p) return '<span class="no">Đang chờ người chơi thứ hai</span>'; return `<span class="pw ${bt === i ? 'now' : ''}"><span><b>${esc(p.n)}</b>${i === w.me ? ' (bạn)' : ''} <span class="${p.ready || bt === i ? 'ok' : 'no'}">${!S.on[i] ? 'mất kết nối' : p.ready ? 'sẵn sàng' : w.phase === 'ban' ? (bt === i ? 'đang cấm' : 'chờ tới lượt') : 'đang chọn bài'}</span></span>${slots(i)}</span>`; };
+  const slots = (i) => { if (!w.bans || !two) return ''; const L = (w.bl || []).filter((x) => x[0] === i); if (w.bans === 'all') return `<span class="bn">Đã cấm ${L.length}</span>`; return `<span class="bs">${Array.from({ length: w.bans }, (_, k) => (L[k] ? `<span class="bk x" role="img" aria-label="Đã cấm ${esc(deck(L[k][1]).name)}" title="${esc(deck(L[k][1]).name)}">${pic(deck(L[k][1]).boss)}</span>` : `<span class="bk ${bt === i && k === L.length ? 'now' : ''}"></span>`)).join('')}</span>`; };
+  const st = (i) => { const p = w.pl[i]; if (!p) return '<span class="no">Đang chờ người chơi thứ hai</span>'; return `<span class="pw ${bt === i ? 'now' : ''}"><span><b>${esc(p.n)}</b>${i === w.me ? ' (bạn)' : ''} <span class="${p.ready || bt === i ? 'ok' : 'no'}">${!S.on[i] ? 'mất kết nối' : p.ready ? 'sẵn sàng' : w.phase === 'ban' ? (bt === i ? 'đang cấm' : 'chờ tới lượt') : w.phase === 'pick' ? (w.pk === i ? 'đang chọn' : 'nhận bộ còn lại') : w.two ? 'chưa sẵn sàng' : 'đang chọn bài'}</span></span>${slots(i)}</span>`; };
   box.innerHTML = st(w.me) + st(1 - w.me) + (w.games ? `<span>Tỉ số ${w.score[w.me]} : ${w.score[1 - w.me]}</span>` : ''); $('.lhead [data-a=share]').hidden = two;
-  $('.lhead .bans').innerHTML = w.me === 0 ? `<span>Cấm bộ</span><button data-n="1" aria-pressed="${!!w.bans}">Bật</button><button data-n="0" aria-pressed="${!w.bans}">Tắt</button>` : w.bans ? '' : '<span>Phòng này không cấm bộ</span>';
+  const cur = w.bans === 'all' ? 'all' : w.bans ? '2' : '0', M = [['0', 'Tắt'], ['2', '2 bộ'], ['all', 'Tới cùng']];
+  $('.lhead .bans').innerHTML = w.me === 0 ? `<span>Cấm</span>${M.map(([v, t]) => `<button data-n="${v}" aria-pressed="${v === cur}">${t}</button>`).join('')}` : `<span>${{ 0: 'Phòng này không cấm bộ', 2: '', all: 'Cấm tới cùng' }[cur]}</span>`;
 }
 /** Báo khi vừa có người cấm, và khi cấm xong thì chuyển sang chọn bộ. */
 function banNews(prev) {
-  const w = S.w, L = w.bl || [], P = prev?.bl || []; if (!prev) return; if (prev.phase !== 'ban') { S.tgt = null; return; }
+  const w = S.w, L = w.bl || [], P = prev?.bl || []; if (!prev) return; if (prev.phase === 'pick' && w.phase === 'lobby' && w.two) { sfx.summon(); return; } if (prev.phase !== 'ban') { S.tgt = null; return; } if (w.phase === 'pick') { S.tgt = null; sfx.horn(); return; }
   const done = w.phase === 'lobby' && L.length; if (done) { const ok = (k) => k && deck(k) && !isOut(w, k); S.look = [localStorage.getItem('nt.deck'), ...decks().map((d) => d.key)].find(ok); }
   if (L.length <= P.length) { if (!L.length) S.tgt = null; return; }
   const [p, k] = L[L.length - 1]; if (S.tgt === k || p === w.me) S.tgt = null; sfx.guard();
@@ -106,19 +108,28 @@ function lobby(prev) {
   if (!$('.lobby')) {
     modal.innerHTML = ''; app.innerHTML = `<div class="lobby"><header class="lhead"><button class="btn sm plain" data-a="leave">Rời phòng</button><span>Mã phòng <span class="code">${S.code}</span></span><button class="btn sm" data-a="share">Mời bạn</button><div class="bans"></div><div class="who"></div></header><div class="lmain"><div class="decks"><button class="dk rand" data-rand><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 4h28a6 6 0 0 1 6 6v28a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6V10a6 6 0 0 1 6-6z"/><g fill="#2a1206"><circle cx="14" cy="14" r="4"/><circle cx="34" cy="14" r="4"/><circle cx="24" cy="24" r="4"/><circle cx="14" cy="34" r="4"/><circle cx="34" cy="34" r="4"/></g></svg><b>Ngẫu nhiên</b></button>${decks().map((d) => `<button class="dk" data-d="${d.key}" style="--a:${d.hue[0]};--k:${d.hue[2]}">${pic(d.boss)}<b>${esc(d.name)}</b></button>`).join('')}</div><section class="dinfo"></section></div></div>`;
     app.onclick = (e) => { const d = e.target.closest('[data-d]'), a = e.target.closest('[data-a]')?.dataset.a, c = e.target.closest('[data-c]'); if (e.target.closest('[data-rand]')) return randomDeck(); const n = e.target.closest('[data-n]'); if (d || a || c || n) sfx.click();
-      if (n && !!+n.dataset.n !== !!S.w.bans) { const go = () => act({ a: 'bans', n: +n.dataset.n }).catch(() => {}); if (S.w.bl?.length || S.w.pl.some((p) => p?.ready)) dialog(+n.dataset.n ? 'Bật cấm bộ? Hai người sẽ cấm trước rồi chọn lại bộ bài.' : 'Tắt cấm bộ? Các bộ đã cấm sẽ được mở lại.', [['Giữ nguyên', 'gold'], ['Đồng ý', '', go]]); else go(); }
+      if (n && n.getAttribute('aria-pressed') !== 'true') { const v = n.dataset.n, go = () => act({ a: 'bans', n: v === 'all' ? v : +v }).catch(() => {}); if (S.w.bl?.length || S.w.pl.some((p) => p?.ready)) dialog({ 0: 'Tắt cấm bộ? Các bộ đã cấm sẽ được mở lại.', 2: 'Đổi sang mỗi người cấm 2 bộ? Hai người cấm lại từ đầu.', all: 'Đổi sang cấm tới cùng? Hai người lần lượt cấm tới khi chỉ còn 2 bộ.' }[v], [['Giữ nguyên', 'gold'], ['Đồng ý', '', go]]); else go(); }
       if (d) { if (S.w.pl[S.w.me].ready) return toast('Bấm “Chọn lại” trước khi đổi bộ bài.'); S.look = d.dataset.d; if (S.w.phase === 'ban') S.tgt = banTurn(S.w) === S.w.me && !isOut(S.w, S.look) ? S.look : null; lobby(); } if (c) browse(S.look, c.dataset.c);
+      const pk = e.target.closest('[data-pk]'); if (pk) { sfx.click(); pk.disabled = true; act({ a: 'pick', d: pk.dataset.pk }).catch(() => S && $('.lobby') && lobby()); } if (a === 'viewd') browse(e.target.closest('[data-v]').dataset.v); if (a === 'ready2') { e.target.closest('button').disabled = true; act({ a: 'ready', r: 1 }).catch(() => {}); }
       if (a === 'leave') home(); if (a === 'share') share(); if (a === 'view') browse(S.look); if (a === 'guide') guide(); if (a === 'ban' && S.tgt) { e.target.closest('button').disabled = true; act({ a: 'ban', d: S.tgt }).catch(() => S && $('.lobby') && lobby()); }
       if (a === 'ready') { const b = e.target.closest('button'); b.disabled = true; localStorage.setItem('nt.deck', S.look); (async () => { if (S.w.pl[S.w.me].deck !== S.look) await act({ a: 'deck', d: S.look }); await act({ a: 'ready', r: 1 }); })().catch(() => {}); } if (a === 'unready') act({ a: 'ready', r: 0 }).catch(() => {}); };
   }
-  lobbyHead(); $('.dk.rand').hidden = ban; $('.decks').classList.toggle('wait', ban && !mine); document.querySelectorAll('.dk[data-d]').forEach((b) => { const k = b.dataset.d, x = out(k); b.setAttribute('aria-pressed', ban ? k === (S.tgt || S.look) && (!mine || k === S.tgt) : k === S.look); b.classList.toggle('out', x); b.classList.toggle('aim', ban && mine && k === S.tgt); const i = b.querySelector('i'); if (x && !i) b.insertAdjacentHTML('beforeend', `<i class="${k === S.fresh ? 'new' : ''}">Bị cấm</i>`); else if (!x) i?.remove(); });
+  lobbyHead(); $('.duo')?.remove(); $('.lobby').classList.toggle('duoing', !!w.two); if (w.two) return duo(w);
+  $('.dk.rand').hidden = ban; $('.decks').classList.toggle('wait', ban && !mine); document.querySelectorAll('.dk[data-d]').forEach((b) => { const k = b.dataset.d, x = out(k); b.setAttribute('aria-pressed', ban ? k === (S.tgt || S.look) && (!mine || k === S.tgt) : k === S.look); b.classList.toggle('out', x); b.classList.toggle('aim', ban && mine && k === S.tgt); const i = b.querySelector('i'); if (x && !i) b.insertAdjacentHTML('beforeend', `<i class="${k === S.fresh ? 'new' : ''}">Bị cấm</i>`); else if (!x) i?.remove(); });
   const d = deck(S.look), I = $('.dinfo'), tops = [d.boss, ...d.extra].slice(0, 5), op = w.pl[1 - w.me], last = (w.bl || []).at(-1); I.style.setProperty('--b', d.hue[1]); I.style.setProperty('--k', d.hue[2]);
   const foot = ban
     ? mine ? (S.tgt ? `<button class="btn red" data-a="ban">Cấm ${esc(d.name)}</button>` : `<p>${last ? `${last[0] === w.me ? 'Bạn' : esc(op.n)} vừa cấm ${esc(deck(last[1]).name)}. ` : ''}Chạm vào một bộ để cấm, cả hai sẽ không dùng được bộ đó.</p>`) : `<p>Đang chờ ${esc(op.n)} cấm. Bạn có thể xem trước các bộ trong lúc chờ.</p>`
     : P.ready ? `<p>${op ? 'Đang chờ đối thủ sẵn sàng.' : 'Gửi đường dẫn mời để có đối thủ.'}</p><button class="btn plain" data-a="unready">Chọn lại</button>`
       : `${out(S.look) ? '<p>Bộ này đã bị cấm ở ván này. Hãy chọn bộ khác.</p>' : !op && w.bans ? '<p>Khi bạn của bạn vào phòng, hai người lần lượt cấm bộ rồi mới chọn.</p>' : ''}<button class="btn gold" data-a="ready" ${out(S.look) || (!op && w.bans) ? 'disabled' : ''}>Sẵn sàng với bộ này</button>`;
   I.classList.toggle('banning', ban);
-  I.innerHTML = `${ban ? `<p class="step ${mine ? 'on' : ''}"><b>${mine ? 'Tới lượt bạn cấm' : `${esc(op.n)} đang cấm`}</b><span>Lượt ${(w.bl || []).length + 1}/${2 * w.bans}</span></p>` : ''}<h2>${esc(d.name)}</h2><p>${esc(d.desc)}</p><dl class="d"><dt>Trùm</dt><dd>${esc(card(d.boss).n)}</dd><dt>Lối chơi</dt><dd>${esc(d.style)}</dd><dt>Độ khó</dt><dd>${DIFF[d.diff]}</dd></dl><div class="mini">${tops.map((id) => `<button data-c="${id}" aria-label="${esc(card(id).n)}">${face(id)}</button>`).join('')}</div><div class="foot">${foot}<button class="btn plain" data-a="view">Xem <span class="n54">đủ 54 </span>lá</button></div>`;
+  I.innerHTML = `${ban ? `<p class="step ${mine ? 'on' : ''}"><b>${mine ? 'Tới lượt bạn cấm' : `${esc(op.n)} đang cấm`}</b><span>${w.bans === 'all' ? `Còn ${decks().length - (w.bl || []).length} bộ` : `Lượt ${(w.bl || []).length + 1}/${2 * w.bans}`}</span></p>` : ''}<h2>${esc(d.name)}</h2><p>${esc(d.desc)}</p><dl class="d"><dt>Trùm</dt><dd>${esc(card(d.boss).n)}</dd><dt>Lối chơi</dt><dd>${esc(d.style)}</dd><dt>Độ khó</dt><dd>${DIFF[d.diff]}</dd></dl><div class="mini">${tops.map((id) => `<button data-c="${id}" aria-label="${esc(card(id).n)}">${face(id)}</button>`).join('')}</div><div class="foot">${foot}<button class="btn plain" data-a="view">Xem <span class="n54">đủ 54 </span>lá</button></div>`;
+}
+/** Cấm tới cùng: hai bộ cuối đối đầu. Một người chọn, người kia nhận bộ còn lại. */
+function duo(w) {
+  const me = w.me, op = w.pl[1 - me], P = w.pl[me], pick = w.phase === 'pick', mine = w.pk === me, own = (k) => (pick ? '' : P.deck === k ? 'Bộ của bạn' : `Bộ của ${esc(op.n)}`);
+  const head = pick ? (mine ? 'Bạn được chọn trước' : `${esc(op.n)} đang chọn, bạn nhận bộ còn lại`) : P.ready ? `Đang chờ ${esc(op.n)} sẵn sàng` : 'Hai bộ cuối đã có chủ';
+  const card1 = (k, i) => { const d = deck(k); return `<article class="dz ${i ? 'r' : 'l'} ${!pick && P.deck === k ? 'own' : ''}" style="--a:${d.hue[0]};--b:${d.hue[1]};--k:${d.hue[2]};--m:${motifSvg(k).replaceAll('"', "'")}">${pic(d.boss)}<div>${own(k) ? `<em>${own(k)}</em>` : ''}<h2>${esc(d.name)}</h2><p>${esc(d.desc)}</p><p class="k">${esc(d.style)}. Độ khó: ${DIFF[d.diff]}</p><div class="rw">${pick && mine ? `<button class="btn gold" data-pk="${k}">Chọn bộ này</button>` : ''}<button class="btn plain" data-a="viewd" data-v="${k}">Xem lá</button></div></div></article>`; };
+  $('.lmain').append(h(`<section class="duo"><p class="step ${pick && mine ? 'on' : ''}"><b>${head}</b></p><div class="vs">${w.two.map(card1).join('<i>VS</i>')}</div>${pick ? '' : P.ready ? '<button class="btn plain" data-a="unready">Chưa sẵn sàng</button>' : '<button class="btn gold" data-a="ready2">Sẵn sàng</button>'}</section>`));
 }
 /** Bốc ngẫu nhiên một bộ chưa bị cấm: đèn chạy qua vài bộ rồi dừng. */
 let rolling = 0;

@@ -25,7 +25,7 @@ export const GUIDE = `<div>
 <h3>Hệ của quái</h3>
 <ul><li>Mỗi quái thuộc một trong 6 hệ: Hỏa, Thủy, Thổ, Phong, Quang, Ám. Hệ không tự khắc nhau khi chiến đấu, chỉ có tác dụng qua lá bài.</li><li>Mỗi hệ có 3 lá hỗ trợ: một lá tăng CÔNG, một lá tìm quái cùng hệ, một lá phá quái và được thưởng thêm khi phá đúng hệ bị khắc.</li><li>Vòng khắc: Hỏa khắc Phong, Phong khắc Thổ, Thổ khắc Thủy, Thủy khắc Hỏa. Quang và Ám khắc nhau.</li></ul>
 <h3>Cấm và chọn bộ</h3>
-<ul><li>Trước mỗi ván, hai người lần lượt cấm từng bộ một, mỗi người 2 bộ. Bên kia thấy ngay bộ vừa bị cấm. Đủ 4 lượt mới được chọn bộ của mình.</li><li>Ván đầu bốc ngẫu nhiên người cấm trước, các ván sau đổi lại. Bộ bị cấm thì không ai dùng được trong ván đó. Chủ phòng có thể tắt phần cấm bộ.</li></ul>
+<ul><li>Trước mỗi ván, hai người lần lượt cấm từng bộ một, mỗi người 2 bộ. Bên kia thấy ngay bộ vừa bị cấm. Đủ 4 lượt mới được chọn bộ của mình.</li><li>Ván đầu bốc ngẫu nhiên người cấm trước, các ván sau đổi lại. Bộ bị cấm thì không ai dùng được trong ván đó. Chủ phòng có thể tắt phần cấm bộ.</li><li><b>Cấm tới cùng</b>: hai người lần lượt cấm cho tới khi chỉ còn 2 bộ. Ai không phải cấm lượt cuối thì được chọn trước 1 trong 2 bộ đó, người kia nhận bộ còn lại, nên không bao giờ trùng bộ.</li></ul>
 <h3>Oan gia ngõ hẹp</h3>
 <ul><li>Có 41 cặp nhân vật khác bộ mang duyên nợ với nhau. Khi cả hai cùng ngửa mặt ở hai phía đối diện, họ đối đáp một câu và để lại một hiệu ứng nhỏ. Mỗi cặp chỉ diễn 1 lần mỗi trận. Chạm vào màn hình để bỏ qua.</li></ul>
 <h3>Sân đấu biết đau</h3>

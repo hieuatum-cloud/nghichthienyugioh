@@ -33,7 +33,7 @@ export class Board {
     this.ro = new ResizeObserver(() => { this.geom(); this.themed = null; this.d.field.querySelectorAll('.half').forEach((x) => { x.querySelectorAll('.crk,.red,.emb').forEach((y) => y.remove()); x.dataset.pain = 0; }); fx.size(); this.draw(false); this.ui(); }); this.ro.observe(this.d.field);
     this.sound();
   }
-  destroy() { this.ro.disconnect(); this.dead = true; clearTimeout(this.heartT); this.fin?.stop(); }
+  destroy() { this.ro.disconnect(); this.dead = true; clearTimeout(this.heartT); if (this.fin && !this.fin.done) sfx.hush(); this.fin?.stop(); }
   // ---------- sân đấu biết đau ----------
   /** Mức tổn thương theo LP: 0 lành, 1 dưới 4500, 2 dưới 3000, 3 dưới 1500. */
   pain(p, quiet) {
@@ -122,7 +122,7 @@ export class Board {
   }
   /** Sân đấu: mỗi nửa bàn mang màu và hoa văn của bộ bài bên đó. */
   theme() {
-    const k = this.G.pl.map((P) => P.key).join() + this.me; if (this.themed === k || !this.g) return; this.themed = k; const mid = this.g.ys.om + this.g.cell / 2 + this.g.ch * 0.09;
+    const k = this.G.pl.map((P) => P.key).join() + this.me; if (this.themed === k || !this.g) return; this.themed = k; for (const P of this.G.pl) for (const id of [deck(P.key).boss, ...({ ta: ['ta14', 'ta16', 'ta17'], bt: ['bt17', 'bt07'] }[P.key] || [])]) pic(id); /* tải sẵn tranh cho đòn kết liễu */ const mid = this.g.ys.om + this.g.cell / 2 + this.g.ch * 0.09;
     for (const me of [1, 0]) { const D = deck(this.G.pl[me ? this.me : 1 - this.me].key), e = this.d.field.querySelector(me ? '.half.me' : '.half.op'); e.style.setProperty('--a', D.hue[0]); e.style.setProperty('--b', D.hue[1]); e.style.setProperty('--k', D.hue[2]); e.style.setProperty('--m', motifSvg(D.key)); if (me) { e.style.top = mid + 'px'; e.style.bottom = 0; } else { e.style.top = 0; e.style.height = mid + 'px'; } }
   }
   /** Các chỉ số riêng của trận: ấn tội, giai điệu, hẹn giờ. */
@@ -248,7 +248,7 @@ export class Board {
       case 'over': {
         this.over = true; clearTimeout(this.heartT); const end = () => (e.w === this.me ? sfx.win : sfx.lose)(); if (e.why !== 'lp') { end(); return 500; }
         const k = G.pl[e.w].key; this.d.field.querySelectorAll('.call,.ttl,.float,.logp').forEach((x) => x.remove()); this.status(`${e.w === this.me ? 'Bạn' : this.info[e.w].n} tung đòn kết liễu`); this.unaim(); sfx.finish(k);
-        this.fin = fx.finish(k, this.d.field, deck(k).hue, { icon: (id) => iconPath(card(id).ic), pic, quake: () => this.quake() }); this.fin.onclick = (v) => { v.stopPropagation(); this.skip?.(); }; this.finEnd = end; return 2900;
+        this.fin = fx.finish(k, this.d.duel, deck(k).hue, { field: this.d.field, win: e.w === this.me, boss: deck(k).boss, motif: motifSvg(k), loser: this.info[1 - e.w].n, icon: (id) => iconPath(card(id).ic), pic }); this.fin.onclick = (v) => { v.stopPropagation(); this.skip?.(); }; this.finEnd = () => { sfx.hush(); end(); }; return this.fin.ms;
       }
     }
     return 0;
