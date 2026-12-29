@@ -4,7 +4,7 @@ import { sfx } from './sfx.js';
 import * as fx from './fx.js';
 import { MELEE, strike } from './strike.js';
 const { motion } = fx;
-import { sceneHtml, versus } from './scene.js';
+import { CROWN, sceneHtml, seal, versus } from './scene.js';
 import { FLAG_TEXT, NOTES, PHASES, STANCE } from './text.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -16,6 +16,8 @@ const ICON = {
 };
 /** Câu khiêu khích bấm nhanh; số thứ tự nối tiếp sau các emoji. */
 export const TAUNTS = ['Chỉ thế thôi à?', 'Tính cả rồi.', 'Khoan, đọc lá đã!', 'Đẹp lắm!', 'Ơ kìa...', 'Đừng vội mừng.', 'Lá đó mà cũng dám đánh?', 'Trời ơi là trời!', 'Nhanh lên bạn ơi.', 'Ván sau gỡ.', 'Tha cho tôi đi.', 'Thiên mệnh thuộc về ta!'];
+/** Câu riêng của Thần Bài, đánh số nối tiếp. */
+export const VIP_TAUNTS = ['Bài của bạn, ta đọc hết rồi.', 'Ván này kết thúc từ lúc chia bài.', 'Đánh với Thần Bài mà không run à?', 'Cho bạn đi lại một nước đấy.'];
 export const EMOS = ['😂', '😮', '😭', '😡', '👍', '👏', '🤔', '😎'];
 
 export class Board {
@@ -50,11 +52,13 @@ export class Board {
   sound() { this.d.tools.querySelector('[data-t=snd]').innerHTML = this.cb.soundOn() ? ICON.on : ICON.off; this.d.tools.querySelector('[data-t=snd]').className = this.cb.soundOn() ? '' : 'off'; }
   tool(t) {
     if (t === 'snd') { this.cb.toggleSound(); this.sound(); } else if (t === 'menu') this.cb.menu(); else if (t === 'auto') this.cb.auto(); else if (t === 'log') this.toggleLog(); else if (t === 'chat') this.cb.chat();
-    else { const o = this.d.duel.querySelector('.emos'); if (o) return o.remove(); const e = h(`<div class="emos"><div class="em">${EMOS.map((x, i) => `<button data-e="${i}">${x}</button>`).join('')}</div><div class="ta">${TAUNTS.map((x, i) => `<button data-e="${EMOS.length + i}">${esc(x)}</button>`).join('')}</div></div>`); e.onclick = (v) => { const b = v.target.closest('button'); if (b) { this.cb.emote(+b.dataset.e); e.remove(); } }; this.d.duel.append(e); }
+    else { const o = this.d.duel.querySelector('.emos'); if (o) return o.remove(); const e = h(`<div class="emos"><div class="em">${EMOS.map((x, i) => `<button data-e="${i}">${x}</button>`).join('')}</div><div class="ta">${TAUNTS.map((x, i) => `<button data-e="${EMOS.length + i}">${esc(x)}</button>`).join('')}${this.vip(this.me) ? VIP_TAUNTS.map((x, i) => `<button class="vip" data-e="${EMOS.length + TAUNTS.length + i}">${esc(x)}</button>`).join('') : ''}</div></div>`); e.onclick = (v) => { const b = v.target.closest('button'); if (b) { this.cb.emote(+b.dataset.e); e.remove(); } }; this.d.duel.append(e); }
   }
-  emote(p, e) { const pl = p === this.me ? this.d.me : this.d.op; pl.querySelector('.emo')?.remove(); const say = e >= EMOS.length, x = h(say ? `<span class="emo say">${esc(TAUNTS[e - EMOS.length] || '')}</span>` : `<span class="emo">${EMOS[e]}</span>`); pl.append(x); sfx.emote(); setTimeout(() => x.remove(), say ? 3600 : 2600); }
+  /** Người p có danh hiệu Thần Bài không. */
+  vip(p) { return !!this.info?.[p]?.vip; }
+  emote(p, e) { const pl = p === this.me ? this.d.me : this.d.op; pl.querySelector('.emo')?.remove(); const say = e >= EMOS.length, x = h(say ? `<span class="emo say${this.vip(p) ? ' vip' : ''}">${esc([...TAUNTS, ...VIP_TAUNTS][e - EMOS.length] || '')}</span>` : `<span class="emo">${EMOS[e]}</span>`); pl.append(x); sfx.emote(); setTimeout(() => x.remove(), say ? 3600 : 2600); }
   /** Tin nhắn vừa tới, hiện thành bong bóng cạnh tên người gửi; chạm để mở khung chat. */
-  say(p, t) { const pl = p === this.me ? this.d.me : this.d.op; pl.querySelector('.emo')?.remove(); const x = h('<span class="emo say msg"></span>'); x.textContent = t; x.onclick = (e) => { e.stopPropagation(); x.remove(); this.cb.chat(); }; pl.append(x); setTimeout(() => x.remove(), Math.min(9000, 3800 + t.length * 45)); }
+  say(p, t) { const pl = p === this.me ? this.d.me : this.d.op; pl.querySelector('.emo')?.remove(); const x = h(`<span class="emo say msg${this.vip(p) ? ' vip' : ''}"></span>`); x.textContent = t; x.onclick = (e) => { e.stopPropagation(); x.remove(); this.cb.chat(); }; pl.append(x); setTimeout(() => x.remove(), Math.min(9000, 3800 + t.length * 45)); }
   /** Nhật ký cả trận; chạm một dòng để đọc lá đó. */
   async toggleLog(keep) {
     const old = this.d.field.querySelector('.logp'); if (old && !keep) return old.remove(); if (keep && !old) return;
@@ -94,7 +98,7 @@ export class Board {
       const w = me ? 'me' : 'op', cnt = (k, n) => { const s = this.d.slots.querySelector(`[data-k=${w}${k}] .cnt`); if (s) s.textContent = n; };
       cnt('g', P.g.length); cnt('d', P.dk); cnt('e', Array.isArray(P.e) ? P.e.length : P.e);
       const b = this.d.slots.querySelector(`[data-k=${w}g] .ban`); if (b) { b.hidden = !P.x.length; b.textContent = innerWidth < 700 ? `Trục ${P.x.length}` : `Trục xuất ${P.x.length}`; b.setAttribute('aria-label', `Xem ${P.x.length} lá đã bị trục xuất`); }
-      for (const [k, n] of [['d', P.dk], ['e', Array.isArray(P.e) ? P.e.length : P.e]]) { const s = this.d.slots.querySelector(`[data-k=${w}${k}] button`), t = n ? back(P.key, 'left:17%;right:17%;top:2%;bottom:2%') : ''; if (s && s.dataset.b !== t) { s.dataset.b = t; s.innerHTML = t; } }
+      for (const [k, n] of [['d', P.dk], ['e', Array.isArray(P.e) ? P.e.length : P.e]]) { const s = this.d.slots.querySelector(`[data-k=${w}${k}] button`), t = n ? back(P.key, 'left:17%;right:17%;top:2%;bottom:2%', this.vip(p)) : ''; if (s && s.dataset.b !== t) { s.dataset.b = t; s.innerHTML = t; } }
       this.plate(p); this.chips(p);
       for (let i = 0; i < 5; i++) { const s = this.d.slots.querySelector(`[data-m=${w}${i}]`), n = this.G.aim?.[p][i] || 0; s?.classList.toggle('aim', n === 1); s?.classList.toggle('chk', n > 1); }
     }
@@ -112,9 +116,9 @@ export class Board {
   place(el, L) { const w = L.h * 0.686; el.style.width = w + 'px'; el.style.height = L.h + 'px'; el.style.transform = `translate(${(L.x - w / 2).toFixed(1)}px,${(L.y - L.h / 2).toFixed(1)}px)`; el.style.setProperty('--z', L.zi); el.style.setProperty('--h', L.h + 'px'); }
   skin(el, L) {
     const { c, z, me } = L, show = c.id && (c.up || (me && (z === 'm' || z === 's'))), mset = show && !c.up;
-    const bk = this.G.pl[L.p].key, key = `${show ? c.id : '-'}|${bk}`; if (el.dataset.f !== key) { el.dataset.f = key; el.firstChild.innerHTML = `${back(bk)}${show ? face(c.id) : ''}`; el.setAttribute('aria-label', show ? card(c.id).n : 'Lá úp'); }
+    const bk = this.G.pl[L.p].key, vp = this.vip(L.p), alt = c.dk && card(c.id)?.form ? 1 : 0, key = `${show ? c.id : '-'}|${bk}${vp ? '*' : ''}${alt}`; if (el.dataset.f !== key) { el.dataset.f = key; el.firstChild.innerHTML = `${back(bk, '', vp)}${show ? face(c.id, alt) : ''}`; el.setAttribute('aria-label', show ? card(c.id).n : 'Lá úp'); }
     const fld = z === 'm' || z === 's' || z === 'f';
-    el.className = `card ${z === 'h' ? 'hand' : ''} ${fld ? 'fld' : ''} ${z === 'm' && c.ps === 'd' ? 'd' : ''} ${mset ? 'mset' : ''} ${c.dk ? 'dark' : ''} ${c.ori === 2 ? 'rev' : ''} ${c.cp ? 'cpy' : ''} ${c.gv ? 'gvn' : ''} ${c.fl?.includes('fly') ? 'fly' : ''} ${c.fl?.includes('dive') ? 'dive' : ''} ${c.fl?.includes('land') ? 'land' : ''}`;
+    el.className = `card ${z === 'h' ? 'hand' : ''} ${fld ? 'fld' : ''} ${z === 'm' && c.ps === 'd' ? 'd' : ''} ${mset ? 'mset' : ''} ${c.dk && !alt ? 'dark' : ''} ${vp && z === 'm' ? 'vipm' : ''} ${c.ori === 2 ? 'rev' : ''} ${c.cp ? 'cpy' : ''} ${c.gv ? 'gvn' : ''} ${c.fl?.includes('fly') ? 'fly' : ''} ${c.fl?.includes('dive') ? 'dive' : ''} ${c.fl?.includes('land') ? 'land' : ''}`;
     let x = '';
     if (z === 'm' && c.a !== undefined && show) { const K = card(c.id), b = c.dk ? { a: K.dr[0], d: K.dr[1] } : c.ba !== undefined ? { a: c.ba, d: c.bd } : K, k = (v, o) => (v > o ? 'u' : v < o ? 'w' : ''); x += `<span class="sta"><b class="${k(c.a, b.a)} ${c.ps === 'd' ? 'm' : ''}">${c.a}</b><b class="${k(c.d, b.d)} ${c.ps === 'a' ? 'm' : ''}">${c.d}</b></span>`; }
     if (c.fl?.includes('curse')) x += '<span class="cur"></span>';
@@ -125,6 +129,7 @@ export class Board {
     if (c.fu !== undefined && show) x += `<span class="fuel" role="img" aria-label="Nhiên liệu ${c.fu} trên 2">${[1, 2].map((n) => `<i class="${n <= c.fu ? 'on' : ''}"></i>`).join('')}</span>`;
     if (c.fl?.includes('mark')) x += '<span class="mrk"></span>'; if (c.bd2) x += '<span class="bnd">♥</span>'; if (c.gv) x += '<span class="gvl">Nguyền</span>';
     if (c.fl?.includes('chk')) x += '<span class="chkm">Chiếu</span>';
+    if (c.lg) x += `<span class="lgv">${['', 'Nga', 'Nhật'][c.lg]}</span>`;
     if (c.ct) x += `<span class="ctn">${c.ct}</span>`; if (!c.gv && c.fl?.some((f) => f === 'noatk' || f === 'sil')) x += '<span class="bad"></span>';
     if (el.dataset.x !== x) { el.dataset.x = x; while (el.childNodes.length > 1) el.lastChild.remove(); if (x) el.insertAdjacentHTML('beforeend', x); }
   }
@@ -150,7 +155,7 @@ export class Board {
   }
   plate(p) {
     const P = this.G.pl[p], me = p === this.me, el = me ? this.d.me : this.d.op, I = this.info[p], D = deck(P.key);
-    if (!el.firstChild || el.dataset.k !== P.key + I.n) { el.dataset.k = P.key + I.n; el.innerHTML = `<div class="n"><span></span><em></em></div><div class="lp"></div><div class="bar"><i></i></div>`; el.querySelector('span').textContent = I.n; el.style.setProperty('--c', D.hue[1]); }
+    if (!el.firstChild || el.dataset.k !== P.key + I.n) { el.dataset.k = P.key + I.n; el.classList.toggle('vip', !!I.vip); el.innerHTML = `${I.vip ? `<u class="vt">${CROWN} Thần Bài</u>` : ''}<div class="n"><span></span><em></em></div><div class="lp"></div><div class="bar"><i></i></div>`; el.querySelector('span').textContent = I.n; el.style.setProperty('--c', D.hue[1]); }
     el.querySelector('.n em').textContent = `${P.h.length} lá`; el.querySelector('.lp').textContent = P.lp; el.querySelector('.bar i').style.width = Math.min(100, (100 * P.lp) / (this.G.lp0 || 12000)) + '%'; el.classList.toggle('turn', this.G.tp === p);
   }
 
@@ -160,7 +165,7 @@ export class Board {
     const k = card(id), num = k.k === 'M' ? `<p class="num"><span>CÔNG ${c?.a ?? k.a}</span> <span>THỦ ${c?.d ?? k.d}</span></p>` : '', eq = c?.eq && this.live?.get(c.eq)?.c.id;
     const off = (t) => { const z = /^(?:(Ban đêm)|(Ban ngày)|Thế (Cương|Nhu|Khí)) ▸/.exec(t); if (z && c) return z[3] ? !!c.th && STANCE[c.th] !== z[3] : !!this.G?.sky && !!this.G.sky.n !== !!z[1]; const m = /^(?:Chương (\d)|(Xuôi)|(Ngược)) ▸/.exec(t); return m && c && (m[1] ? c.ch && +m[1] !== c.ch : c.ori && (m[2] ? 1 : 2) !== c.ori); };
     const fl = (c?.fl || []).filter((f) => !(k.tx || []).some((t) => t.toLowerCase().includes(FLAG_TEXT[f]) && t.startsWith('Lá này')));
-    this.d.detail.innerHTML = `<div class="top"><div class="im">${pic(id)}</div><div><h3>${esc(k.n)}</h3>${k.k === 'M' ? stars(k.lv) : ''}<p class="k">${k.kd}${k.k === 'M' ? `, Cấp ${k.lv}` : ''}</p>${k.k === 'M' ? `<p class="k">${k.rc}, hệ ${k.at}${k.tg ? `, ${k.tg}` : ''}</p>` : ''}${num}</div></div>${c?.sq && this.info?.[this.me]?.auto ? '<p class="no off">Bạn đang tắt Hỏi phản ứng nên lá này sẽ bị bỏ qua trong lượt đối thủ. Bấm nút Hỏi phản ứng ở góc phải để bật lại.</p>' : ''}<div class="tx">${k.tx.map((t, i) => `<p class="${hl !== undefined && k.fm[hl] === i ? 'hl' : ''}${off(t) ? ' dim' : ''}">${esc(t)}</p>`).join('') || '<p class="empty">Quái Thường, không có hiệu ứng.</p>'}</div>${c?.dk ? '<p class="fl">Đang ở mặt tối</p>' : ''}${c?.ch ? `<p class="fl">Đang ở chương ${c.ch}</p>` : ''}${c?.ori ? `<p class="fl">Đang ở chiều ${c.ori === 1 ? 'xuôi' : 'ngược'}</p>` : ''}${c?.cp ? '<p class="fl">Đây là bản sao</p>' : ''}${c?.sp !== undefined ? `<p class="fl">Đã tiến ${c.sp}/3 bước</p>` : ''}${c?.th ? `<p class="fl">Đang ở thế ${STANCE[c.th]}, khắc ${STANCE[[0, 3, 1, 2][c.th]]}</p>` : ''}${c?.fu !== undefined ? `<p class="fl">Nhiên liệu ${c.fu}/2${c.fu ? '' : ', đang hạ cánh'}</p>` : ''}${c?.gv ? '<p class="fl">Vật nguyền do đối phương gửi sang</p>' : ''}${c?.bd2 && this.live?.get(c.bd2)?.c.id ? `<p class="fl">Bị se duyên với ${esc(card(this.live.get(c.bd2).c.id).n)}</p>` : ''}${c?.bt ? `<p class="fl">Đang mang ${c.bt} tiền thưởng</p>` : ''}${eq ? `<p class="fl">Đang trang bị cho ${esc(card(eq).n)}</p>` : ''}${c?.no ? `<p class="no">${esc(c.no)}</p>` : ''}${fl.length ? `<p class="fl">Đang chịu tác động: ${fl.map((f) => FLAG_TEXT[f]).join('; ')}</p>` : ''}`;
+    this.d.detail.innerHTML = `<div class="top"><div class="im">${pic(id)}</div><div><h3>${esc(k.n)}</h3>${k.k === 'M' ? stars(k.lv) : ''}<p class="k">${k.kd}${k.k === 'M' ? `, Cấp ${k.lv}` : ''}</p>${k.k === 'M' ? `<p class="k">${k.rc}, hệ ${k.at}${k.tg ? `, ${k.tg}` : ''}</p>` : ''}${num}</div></div>${c?.sq && this.info?.[this.me]?.auto ? '<p class="no off">Bạn đang tắt Hỏi phản ứng nên lá này sẽ bị bỏ qua trong lượt đối thủ. Bấm nút Hỏi phản ứng ở góc phải để bật lại.</p>' : ''}<div class="tx">${k.tx.map((t, i) => `<p class="${hl !== undefined && k.fm[hl] === i ? 'hl' : ''}${off(t) ? ' dim' : ''}">${esc(t)}</p>`).join('') || '<p class="empty">Quái Thường, không có hiệu ứng.</p>'}</div>${k.form && c?.a !== undefined && this.live?.get(c.u)?.z === 'm' ? `<p class="fl">Đang ở dạng ${k.form[c.dk ? 1 : 0]}</p>` : c?.dk ? '<p class="fl">Đang ở mặt tối</p>' : ''}${c?.ch ? `<p class="fl">Đang ở chương ${c.ch}</p>` : ''}${c?.ori ? `<p class="fl">Đang ở chiều ${c.ori === 1 ? 'xuôi' : 'ngược'}</p>` : ''}${c?.cp ? '<p class="fl">Đây là bản sao</p>' : ''}${c?.sp !== undefined ? `<p class="fl">Đã tiến ${c.sp}/3 bước</p>` : ''}${c?.th ? `<p class="fl">Đang ở thế ${STANCE[c.th]}, khắc ${STANCE[[0, 3, 1, 2][c.th]]}</p>` : ''}${c?.fu !== undefined ? `<p class="fl">Nhiên liệu ${c.fu}/2${c.fu ? '' : ', đang hạ cánh'}</p>` : ''}${c?.gv ? '<p class="fl">Vật nguyền do đối phương gửi sang</p>' : ''}${c?.bd2 && this.live?.get(c.bd2)?.c.id ? `<p class="fl">Bị se duyên với ${esc(card(this.live.get(c.bd2).c.id).n)}</p>` : ''}${c?.bt ? `<p class="fl">Đang mang ${c.bt} tiền thưởng</p>` : ''}${eq ? `<p class="fl">Đang trang bị cho ${esc(card(eq).n)}</p>` : ''}${c?.no ? `<p class="no">${esc(c.no)}</p>` : ''}${fl.length ? `<p class="fl">Đang chịu tác động: ${fl.map((f) => FLAG_TEXT[f]).join('; ')}</p>` : ''}`;
     this.d.detail.scrollTop = 0; const m = this.d.detail.querySelector('.hl'); if (m) m.scrollIntoView({ block: 'nearest' });
     this.els.forEach((e) => e.classList.remove('lit')); if (c?.eq) this.els.get(c.eq)?.classList.add('lit');
   }
@@ -176,7 +181,7 @@ export class Board {
       if (!fresh) { this.G = v.seq < 40 && v.turn === 1 ? this.blank(v) : structuredClone(v); this.els.forEach((e) => e.remove()); this.els.clear(); this.draw(false); }
       this.req = null; this.sel = []; this.on = null; this.ui();
       if (document.hidden || evs.length > 90) { this.G = structuredClone(v); } else {
-        for (let i = 0; i < evs.length && !this.dead; i++) { const ms = this.play(evs[i], evs.length - i); if (ms && this.fin) { await Promise.race([wait(ms), new Promise((r) => { this.skip = r; })]); this.finEnd(); } else if (ms && evs[i].t === 'feud') { await Promise.race([wait(ms), new Promise((r) => { this.skip = r; })]); this.d.field.querySelector('.feud')?.remove(); } else if (ms) await wait(ms * (evs.length - i + this.queue.length * 20 > 34 ? 0.55 : 1)); }
+        for (let i = 0; i < evs.length && !this.dead; i++) { const ms = this.play(evs[i], evs.length - i); if (ms && this.fin) { await Promise.race([wait(ms), new Promise((r) => { this.skip = r; })]); this.finEnd(); } else if (ms && evs[i].t === 'feud') { await Promise.race([wait(ms), new Promise((r) => { this.skip = r; })]); this.d.field.querySelector('.feud')?.remove(); } else if (ms) await wait(ms * (evs.length - i + this.queue.length * 20 > 34 ? 0.55 : 1)); if (evs[i].t === 'over' && this.vip(evs[i].w)) await this.stamp(evs[i].w); }
       }
       if (this.dead) return;
       this.G = structuredClone(v); this.seq = v.seq; this.gid = v.gid; this.draw();
@@ -187,10 +192,12 @@ export class Board {
   }
   /** Màn đối đầu và tung đồng xu trước trận; chạm để bỏ qua. */
   async versus(v) {
-    const p = (i) => ({ n: this.info[i].n, key: v.pl[i].key }), V = versus(this.d.duel, { me: p(this.me), op: p(1 - this.me), first: v.tp === this.me ? 0 : 1, coin: !v.gid, sfx }); this.vs = V; V.el.onclick = (e) => { e.stopPropagation(); this.skip?.(); };
+    const p = (i) => ({ n: this.info[i].n, vip: this.info[i].vip, key: v.pl[i].key }), V = versus(this.d.duel, { me: p(this.me), op: p(1 - this.me), first: v.tp === this.me ? 0 : 1, coin: !v.gid, sfx }); this.vs = V; V.el.onclick = (e) => { e.stopPropagation(); this.skip?.(); };
     await Promise.race([wait(V.ms), new Promise((r) => { this.skip = r; })]); V.stop(); this.vs = null;
   }
-  blank(v) { const g = structuredClone(v); for (const [p, P] of g.pl.entries()) Object.assign(P, { lp: v.lp0 || 12000, dk: 50, h: [], g: [], x: [], m: [null, null, null, null, null], s: [null, null, null, null, null], f: null, e: p === v.me ? P.e : 4 }); if (g.sky) g.sky = { n: 0, left: 2 }; return g; }
+  /** Thần Bài thắng: đòn kết liễu của bộ bài diễn xong trọn vẹn rồi mới đóng triện vàng. */
+  async stamp(w) { if (!motion.on || this.dead) return; this.fin?.stop(); const V = seal(this.d.duel, this.info[w].n, sfx); this.vs = V; V.el.onclick = (e) => { e.stopPropagation(); this.skip?.(); }; await Promise.race([wait(V.ms), new Promise((r) => { this.skip = r; })]); this.sealed = 1; V.stop(); this.vs = null; }
+  blank(v) { const g = structuredClone(v); for (const [p, P] of g.pl.entries()) Object.assign(P, { lp: v.lp0 || 12000, dk: deck(P.key).main.length, h: [], g: [], x: [], m: [null, null, null, null, null], s: [null, null, null, null, null], f: null, e: p === v.me ? P.e : 4 }); if (g.sky) g.sky = { n: 0, left: 2 }; return g; }
   take(u) {
     for (const P of this.G.pl) { for (const z of ['h', 'g', 'x']) { const i = P[z].findIndex((c) => c.u === u); if (i >= 0) return P[z].splice(i, 1)[0]; } for (const z of ['m', 's']) { const i = P[z].findIndex((c) => c?.u === u); if (i >= 0) { const c = P[z][i]; P[z][i] = null; return c; } } if (P.f?.u === u) { const c = P.f; P.f = null; return c; } if (Array.isArray(P.e)) { const i = P.e.findIndex((c) => c.u === u); if (i >= 0) return P.e.splice(i, 1)[0]; } }
     return null;
@@ -215,7 +222,7 @@ export class Board {
         this.draw(); if (e.why === 'loot') { sfx.loot(); this.status(`${e.to.p === this.me ? 'Bạn' : this.info[e.to.p].n} cướp ${e.id ? card(e.id).n : '1 lá'}`); return 620; } if (e.why === 'draw' || e.why === 'find' || e.why === 'salv') sfx.draw(); else if (e.to.z === 'm' || e.to.z === 's' || e.to.z === 'f') sfx.place(); else sfx.draw();
         return e.why === 'draw' ? 150 : e.why === 'die' ? 260 : 240;
       }
-      case 'sum': { const c = this.fc(e.u); if (!c) return 0; if (e.boss) { this.bossShow(e.id); return 1900; } sfx.summon(); fx.ring(c.x, c.y, '#f9e09a', this.g.ch * 0.5); return 380; }
+      case 'sum': { const c = this.fc(e.u); if (!c) return 0; if (e.boss) { this.bossShow(e.id, this.vip(e.p)); return 1900; } sfx.summon(); fx.ring(c.x, c.y, '#f9e09a', this.g.ch * 0.5); return 380; }
       case 'pos': { for (const P of G.pl) for (const c of [...P.m, ...P.s, P.f]) if (c?.u === e.u) { c.up = e.up ? 1 : 0; c.ps = e.pos; if (e.id) c.id = e.id; if (e.up && card(c.id)?.k === 'M' && c.a === undefined) { c.a = card(c.id).a; c.d = card(c.id).d; } } sfx.flip(); this.draw(); return 230; }
       case 'act': { const mine = e.p === this.me; if (e.n > 1) sfx.chain(); (card(e.id).k === 'T' ? sfx.trap : sfx.act)(); this.d.field.querySelectorAll('.call').forEach((x) => x.remove()); const x = h(`<div class="call ${mine ? '' : 'op'}">${face(e.id)}</div>`); this.d.field.append(x); setTimeout(() => x.remove(), 850); this.calls = x; if (!mine || !this.G.chain) this.detail(e.id, undefined, e.fx); this.status(`${mine ? 'Bạn' : this.info[e.p].n} kích hoạt ${card(e.id).n}${e.n > 1 ? ` (chuỗi ${e.n})` : ''}`); return 800; }
       case 'neg': sfx.neg(); { const c = this.fc(e.u); this.float(...(c ? [c.x, c.y] : [this.g.cx, this.g.H / 2]), 'Vô hiệu', 'neg'); } return 520;
@@ -224,7 +231,7 @@ export class Board {
       case 'negatk': { sfx.guard(); const [x, y] = this.xy(e.u); this.float(x, y, 'Chặn', 'pos'); this.unaim(); return 420; }
       case 'hitd': {
         const a = el(e.a), A = this.fc(e.a); this.unaim(); if (!a || !A) return 0; const [tx, ty] = this.aim || [A.x, A.y], w = A.h * 0.686, K = card(A.c.id) || {}, D = deck(K.dk) || deck('c'), big = !e.d;
-        const { hit, ms } = strike({ kind: K.hk, boss: K.boss ? K.dk : 0, ax: A.x, ay: A.y, bx: tx, by: ty, u: this.g.ch, hue: D.hue }), go = MELEE[K.hk] || !motion.on ? 0.72 : 0.1; sfx.strike(K.boss ? K.dk : K.hk, !!K.boss);
+        const { hit, ms } = strike({ kind: K.hk, boss: K.boss ? K.dk : 0, ax: A.x, ay: A.y, bx: tx, by: ty, u: this.g.ch, hue: D.hue }), go = MELEE[K.hk] || !motion.on ? 0.72 : 0.1; sfx.strike(K.boss ? K.dk : K.hk, !!K.boss); if (this.vip(A.p) && motion.on) { fx.burst(A.x, A.y, ['#fff3c9', '#ffd24d'], 10, 160, 'star'); setTimeout(() => { if (!this.dead) { fx.burst(tx, ty, ['#ffd24d', '#fff3c9', '#e2ae48'], 14, 420, 'star'); fx.ring(tx, ty, '#ffd24d', this.g.ch * 0.8); } }, hit); }
         a.classList.add('lunge'); a.style.transitionDuration = Math.max(110, hit - 20) + 'ms'; a.style.transform = `translate(${A.x + (tx - A.x) * go - w / 2}px,${A.y + (ty - A.y) * go - A.h / 2}px)`;
         setTimeout(() => { if (this.dead) return; (big ? sfx.big : sfx.hit)(); if (!motion.on) return; if (big || K.boss) this.quake(); el(e.d)?.classList.add('shake'); }, hit); setTimeout(() => { a.classList.remove('lunge'); a.style.transitionDuration = ''; this.place(a, A); el(e.d)?.classList.remove('shake'); }, hit + 170); return ms;
       }
@@ -232,7 +239,7 @@ export class Board {
       case 'guard': { sfx.guard(); const [x, y] = this.xy(e.u); fx.ring(x, y, '#8fe3b0', this.g.ch * 0.5); this.float(x, y, 'Trụ vững', 'pos'); return 420; }
       case 'lp': { const P = G.pl[e.p], me = e.p === this.me; this.count(e.p, P.lp, e.lp); P.lp = e.lp; this.pain(e.p); this.float(this.g.cx, me ? this.g.H * 0.74 : this.g.H * 0.2, (e.n > 0 ? '+' : '−') + Math.abs(e.n), e.n > 0 ? 'pos' : 'neg'); if (e.n > 0) sfx.heal(); else { sfx.dmg(); if (e.n <= -1500) this.quake(); } return e.why === 'cost' ? 300 : 460; }
       case 'stat': { for (const P of G.pl) for (const c of P.m) if (c?.u === e.u) { c.a = e.a; c.d = e.d; } this.draw(); (e.n > 0 ? sfx.up : sfx.down)(); const [x, y] = this.xy(e.u); fx.ring(x, y, e.n > 0 ? '#8fe3b0' : '#ff9c86', this.g.ch * 0.4); return 240; }
-      case 'face': { for (const P of G.pl) for (const c of P.m) if (c?.u === e.u) { c.dk = e.dk; c.a = e.a; c.d = e.d; } this.draw(); sfx.face(); const [x, y] = this.xy(e.u); fx.burst(x, y, e.dk ? ['#2a0a35', '#ff6f9f', '#7a2f9b'] : ['#fff', '#ffc2dc', '#b9f3c6'], 26, 240); this.float(x, y, e.dk ? 'Mặt tối' : 'Mặt sáng', 'msg'); return 560; }
+      case 'face': { for (const P of G.pl) for (const c of P.m) if (c?.u === e.u) { c.dk = e.dk; c.a = e.a; c.d = e.d; } this.draw(); sfx.face(); const [x, y] = this.xy(e.u); fx.burst(x, y, e.dk ? ['#2a0a35', '#ff6f9f', '#7a2f9b'] : ['#fff', '#ffc2dc', '#b9f3c6'], 26, 240); const fm = card(this.fc(e.u)?.c.id)?.form; this.float(x, y, fm ? fm[e.dk ? 1 : 0].replace(/^./, (q) => q.toUpperCase()) : e.dk ? 'Mặt tối' : 'Mặt sáng', 'msg'); return 560; }
       case 'bty': { for (const P of G.pl) for (const c of P.m) if (c?.u === e.u) c.bt = e.n; this.draw(); if (e.n) sfx.coin(); const [x, y] = this.xy(e.u); this.float(x, y, e.n ? `Truy nã $${e.n}` : 'Hết tiền thưởng', 'msg'); return 320; }
       case 'paid': sfx.cash(); this.title(`${e.p === this.me ? 'Bạn' : this.info[e.p].n} lĩnh ${e.n} tiền thưởng`); return 900;
       case 'feud': {
@@ -268,6 +275,8 @@ export class Board {
       case 'bond': { const [x, y] = this.xy(e.a), [X, Y] = this.xy(e.b); if (e.end) { sfx.neg(); this.float(X, Y, 'Chết theo', 'neg'); return 520; } for (const P of G.pl) for (const c of P.m) { if (c?.u === e.a) c.bd2 = e.b; if (c?.u === e.b) c.bd2 = e.a; } this.draw(); sfx.evo(); this.arrow(x, y, X, Y); for (const [a, b] of [[x, y], [X, Y]]) fx.burst(a, b, ['#ff7a9a', '#ffd0dc', '#d8335a'], 20, 200); this.title('Se duyên'); return 900; }
       case 'hang': { const [x, y] = this.xy(e.u); sfx.crack(); this.title('Cả làng biểu quyết: treo cổ'); this.float(x, y, 'Treo cổ', 'neg'); return 950; }
       case 'brawl': { const [x, y] = this.xy(e.a), [X, Y] = this.xy(e.b); sfx.clang(); this.arrow(x, y, X, Y); this.title(`Đấu tay đôi: ${e.A} với ${e.B}`); fx.burst((x + X) / 2, (y + Y) / 2, ['#fff', '#ffd98a', '#ff7a4a'], 34, 320); return 1100; }
+      case 'sing': { const [x, y] = this.xy(e.u); sfx.sing(e.hit); for (let i = 0; i < 3; i++) setTimeout(() => { if (!this.dead) fx.ring(x, y, '#ffd166', this.g.ch * (0.4 + i * 0.25)); }, i * 170); fx.notes(x, y); this.float(x, y, e.hit ? 'Hát phá' : 'Hát ru', e.hit ? 'neg' : 'pos'); this.status(`${e.p === this.me ? 'Bạn' : this.info[e.p].n} cất tiếng hát`); return 780; }
+      case 'lang': { for (const P of G.pl) for (const c of P.s) if (c?.u === e.c && e.n < 3) c.lg = e.n; const L = ['Nga', 'Nhật', 'Việt'], x = h(`<div class="lgw"><p>${e.own ? 'An Thắng chọn' : 'Quay ngôn ngữ'}</p><div><ul>${Array.from({ length: e.own ? 1 : 10 }, (_, i, a) => `<li>Tiếng ${L[e.own ? e.n - 1 : (e.n + i + 2) % 3]}</li>`).join('')}</ul></div></div>`); if (!e.own) { const u = x.querySelector('ul'), k = 9; u.firstChild.parentNode.children[k].textContent = `Tiếng ${L[e.n - 1]}`; u.animate([{ transform: 'translateY(0)' }, { transform: `translateY(-${k * 10}%)` }], { duration: motion.on ? 1150 : 1, easing: 'cubic-bezier(.1,.7,.2,1)', fill: 'forwards' }); } sfx.spin(!e.own); this.d.field.append(x); setTimeout(() => x.remove(), 1900); this.draw(); return 1950; }
       case 'step': { for (const P of G.pl) for (const c of P.m) if (c?.u === e.u) c.sp = e.n; this.draw(); sfx.place(); const [x, y] = this.xy(e.u); fx.ring(x, y, '#f0e3c4', this.g.ch * 0.45); this.float(x, y, `Tiến ${e.n}/3`, 'msg'); return 420; }
       case 'promo': sfx.evo(); this.title('Phong cấp'); return 750;
       case 'slide': this.swapM(e.p, e.a, e.p, e.b); sfx.place(); return 420;
@@ -305,7 +314,7 @@ export class Board {
   arrow(x1, y1, x2, y2) { this.unaim(); const e = h(`<svg style="position:absolute;inset:0;width:100%;height:100%;z-index:58;pointer-events:none"><defs><marker id="ah" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff6a4d"/></marker></defs><path d="M${x1} ${y1}Q${(x1 + x2) / 2 + (y2 - y1) * 0.12} ${(y1 + y2) / 2} ${x2} ${y2}" stroke="#ff6a4d" stroke-width="7" fill="none" stroke-linecap="round" marker-end="url(#ah)" opacity=".92"/></svg>`); this.arr = e; this.d.field.append(e); this.arrT = setTimeout(() => this.unaim(), 900); } // tự tan, dù đòn đánh có bị Bẫy chặn giữa chừng
   unaim() { clearTimeout(this.arrT); this.arr?.remove(); this.arr = null; this.els.forEach((x) => x.classList.remove('on')); }
   count(p, a, b) { const el = (p === this.me ? this.d.me : this.d.op).querySelector('.lp'), t0 = performance.now(); const f = (t) => { const k = Math.min(1, (t - t0) / 420); el.textContent = Math.round(a + (b - a) * k); if (k < 1 && !this.dead) requestAnimationFrame(f); else el.textContent = b; }; requestAnimationFrame(f); (p === this.me ? this.d.me : this.d.op).querySelector('.bar i').style.width = Math.min(100, (100 * b) / (this.G.lp0 || 12000)) + '%'; }
-  bossShow(id) { const k = card(id), D = deck(k.dk); this.d.field.querySelectorAll('.call').forEach((x) => x.remove()); const e = h(`<div class="bossfx"><div class="band"></div>${pic(id)}<h2>${esc(k.n)}</h2></div>`); e.style.setProperty('--a', D.hue[0]); e.style.setProperty('--b', D.hue[1]); e.style.setProperty('--k', D.hue[2]); e.style.setProperty('--m', motifSvg(k.dk)); this.d.field.append(e); sfx.boss(k.dk); fx.boss(k.dk, D.hue); setTimeout(() => this.quake(), 380); setTimeout(() => e.remove(), 1900); }
+  bossShow(id, vip) { const k = card(id), D = deck(k.dk); this.d.field.querySelectorAll('.call').forEach((x) => x.remove()); const e = h(`<div class="bossfx"><div class="band"></div>${pic(id)}<h2>${esc(k.n)}</h2></div>`); e.style.setProperty('--a', D.hue[0]); e.style.setProperty('--b', D.hue[1]); e.style.setProperty('--k', D.hue[2]); e.style.setProperty('--m', motifSvg(k.dk)); this.d.field.append(e); if (vip) { e.classList.add('vip'); fx.goldRain(); setTimeout(() => this.quake(), 760); } sfx.boss(k.dk); fx.boss(k.dk, D.hue); setTimeout(() => this.quake(), 380); setTimeout(() => e.remove(), 1900); }
 
   // ---------- thao tác ----------
   status(t) { this.d.st.textContent = t; }
@@ -376,7 +385,7 @@ export class Board {
   }
   askBar(q) { const mid = this.g.ys.om + this.g.cell / 2 + this.g.ch * 0.09, onSeam = !q.cards.every((c) => this.live.get(c.u)?.z === 'h'); const a = h(`<div class="ask"><p>${esc(q.prompt)}</p></div>`); a.style.top = (onSeam ? 6 : mid - 26) + 'px'; if (this.sel.length >= q.min && this.sel.length) { const b = h('<button class="btn gold sm">Xác nhận</button>'); b.onclick = () => this.send([...this.sel]); a.append(b); } else if (!q.min) { const b = h('<button class="btn plain sm">Không chọn</button>'); b.onclick = () => this.send([]); a.append(b); } else if (q.max > 1) a.append(h(`<span>${this.sel.length}/${q.min}</span>`)); this.d.ui.append(a); }
   tray(title, eff) { const t = h(`<div class="tray"><div class="hd"><div><p>${esc(title)}</p>${eff ? `<p class="eff">${esc(eff)}</p>` : ''}</div><button class="btn plain sm">Xem sân</button></div><div class="cs"></div><div class="bt"></div></div>`); if (this.trayMin === this.req) t.classList.add('min'); const m = t.querySelector('.hd button'); const lab = () => { m.textContent = t.classList.contains('min') ? 'Mở lại' : 'Xem sân'; }; lab(); m.onclick = () => { t.classList.toggle('min'); this.trayMin = t.classList.contains('min') ? this.req : null; lab(); }; this.d.ui.append(t); return { t, cs: t.querySelector('.cs'), bt: t.querySelector('.bt') }; }
-  tcard(c, on, f) { const b = h(`<button class="tc ${on ? 'on' : ''}">${c.id ? face(c.id) : back(this.G.pl[c.p ?? 1 - this.me]?.key)}</button>`); b.onclick = () => { if (c.id) this.detail(c.id, this.find(c.u) || undefined, c.fx); f?.(b); }; return b; }
+  tcard(c, on, f) { const b = h(`<button class="tc ${on ? 'on' : ''}">${c.id ? face(c.id) : back(this.G.pl[c.p ?? 1 - this.me]?.key, '', this.vip(c.p ?? 1 - this.me))}</button>`); b.onclick = () => { if (c.id) this.detail(c.id, this.find(c.u) || undefined, c.fx); f?.(b); }; return b; }
   selTray(q) {
     const { cs, bt } = this.tray(q.prompt + (q.max > 1 ? ` (${this.sel.length}/${q.max})` : '')), sc = this.scr?.q === q ? this.scr.x : 0;
     q.cards.forEach((c, i) => cs.append(this.tcard(c, this.sel.includes(i), () => { this.scr = { q, x: cs.scrollLeft }; this.toggle(i); }))); cs.scrollLeft = sc;
@@ -408,7 +417,7 @@ function logRows(L, me, names) {
     find: (p, id) => `lấy ${n(id)} từ bộ bài lên tay`, salv: (p, id) => `lấy ${n(id)} từ Mộ lên tay`, loot: (p, id) => `cướp ${id ? n(id) : '1 lá'}`, bury: (p, id) => `đưa ${n(id)} từ bộ bài xuống Mộ`, mill: (p, id) => `đưa ${n(id)} trên đầu bộ bài xuống Mộ`,
     bounce: (p, id) => `bị trả ${id ? n(id) : '1 lá úp'} về tay`, ban: (p, id) => `bị trục xuất ${id ? n(id) : '1 lá úp'}`, disc: (p, id) => `bỏ ${n(id)} từ tay`, cost: (p, id) => `trả giá bằng ${n(id)}`, banc: (p, id) => `trục xuất ${n(id)} để trả giá`,
     trib: (p, id) => `hiến tế ${id ? n(id) : '1 quái úp'}`, mat: (p, id) => `dùng ${id ? n(id) : '1 quái úp'} làm nguyên liệu`, sky: (p, id, x) => (x.n ? 'Đêm xuống' : 'Trời sáng'), th: (p, id, x) => `cho ${q(id)} đổi sang thế ${STANCE[x.n]}`, foist: (p, id) => `đang giữ ${n(id)} do đối phương gửi sang`, hang: (p, id) => `biểu quyết treo cổ ${q(id)}`, brawl: (p, id, x) => `cho ${q(id)} (${x.A}) đấu tay đôi với ${q(x.b)} (${x.B})`, bond: (p, id, x) => `se duyên ${q(id)} với ${q(x.b)}`,
-    steal: (p, id) => `giành quyền điều khiển ${id ? n(id) : '1 quái úp'}`, back: (p, id) => `nhận lại ${id ? n(id) : '1 quái úp'}`,
+    sing: (p, id, x) => `cho ${q(id)} hát, ${x.h ? 'gây sát thương' : 'hồi LP'}`, lang: (p, id, x) => `${x.own ? 'chọn' : 'quay trúng'} tiếng ${['', 'Nga', 'Nhật', 'Việt'][x.n]} cho ${q(id)}`, steal: (p, id) => `giành quyền điều khiển ${id ? n(id) : '1 quái úp'}`, back: (p, id) => `nhận lại ${id ? n(id) : '1 quái úp'}`,
     copy: (p, id, x) => `có ${x.from ? n(x.from) : '1 quái'} biến thành bản sao của ${n(id)}`, act: (p, id, x) => `kích hoạt ${n(id)}${x?.n ? ` (nối chuỗi ${x.n})` : ''}`, sum: (p, id, x) => `${HOW[x.how] || 'triệu hồi đặc biệt'} ${n(id)}`, flip: (p, id) => `có ${n(id)} lật ngửa`,
     atk: (p, id, x) => `cho ${q(id)} tấn công ${x.d === 0 ? 'trực tiếp' : q(x.d)}`, die: (p, id) => `có ${id ? n(id) : '1 lá úp'} bị phá hủy`, neg: (p, id) => `${id ? n(id) : 'Lá đó'} bị vô hiệu`,
     lp: (p, id, x) => `${x.n > 0 ? 'hồi' : LP[x.w] || 'mất'} ${num(x.n)} LP, còn ${num(x.lp)}`, clash: (p, id, x) => `đọ bài: ${esc(card(x.ids[0]).n)} (Cấp ${x.v[0]}) và ${esc(card(x.ids[1]).n)} (Cấp ${x.v[1]}), ${x.win ? 'thắng' : 'không thắng'}`,

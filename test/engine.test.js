@@ -5,11 +5,11 @@ import { botAnswer, lcg } from '../game/bot.js';
 import { makeView } from '../game/view.js';
 const KEYS = SETS.map((s) => s.key);
 
-test('đủ 1106 lá, mỗi bộ 50 lá + 4 Dung hợp, lá nào cũng có bộ dùng', () => {
-  assert.equal(Object.values(CARDS).filter((c) => c.sub !== 'token').length, 1106);
+test('đủ 1140 lá, mỗi bộ 50 đến 55 lá + 4 Dung hợp, lá nào cũng có bộ dùng', () => {
+  assert.equal(Object.values(CARDS).filter((c) => c.sub !== 'token').length, 1140);
   const used = new Set();
   for (const k of KEYS) {
-    const d = DECKLIST[k]; assert.equal(d.main.length, 50); assert.equal(d.extra.length, 4);
+    const d = DECKLIST[k]; assert.ok(d.main.length >= 50 && d.main.length <= 55, k + ' có ' + d.main.length + ' lá'); assert.equal(d.extra.length, 4);
     const own = d.main.filter((i) => CARDS[i].deck === k); assert.equal(own.length, 30); assert.equal(new Set(own).size, 30);
     const n = {}; for (const i of d.main) { n[i] = (n[i] || 0) + 1; assert.ok(n[i] <= 3); used.add(i); } d.extra.forEach((i) => used.add(i));
     assert.ok(d.main.some((i) => CARDS[i].cb && CARDS[i].deck === k), k + ' phải có lá lật kèo');
@@ -25,7 +25,7 @@ function check(g) {
     if (P.f) { assert.equal(P.f.z, 'f'); n++; }
     assert.ok(P.e.length <= 4);
   }
-  assert.equal(n, 108, 'không lá nào biến mất hay nhân đôi');
+  assert.equal(n, g.P.reduce((s, P) => s + DECKLIST[P.key].main.length + 4, 0), 'không lá nào biến mất hay nhân đôi');
 }
 /** Góc nhìn không được chứa mã lá ẩn của đối thủ. */
 function noLeak(g, me) {

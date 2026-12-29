@@ -1,4 +1,4 @@
-import { A, DY, E, EQ, FL, FU, M, NI, P, S, T, TC, bind, bounce, brawl, ctr, dest, destAll, dice, dil, disc, dmg, dmgAtk, dmgP, draw, dusk, find, foist, give, grow, half, hang, haunt, heal, hide, lastone, lose, mill, neg, negAtk, odc, odisc, one, osac, peek, perish, pump, refuel, salv, scry, silence, spy, ss, ssSelf, steal, swapAD, tok, turnPos, when } from '../dsl.js';
+import { A, DA, DY, E, EQ, FL, FU, LG, LI, M, NI, P, PAIR, S, T, TC, among, bind, bounce, brawl, ctr, dest, destAll, dice, dil, disc, dmg, dmgAtk, dmgP, draw, dusk, extraNS, fetch, find, flipF, foist, forge, give, grow, half, hang, haunt, heal, hide, lang, lastone, lock, lose, mill, neg, negAtk, odc, odisc, one, opick, osac, peek, perish, pump, refuel, rice, rndm, sacAll, salv, scry, silence, sing, slide, spy, ss, ssSelf, steal, step, swapAD, tok, turnPos, when } from '../dsl.js';
 const a = { a: 1 };
 
 // ---------- Làng Ma Sói: cả trận có ngày và đêm, cứ 2 lượt lại đổi ----------
@@ -185,6 +185,101 @@ export const qs = (() => {
       FU('Liên Quân Ba Binh Chủng', 'flying-flag', 'Thổ', 'Lục Quân', 8, 3000, 2700, [L, K, a], FL('aa'), E('sum', destAll('opp', 'm'))),
       FU('Phi Đội Át Chủ Bài', 'triple-corn', 'Phong', 'Không Quân', 7, 2800, 1900, [K, a], FL('all'), E('kill', heal(500)), AIR),
       FU('Tàu Ngầm Hạt Nhân Typhoon', 'spiky-explosion', 'Thủy', 'Hải Quân', 6, 2700, 2000, [a, {}], E('hurt', dmg(400)), { dive: 1 }),
+    ],
+  };
+})();
+
+// ---------- Ván Cờ Bất Tử (chuyển từ file riêng để giữ số file dưới 100) ----------
+export const cv = (() => {
+const a = { a: 1 };
+// Ván Cờ Bất Tử: mỗi quân đánh theo đúng nước đi của nó, nên đặt vào cột nào cũng có ý nghĩa. pc: P Tốt, R Xe, B Tượng, N Mã, Q Hậu, K Vua.
+return {
+  key: 'cv', name: 'Ván Cờ Bất Tử', boss: 'Hậu Trắng, Nữ Hoàng Bàn Cờ', motif: 'check', hue: ['#3d4a57', '#f0e3c4', '#0f151b'],
+  desc: 'Quân cờ và các kỳ thủ huyền thoại. Chọn cột để ngắm, hai quân cùng ngắm thì chiếu. Nuôi Tốt đủ 3 bước để phong cấp thành Hậu.', style: 'Chọn cột, chiếu, phong cấp', diff: 3,
+  main: [
+    M('Hậu Trắng, Nữ Hoàng Bàn Cờ', 'chess-queen', 'Quang', 'Quân Cờ', 8, 2800, 2300, E('hand', { trib: 1, tribF: a, if: 'oppM' }, ssSelf()), E('ign', dest('opp', 'm', { aim: 2 }, 1)), { boss: 1, pc: 'Q' }),
+    M('Bobby Fischer', 'chess-knight', 'Quang', 'Kỳ Thủ', 7, 2600, 2000, E('ign', { trib: 1, tribF: { a: 1, lvn: 5 } }, dest('opp', 'ms', {}, 2), draw(1)), { pc: 'N' }),
+    M('Deep Blue', 'robot-golem', 'Ám', 'Máy', 7, 2700, 2300, E('sum', opick()), E('ign', scry('opp', 3)), { pc: 'R' }),
+    M('José Raúl Capablanca', 'gears', 'Quang', 'Kỳ Thủ', 6, 2300, 2200, FL('nobd', 'self', {}, { if: 'few' }), FL('noed', 'self', {}, { if: 'few' }), { pc: 'R' }),
+    M('Mikhail Tal, Phù Thủy Riga', 'magic-hat', 'Ám', 'Kỳ Thủ', 6, 2300, 1900, E('ign', { trib: 1, tribF: a }, pump('self', 500, 0, 'perm'), dmg(500)), { pc: 'B' }),
+    M('Vera Menchik', 'queen-crown', 'Quang', 'Kỳ Thủ', 5, 2000, 2200, E('sum', dest('opp', 'm', { lvn: 7 }, 1)), { pc: 'Q' }),
+    M('Adolf Anderssen', 'laurels', 'Quang', 'Kỳ Thủ', 5, 2100, 1500, E('myDie', { f: a }, pump('self', 300, 0, 'perm')), E('hurt', salv({ a: 1, k: 'M' })), { pc: 'B' }),
+    M('Alexander Alekhine', 'cannon', 'Ám', 'Kỳ Thủ', 5, 2200, 1500, E('grave', { banG: 2, banF: a }, ssSelf()), { pc: 'R' }),
+    M('Paul Morphy', 'chess-rook', 'Quang', 'Kỳ Thủ', 4, 1800, 1600, E('sum', ss('h', { a: 1, lvx: 4 })), { pc: 'N' }),
+    M('François Philidor', 'chess-bishop', 'Quang', 'Kỳ Thủ', 4, 1500, 1600, E('sum', find({ a: 1, k: 'M', pc: 'P' })), E('ign', step('t', 1, a)), { pc: 'B' }),
+    M('Người Máy Thổ Nhĩ Kỳ', 'turban', 'Ám', 'Máy', 4, 1600, 2000, E('die', ss('hd', { a: 1, lvx: 4 })), { pc: 'R' }),
+    M('Vua Trắng, Bậc Quân Vương', 'chess-king', 'Quang', 'Quân Cờ', 4, 1000, 2200, A('others', 300, 300, a), FL('nobd', 'mine', { a: 1, pc: 'P' }), FL('shy'), E('die', lose(1000)), { pc: 'K' }),
+    M('Sissa Và Bàn Cờ Lúa', 'wheat', 'Thổ', 'Học Giả', 3, 700, 1900, E('stby', rice())),
+    M('Xe Công Thành', 'siege-tower', 'Thổ', 'Quân Cờ', 4, 1900, 1800, { pc: 'R' }),
+    M('Kỵ Mã Nhảy Vọt', 'horse-head', 'Phong', 'Quân Cờ', 4, 1800, 1500, E('kill', draw(1)), { pc: 'N' }),
+    M('Tốt Tiên Phong', 'chess-pawn', 'Quang', 'Quân Cờ', 2, 1000, 1000, FL('nodmg'), E('sum', ss('hd', { a: 1, pc: 'P' })), { pc: 'P' }),
+    M('Tốt Thông', 'up-card', 'Quang', 'Quân Cờ', 2, 900, 1500, FL('nodmg'), { pc: 'P', st0: 1 }),
+    M('Tốt Thí', 'falling-star', 'Quang', 'Quân Cờ', 1, 500, 500, FL('nodmg'), FL('trib2'), E('die', draw(1)), { pc: 'P' }),
+    S('field', 'Bàn Cờ 64 Ô', 'empty-chessboard', A('mine', 300, 300, a), FL('once', 'mine', { a: 1, pc: 'P' }), E('ign', slide('t', a))),
+    S('normal', 'Khai Cuộc Ruy Lopez', 'open-book', E('act', find({ a: 1, k: 'M' }), step('mine', 1, a))),
+    S('normal', 'Gambit Hậu', 'card-exchange', E('act', { trib: 1, tribF: { a: 1, pc: 'P' } }, draw(2), extraNS())),
+    S('normal', 'Nước Tiến Hai Ô', 'upgrade', E('act', step('t', 2, a), draw(1))),
+    S('quick', 'Nhập Thành', 'castle', E('act', { on: 'atk', if: { have: ['me', 'm', a] } }, negAtk(), slide('t', a), give('last', 'once', 'next'))),
+    S('normal', 'Ván Cờ Bất Tử 1851', 'crown', E('act', { if: ['lpLess', { have: ['me', 'm', a, 2] }] }, sacAll(), destAll('opp', 'm')), { cb: 1 }),
+    S('continuous', 'Đồng Hồ Thi Đấu', 'stopwatch', E('ign', step('t', 1, a)), E('stby', heal(800))),
+    S('equip', 'Huy Chương Đại Kiện Tướng', 'medal', EQ(500, 0, 'notgt'), { eqF: a }),
+    T('normal', 'Bắt Tốt Qua Đường', 'dodging', E('act', { on: 'sum', f: { lvx: 4 } }, dest('summoned'), step('mine', 1, a), draw(1))),
+    T('normal', 'Zugzwang', 'uncertainty', E('act', dil([osac(1)], [odc(2), lock()], 'Đưa 1 quái của bạn xuống Mộ', 'Bỏ 2 lá trên tay, quái của bạn không thể tấn công lượt tới'))),
+    T('counter', 'Phòng Thủ Sicilia', 'shield-reflect', E('act', { on: 'chain', f: { k: 'any' }, lp: 1000 }, neg())),
+    T('normal', 'Khẩu Súng Alekhine', 'cannon-shot', E('act', dest('opp', 'm', { aim: 1 }, 1), dmg(300))),
+  ],
+  extra: [
+    FU('Hậu Đen, Nữ Hoàng Báo Thù', 'crowned-heart', 'Ám', 'Quân Cờ', 9, 3200, 2500, [{ a: 1, lvn: 5 }, { a: 1 }], E('sum', destAll('opp', 'm', { aim: 1 })), { pc: 'Q' }),
+    FU('Song Xe Công Phá', 'siege-ram', 'Thổ', 'Quân Cờ', 8, 2900, 2200, [{ a: 1, pc: 'R' }, { a: 1 }], FL('pierce'), E('hurt', draw(1)), { pc: 'R' }),
+    FU('Siêu Máy Tính Cờ', 'processor', 'Ám', 'Máy', 7, 2600, 2400, [{ a: 1 }, {}, {}], FL('noed'), E('sum', opick()), E('ign', scry('opp', 3), dmg(300)), { pc: 'B' }),
+    FU('Đôi Mã Song Phi', 'cavalry', 'Phong', 'Quân Cờ', 6, 2600, 2300, [{ a: 1, pc: 'N' }, { a: 1 }], FL('all'), { pc: 'N' }),
+  ],
+};
+})();
+
+// ---------- 19-01: lớp đại học ----------
+export const lp = (() => {
+  const F4 = { a: 1, k: 'M', lvx: 4 }, sv = 'Sinh Viên';
+  return {
+    key: 'lp', name: '19-01', boss: 'Nguyễn Hiếu', motif: 'cap', hue: ['#1f4a6e', '#ffd166', '#08151f'],
+    desc: 'Cả lớp cùng ra trận. Rủ nhau ra sân thật đông, hát hò, nói xấu, chụp lén và cùng nhau nổi giận.', style: 'Đồng đội, ứng biến', diff: 2,
+    main: [
+      M('Nguyễn Hiếu', 'laurel-crown', 'Quang', sv, 8, 2800, 2500, E('hand', { trib: 1, tribF: a, if: 'oppM' }, ssSelf()), P(200, 0, 'me', 'm', a), E('sum', ss('g', { ...F4, xn: 'Nguyễn Hiếu Bị Ốm' })), E('ign', among(1, [[dest('opp', 'ms', {}, 1)], [draw(1)], [pump('mine', 500, 0, 'turn', a)]])), FL('once'), { boss: 1 }),
+      M('Văn Trúc', 'bamboo', 'Phong', sv, 7, 2600, 2100, FL('pierce'), E('kill', draw(1))),
+      M('Hoàng Anh', 'eagle-emblem', 'Hỏa', sv, 6, 2200, 1900, E('sum', dest('opp', 's', {}, 1))),
+      M('Thu Hằng', 'moon-bats', 'Thủy', sv, 5, 1900, 1600, FL('twice')),
+      M('Thảo Nguyên', 'grass', 'Thổ', sv, 5, 1500, 2300, FL('taunt'), FL('once')),
+      M('Thiên', 'sun-cloud', 'Quang', sv, 4, 1500, 1600, E('sum', find(F4))),
+      M('Nguyễn Hiếu Bị Ốm', 'thermometer-hot', 'Quang', sv, 4, 1700, 500, FL('tired'), E('stby', { self: 'trib' }, ss('hd', { nm: 'Nguyễn Hiếu' }))),
+      M('Nam Anh', 'mailed-fist', 'Hỏa', sv, 4, 1600, 1200, E('die', dest('opp', 'm', {}, 1))),
+      M('Tú', 'shaking-hands', 'Thổ', sv, 4, 1600, 1500, E('nsum', ss('h', F4))),
+      M('An Thắng', 'microphone', 'Quang', sv, 4, 1500, 1700, E('sum', sing(700, 900)), E('sum', { if: 'lpLess' }, fetch({ nm: 'Ngôn Ngữ' }))),
+      M('Linh Mục Quân', 'holy-water', 'Quang', sv, 4, 1400, 1800, E('sum', pump('t', 500, 0, 'perm')), E('die', heal(1000))),
+      M('Hà Thu', 'maple-leaf', 'Hỏa', sv, 4, 1700, 600, E('sum', find({ nm: 'Anh Thương' })), PAIR('Anh Thương')),
+      M('Anh Thương', 'heart-shield', 'Thủy', sv, 4, 600, 1900, PAIR('Hà Thu')),
+      M('Quỳnh Chi Vểnh Tai', 'human-ear', 'Phong', sv, 3, 1200, 1400, E('sum', peek()), E('ign', spy())),
+      M('Minh Châu', 'pearl-necklace', 'Thủy', sv, 3, 1100, 1300, E('sum', draw(1))),
+      M('Phương Anh', 'sprint', 'Phong', sv, 2, 900, 800, E('hand', { if: { have: ['me', 'm', a] } }, ssSelf())),
+      S('field', 'Phòng Học', 'desk', A('mine', 200, 200, a), E('ign', { disc: 1 }, find({ a: 1, k: 'M', lvx: 5 }))),
+      S('normal', 'Điểm Danh', 'checkbox-tree', E('act', find({ a: 1, k: 'M' }))),
+      S('normal', 'Chia Nhóm', 'three-friends', E('act', ss('h', { a: 1, k: 'M', lvx: 5 }))),
+      S('normal', 'Chụp Ảnh Lén', 'photo-camera', E('act', forge('opp', {}, 1))),
+      S('normal', 'Kiểm Tra', 'papers', E('act', dil([osac(1)], [dmg(1000)], 'Đưa 1 quái của bạn xuống Mộ', 'Mất 1000 LP'))),
+      S('quick', 'Nhắc Bài', 'talk', E('act', pump('mine', 500, 0, 'turn', a))),
+      S('continuous', 'Nhóm Chat Nói Xấu', 'chat-bubble', A('opps', -200, 0), E('stby', dmg(200))),
+      S('equip', 'Thiết Bị Phòng Học', 'film-projector', EQ(500, 300), E('ign', { if: { eqNm: 'An Thắng' } }, sing(500, 700)), { eqF: a }),
+      S('equip', 'Ngôn Ngữ', 'conversation', E('act', lang()), LG(1, A('eq', 0, 900)), LG(2, A('eq', 800, 0))),
+      S('normal', 'Ôn Bài Đêm Trước Thi', 'book-pile', E('act', { if: ['lpLess', { have: ['me', 'm', a] }] }, draw(2), heal(1200)), { cb: 1 }),
+      T('normal', 'Chuông Ra Chơi', 'ringing-bell', E('act', { on: 'atk' }, negAtk(1))),
+      T('normal', 'Kiểm Tra Đột Xuất', 'alarm-clock', E('act', { on: 'atk' }, dest('atker'))),
+      T('normal', 'Gọi Lên Bảng Random', 'pointing', E('act', { on: 'sum', f: {} }, rndm())),
+      T('counter', 'Nói Chuyện Riêng', 'silence', E('act', { on: 'chain', f: { k: 'any' }, lp: 1200 }, neg())),
+    ],
+    extra: [
+      FU('Nguyễn Hiếu Nổi Giận', 'enrage', 'Hỏa', sv, 9, 2900, 2400, [{ a: 1, lvn: 5 }, a], FL('all'), P(100, 0, 'me', 'g', { a: 1, k: 'M' })),
+      FU('Hồng Phương', 'rose', 'Hỏa', sv, 8, 2700, 2600, [a, a, {}], A('others', 300, 300, a), E('ign', ss('g', { a: 1, k: 'M', lvx: 5 }))),
+      FU('Nguyễn Phạm Quỳnh Chi', 'fairy', 'Quang', sv, 7, 2800, 2000, [a, a], E('ign', flipF('self', undefined, 1)), LI(FL('pierce')), DA(FL('notgt')), E('turnD', bounce('opp', 'm', {}, 1)), E('turnL', pump('self', 400, 0, 'perm')), { dk: [1300, 2800], form: ['người', 'mèo trắng'] }),
+      FU('Thư Và Thiện', 'two-shadows', 'Phong', sv, 6, 2300, 2000, [a, {}], E('sum', among(2, [[dest('opp', 's', {}, 1)], [draw(1)], [heal(1000)]]))),
     ],
   };
 })();

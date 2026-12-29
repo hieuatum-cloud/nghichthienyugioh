@@ -12,7 +12,7 @@ export function makeView(G, me) {
     if (see && !c.up && c.z === 's' && c.ctl === v) { const w = G.over ? '' : G.whyNot(c, v); if (w) o.no = w; o.sq = c.D.kind === 'T' || c.D.sub === 'quick' ? 1 : 0; }
     if (c.dk) o.dk = 1; if (c.ch && see) o.ch = c.ch; if (c.bty && see) o.bt = c.bty; if (c.z === 'm' && c.up && c.D.pc === 'P') o.sp = c.stp; if (c.ori && see) o.ori = c.ori; if ((c.oid || c.cpy) && see) { o.cp = 1; [o.ba, o.bd] = [c.D.atk, c.D.def]; }
     if (c.z === 'm' && c.up) { if (G.vs) o.th = G.th(c); if (c.D.air) o.fu = c.fuel; if (c.bond && G.cards[c.bond - 1].bond === c.u && G.cards[c.bond - 1].z === 'm') o.bd2 = c.bond; if (G.given(c)) o.gv = 1; }
-    if (c.ctr) o.ct = c.ctr; if (c.eq) o.eq = c.eq;
+    if (c.ctr) o.ct = c.ctr; if (c.eq) o.eq = c.eq; if (c.lg) o.lg = c.lg;
     return o;
   };
   const side = (p) => {
@@ -60,6 +60,7 @@ export function matchLog(G, me) {
     else if (e.t === 'clash') add('clash', e.p, 0, { ids: e.ids, v: e.v, win: e.win ? 1 : 0 }); else if (e.t === 'chose') add('chose', e.p, 0, { x: e.x });
     else if (e.t === 'fired' || e.t === 'paid') add(e.t, e.p, e.id, e.n ? { n: e.n } : undefined); else if (e.t === 'sin') add('sin', e.p, 0, { n: e.n });
     else if (e.t === 'sky') { if (!e.more) add('sky', -1, 0, { n: e.n }); } else if (e.t === 'th') add('th', G.cards[e.u - 1].ctl, see(e.u), { n: e.n }); else if (e.t === 'hang') add('hang', e.p, see(e.u)); else if (e.t === 'brawl') add('brawl', e.p, see(e.a), { b: see(e.b), A: e.A, B: e.B }); else if (e.t === 'bond' && !e.end) add('bond', G.cards[e.a - 1].ctl, see(e.a), { b: see(e.b) });
+    else if (e.t === 'sing') add('sing', e.p, see(e.u), { h: e.hit }); else if (e.t === 'lang') add('lang', e.p, see(e.u), { n: e.n, own: e.own });
     else if (e.t === 'dice') add('dice', e.p, 0, { n: e.n }); else if (e.t === 'guess') { id[e.u] = e.id; add('guess', e.p, e.id, { ok: e.ok ? 1 : 0 }); } else if (e.t === 'trade') { id[e.a] = e.ids[0]; id[e.b] = e.ids[1]; add('trade', e.p, e.ids[0], { b: e.ids[1] }); }
     else if (e.t === 'step') { if (e.n > 1) add('step', G.cards[e.u - 1].ctl, see(e.u), { n: e.n }); } else if (e.t === 'promo') add('promo', e.p, 0);
     else if (e.t === 'coin') add('coin', e.p ?? -1, 0, { h: e.h ? 1 : 0, cat: e.cat ? 1 : undefined }); else if (e.t === 'over') add('over', e.w, 0, { why: e.why });

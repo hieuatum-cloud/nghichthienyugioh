@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { handle, AWAY } from '../lib/room.js'; import { getStore } from '../lib/store.js';
+import { handle, isVip, AWAY, VIP } from '../lib/room.js'; import { getStore } from '../lib/store.js';
 import { Duel } from '../game/engine.js'; import { botAnswer, lcg } from '../game/bot.js';
 const db = getStore(); const no = (p, code) => assert.rejects(p, (e) => e.code === code);
 async function setup(keepBans) {
@@ -110,4 +110,15 @@ test('Redis trục trặc đúng lúc lưu nước đi: trận không lệch, th
     const p = G.req.p, i = botAnswer(G, rnd), s = G.steps; db.cas = async () => { throw new Error('mất kết nối'); }; await assert.rejects(call(p, { a: 'act', s, i })); delete db.cas; assert.equal(db.cas, cas);
     const r = await call(p, { a: 'act', s, i }); G.answer(p, i); assert.equal(r.w.G.st, G.steps); assert.deepEqual(r.w.G.pl.map((x) => x.lp), G.P.map((x) => x.lp));
   }
+});
+
+test('Thần Bài: đúng tên và đúng mật mã mới được, không đổi gì trong trận, câu riêng chỉ Thần Bài gửi được', async () => {
+  const { createHash } = await import('node:crypto'), old = VIP.key; VIP.key = createHash('sha256').update('MA-THU').digest('hex');
+  try {
+    for (const [n, k, ok] of [['Hieu', 'MA-THU', 1], [' Hiếu ', ' ma-thu ', 1], ['HIEU', 'ma-thu', 1], ['Hieu', 'sai', 0], ['Hieu', undefined, 0], ['Hieu', ['MA-THU'], 0], ['Hieu2', 'MA-THU', 0], ['Trúc', 'MA-THU', 0], ['', '', 0]]) assert.equal(!!isVip(n, k), !!ok, `${n} / ${k}`);
+    const H = (b) => handle(db, b, 3e12), A = await H({ a: 'create', n: 'Hieu', vk: 'MA-THU' }), B = await H({ a: 'join', c: A.code, n: 'Hieu', vk: 'nham' }), call = (p, b) => H({ ...b, c: A.code, t: p ? B.token : A.token }); assert.equal(A.vip, 1); assert.equal(B.vip, undefined);
+    let w = (await call(1, { a: 'poll', v: 0 })).w; assert.equal(w.pl[0].vip, 1); assert.equal(w.pl[1].vip, undefined); assert.equal(JSON.stringify(w).includes('MA-THU'), false, 'không lộ mật mã');
+    await call(0, { a: 'emote', e: 21 }); await no(call(1, { a: 'emote', e: 21 }), 'bad'); await no(call(0, { a: 'emote', e: 24 }), 'bad');
+    await call(0, { a: 'bans', n: 0 }); await call(0, { a: 'deck', d: 'lp' }); await call(1, { a: 'deck', d: 'oly' }); await call(0, { a: 'ready', r: 1 }); w = (await call(1, { a: 'ready', r: 1 })).w; const [room] = await db.get(A.code, ['room']), R = JSON.parse(room), g = new Duel({ decks: ['lp', 'oly'], seed: R.seed, first: R.first }); assert.deepEqual(w.G.pl[1].h.map((c) => c.id), g.P[1].h.map((c) => c.id), 'bài chia đúng như xáo thường'); assert.equal(w.G.pl[0].lp, 12000); assert.equal(w.G.pl[0].h.length, w.G.pl[1].h.length);
+  } finally { VIP.key = old; }
 });

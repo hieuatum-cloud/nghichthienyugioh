@@ -63,6 +63,8 @@ export function botAnswer(G, rnd) {
       case 'rice': return 3; case 'lose': return -op.n / 130; case 'sacAll': return -mine.filter((m) => m.D.deck === 'cv' && m.D.pc !== 'K').reduce((s, m) => s + val(m), 0);
       case 'dice': { const f = (L) => L.reduce((s, y) => s + V(y, c, x), 0); return (2 * f(op.a) + 3 * f(op.b) + f(op.c)) / 6; } case 'guess': return 4 * op.n; case 'redraw': return G.P[p].h.length < 3 ? 0 : -1;
       case 'trade': { const T = opps.filter((t) => !G.has(t, 'notgt')); return T.length && mine.length ? best(T, val) - Math.min(...mine.map(val)) : 0; }
+      case 'sing': return opps.length > mine.length ? V({ op: 'dmg', n: op.n }) : opps.length < mine.length ? op.m / 220 : 8; case 'lang': return 6; case 'fetch': return 8; case 'rndm': return opps.length ? opps.reduce((s, t) => s + val(t), 0) / opps.length : 0;
+      case 'among': return op.L.map((a) => a.reduce((s, y) => s + V(y, c, x), 0)).sort((a, b) => b - a).slice(0, op.n).reduce((a, b) => a + b, 0);
       case 'dusk': { if (!G.sky) return 0; const n = op.w === 'x' ? 1 - G.sky.n : op.w === 'n' ? 1 : 0, w = mine.filter((m) => m.D.race === 'Ma Sói').length, d = mine.filter((m) => m.D.race === 'Dân Làng').length; return n === G.sky.n ? 0.5 : (n ? w * 4 - d * 2 : d * 2 - w * 4) + 1; }
       case 'hang': { const L = opps.filter((t) => !G.has(t, 'notgt')).map(val).sort((a, b) => b - a); return L[Math.min(1, L.length - 1)] || 0; }
       case 'bind': return best(opps, val) / 3; case 'spy': return 2;
@@ -104,6 +106,7 @@ export function botAnswer(G, rnd) {
     if (q.yes) { const c = G.cards[q.su - 1]; return [fxVal(c, q.fx, { card: c }) > 0 ? 0 : 1]; }
     if (q.re) { const a = G.cards[q.su - 1]; const [k, b] = argmax(q.re, (u) => (u ? mv(a) - (G.cards[u - 1].pos === 'a' ? mv(G.cards[u - 1]) : G.def(G.cards[u - 1])) : 9999)); return [b > 0 ? k : q.n - 1]; }
     if (q.opts[0] === 'Quái' && q.opts[2] === 'Bẫy') return [0];
+    if (q.sg) return [G.P[o].lp <= 800 || G.P[p].lp > 6000 ? 0 : 1]; if (q.lg) return [opps.length ? 2 : 1]; if (q.am) { const c = G.cards[q.su - 1], e = c.D.fx.find((y) => y.ops?.some((z) => z.op === 'among')), L = e.ops.find((z) => z.op === 'among').L; return [argmax(q.am, (j) => L[j].reduce((s, y) => s + V(y, c, {}), 0))[0]]; }
     if (q.th) { const [k] = argmax(q.th, (t) => opps.filter((y) => y.up && BEAT[t] === G.th(y)).length - opps.filter((y) => y.up && BEAT[G.th(y)] === t).length); return [k]; }
     if (q.dl && G.dl) { const f = (L) => L.reduce((s, y) => s + (y.op === 'draw' ? 8 * y.n : y.op === 'dmg' ? y.n / 110 + (G.P[p].lp <= y.n ? 200 : 0) : y.op === 'heal' ? y.n / 220 : y.op === 'osac' ? (mine.length ? Math.min(...mine.map(val)) : 0) * y.n : y.op === 'odc' ? 6 * Math.min(y.n, G.P[p].h.length) : y.op === 'dest' ? (y.z === 's' ? 9 * Math.min(y.n, G.sel(p, 'me', 's', {}).length) : best(mine, val)) : 7), 0); return [f(G.dl.o.a) <= f(G.dl.o.b) ? 0 : 1]; }
     return [Math.floor(rnd() * q.n)];

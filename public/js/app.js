@@ -3,7 +3,7 @@ import { api, ApiError, errText } from './net.js';
 import { Board } from './board.js';
 import { GUIDE } from './text.js';
 import { motion } from './fx.js';
-import { sceneHtml } from './scene.js';
+import { CROWN, fireworks, sceneHtml } from './scene.js';
 import { sfx, soundOn, toggleSound, unlock } from './sfx.js';
 
 const $ = (s, r = document) => r.querySelector(s), app = $('#app'), modal = $('#modal');
@@ -18,17 +18,21 @@ function home(code = '') {
   stop(); chatClose(); S = null; board?.destroy(); board = null; document.body.classList.remove('dueling'); history.replaceState(null, '', code ? `/?p=${code}` : '/');
   const R = Object.entries(store.rooms).sort((a, b) => b[1].at - a[1].at)[0], HD = pickHero(), HF = [...HD.main.filter((i) => card(i).k === 'M' && card(i).dk === HD.key && !card(i).boss).sort((x, y) => card(y).a - card(x).a).slice(0, 2), ...HD.extra.slice(0, 2)], nm = localStorage.getItem('nt.name') || '';
   app.innerHTML = `<div class="home" style="--a:${HD.hue[0]};--b:${HD.hue[1]};--k:${HD.hue[2]}"><div class="scn">${sceneHtml(HD.key, 16)}</div><div class="drum"></div><div><h1 class="logo"><span>Nghịch</span><span>Thiên</span></h1><p class="tag">Rút một lá, đổi cả thiên mệnh.</p>
-    <form><label><span>Tên của bạn</span><input class="inp" name="n" maxlength="16" autocomplete="nickname" placeholder="Tên của bạn" value="${esc(nm)}"></label>
+    <form><label><span>Tên của bạn</span><input class="inp" name="n" maxlength="16" autocomplete="nickname" placeholder="Tên của bạn" value="${esc(nm)}"></label><div class="vipk" hidden></div>
     ${code ? `<button class="btn gold" data-a="join">Vào phòng ${esc(code)}</button><button type="button" class="btn plain" data-a="back">Về trang chủ</button>` : `<button type="button" class="btn gold" data-a="create">Tạo phòng</button><div class="join"><input class="inp" name="c" maxlength="5" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Nhập mã phòng" aria-label="Mã phòng"><button class="btn" data-a="join">Vào phòng</button></div>`}</form>
     ${R && !code ? `<div class="resume" style="margin-top:12px"><span>Phòng gần nhất: <b>${R[0]}</b></span><button class="btn sm" data-a="resume">Quay lại</button></div>` : ''}
     <div class="links"><button class="link" data-a="cards">Xem ${Object.values(ALL.cards).filter((c) => c.sb !== 'token').length} lá bài</button><button class="link" data-a="guide">Luật chơi</button></div></div>
     <div class="hero">${HF.map((id, i) => `<div class="fc" style="--i:${[-2, -1, 1, 2][i]};--n:${i}">${face(id)}</div>`).join('')}<button class="bossc" data-a="boss" aria-label="Xem bộ ${esc(HD.name)}">${face(HD.boss)}</button><p class="cap">${esc(HD.name)}</p></div></div>`;
+  const vk = $('.vipk', app), vipUi = () => { const on = plain($('form', app).n.value) === 'hieu', has = localStorage.getItem('nt.vip'), st = on ? (has ? 'y' : 'n') : ''; if (vk.dataset.s === st) return; vk.dataset.s = st; vk.hidden = !on; vk.innerHTML = !on ? '' : has ? `<p>${CROWN} Thần Bài đã được nhận diện <button type="button" class="link" data-a="unvip">Bỏ trên máy này</button></p>` : '<label><span>Mật mã Thần Bài</span><input class="inp" name="vk" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Mật mã Thần Bài (không có thì bỏ trống)"></label>'; };
+  const key = () => (plain($('form', app).n.value) !== 'hieu' ? undefined : localStorage.getItem('nt.vip') || $('form', app).vk?.value.trim().toUpperCase() || undefined);
   const f = $('form', app), name = () => { const n = f.n.value.trim(); localStorage.setItem('nt.name', n); return n; };
-  const enter = async (fn, b) => { b.disabled = true; try { const r = await fn(); store.save(r.code, r.token); open(r.code, r.token); } catch (e) { toast(errText(e.code)); b.disabled = false; } };
-  const join = (b) => { const c = (code || f.c.value).trim().toUpperCase(); if (c.length !== 5) { toast('Mã phòng gồm 5 ký tự.'); f.c?.focus(); return; } const t = store.rooms[c]?.t; if (t) return open(c, t); enter(() => api({ a: 'join', c, n: name() }), b); };
-  f.onsubmit = (e) => { e.preventDefault(); if (!code && !f.c.value.trim()) return enter(() => api({ a: 'create', n: name() }), $('[data-a=create]', f)); join($('[data-a=join]', f)); };
-  app.onclick = (e) => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a; if (a === 'join') return; sfx.click(); if (a === 'create') enter(() => api({ a: 'create', n: name() }), b); if (a === 'back') home(); if (a === 'resume') open(R[0], R[1].t); if (a === 'cards') browse(); if (a === 'boss') browse(HD.key, HD.boss); if (a === 'guide') guide(); };
+  const enter = async (fn, b) => { b.disabled = true; try { const k = key(), r = await fn(); if (k) { if (r.vip) localStorage.setItem('nt.vip', k); else { localStorage.removeItem('nt.vip'); toast('Mật mã Thần Bài chưa đúng, bạn vào phòng như người chơi thường.', 6000); } } store.save(r.code, r.token); open(r.code, r.token); } catch (e) { toast(errText(e.code)); b.disabled = false; } };
+  const join = (b) => { const c = (code || f.c.value).trim().toUpperCase(); if (c.length !== 5) { toast('Mã phòng gồm 5 ký tự.'); f.c?.focus(); return; } const t = store.rooms[c]?.t; if (t) return open(c, t); enter(() => api({ a: 'join', c, n: name(), vk: key() }), b); };
+  f.n.addEventListener('input', vipUi); vipUi();
+  f.onsubmit = (e) => { e.preventDefault(); if (!code && !f.c.value.trim()) return enter(() => api({ a: 'create', n: name(), vk: key() }), $('[data-a=create]', f)); join($('[data-a=join]', f)); };
+  app.onclick = (e) => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a; if (a === 'join') return; sfx.click(); if (a === 'create') enter(() => api({ a: 'create', n: name(), vk: key() }), b); if (a === 'unvip') { localStorage.removeItem('nt.vip'); vipUi(); } if (a === 'back') home(); if (a === 'resume') open(R[0], R[1].t); if (a === 'cards') browse(); if (a === 'boss') browse(HD.key, HD.boss); if (a === 'guide') guide(); };
 }
+const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').trim().toLowerCase();
 /** Mỗi lần mở trang chủ là một trùm khác, đi hết 28 bộ rồi mới lặp lại. */
 function pickHero() { let L = []; try { L = JSON.parse(localStorage.getItem('nt.hero')) || []; } catch { /* bỏ qua */ } const all = decks(), R = all.filter((d) => !L.includes(d.key)), P = R.length ? R : all.filter((d) => d.key !== L.at(-1)), d = P[Math.floor(Math.random() * P.length)]; localStorage.setItem('nt.hero', JSON.stringify(R.length ? [...L, d.key] : [d.key])); return d; }
 
@@ -79,7 +83,7 @@ function chatFit() { const v = visualViewport; if (!chatBox || !v) return; const
 const chatEnd = () => { const l = chatBox?.querySelector('.cl'); if (l) l.scrollTop = l.scrollHeight; };
 function chatDraw() {
   const l = chatBox.querySelector('.cl'), end = l.scrollHeight - l.scrollTop - l.clientHeight < 80, me = S.w.me, tm = (t) => new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }); let last = -1;
-  l.innerHTML = S.chat.map((m, i) => { const nx = S.chat[i + 1], end = !nx || nx.p !== m.p || nx.t - m.t > 120000; const nm = m.p !== last && m.p !== me ? `<i>${esc(S.w.pl[m.p]?.n || '')}</i>` : ''; last = m.p; return `<div class="${m.p === me ? 'me' : 'op'}">${nm}<p>${esc(m.x)}</p>${end ? `<time>${tm(m.t)}</time>` : ''}</div>`; }).join('') + S.wait.map((m) => `<div class="me ${m.bad ? 'bad' : 'wt'}"><p>${esc(m.x)}</p>${m.bad ? `<button data-re="${m.k}">Chưa gửi được. Chạm để gửi lại</button>` : '<time>Đang gửi…</time>'}</div>`).join('') || '<p class="empty">Chưa có tin nào. Nhắn gì đó cho đối thủ đi.</p>'; if (end) chatEnd();
+  l.innerHTML = S.chat.map((m, i) => { const nx = S.chat[i + 1], end = !nx || nx.p !== m.p || nx.t - m.t > 120000; const nm = m.p !== last && m.p !== me ? `<i>${esc(S.w.pl[m.p]?.n || '')}</i>` : ''; last = m.p; return `<div class="${m.p === me ? 'me' : 'op'}${S.w.pl[m.p]?.vip ? ' vip' : ''}">${nm}<p>${esc(m.x)}</p>${end ? `<time>${tm(m.t)}</time>` : ''}</div>`; }).join('') + S.wait.map((m) => `<div class="me ${m.bad ? 'bad' : 'wt'}"><p>${esc(m.x)}</p>${m.bad ? `<button data-re="${m.k}">Chưa gửi được. Chạm để gửi lại</button>` : '<time>Đang gửi…</time>'}</div>`).join('') || '<p class="empty">Chưa có tin nào. Nhắn gì đó cho đối thủ đi.</p>'; if (end) chatEnd();
 }
 /** Gửi lần lượt từng tin để giữ đúng thứ tự. */
 async function chatSend(m) {
@@ -108,7 +112,7 @@ function cover() {
   const f = $('.field'); if (!f || !S?.w || !board) return; const w = S.w, op = w.pl[1 - w.me], paused = w.phase === 'duel' && !S.on[1 - w.me]; const key = paused ? 'p' : w.phase === 'over' && !board.busy ? 'o' : ''; const cur = $('.cover', f); if (cur?.dataset.k === key) return; cur?.remove(); if (!key) return;
   let e;
   if (key === 'p') { e = h(`<div class="cover"><h2>Trận tạm dừng</h2><p>${esc(op.n)} đã rời trận hoặc mất kết nối. Trận tự tiếp tục khi ${esc(op.n)} mở lại đường dẫn trên thiết bị cũ.</p><div class="row"><button class="btn gold" data-a="copy">Chép đường dẫn</button><button class="btn plain" data-a="leave">Rời phòng</button></div></div>`); }
-  else { const win = w.G.over.w === w.me, why = { lp: win ? 'Đối thủ đã hết LP.' : 'Bạn đã hết LP.', deck: win ? 'Đối thủ không còn lá để rút.' : 'Bạn không còn lá để rút.', surrender: win ? 'Đối thủ đã đầu hàng.' : 'Bạn đã đầu hàng.' }[w.G.over.why]; e = h(`<div class="cover end ${win ? '' : 'lose'}"><div class="res"><h2>${win ? 'Chiến thắng' : 'Thất bại'}</h2><p>${why}</p><p class="sc">${esc(w.pl[w.me].n)} ${w.score[w.me]} : ${w.score[1 - w.me]} ${esc(op.n)}</p></div>${recap(w)}<div class="row"><button class="btn gold" data-a="again">Đấu lại</button><button class="btn plain" data-a="leave">Rời phòng</button></div></div>`); }
+  else { const win = w.G.over.w === w.me, why = { lp: win ? 'Đối thủ đã hết LP.' : 'Bạn đã hết LP.', deck: win ? 'Đối thủ không còn lá để rút.' : 'Bạn không còn lá để rút.', surrender: win ? 'Đối thủ đã đầu hàng.' : 'Bạn đã đầu hàng.' }[w.G.over.why]; const vw = w.pl[w.G.over.w].vip, vl = w.pl[1 - w.G.over.w].vip; e = h(`<div class="cover end ${win ? '' : 'lose'} ${vw ? 'vipw' : ''}">${vw ? fireworks() : ''}<div class="res">${vw ? `<u class="vt">${CROWN} Thần Bài ${esc(w.pl[w.G.over.w].n)}${win ? '' : ' chiến thắng'}</u>` : ''}<h2>${win ? 'Chiến thắng' : 'Thất bại'}</h2><p>${why}${vl && !vw ? ' Thần Bài cũng có lúc nhường.' : ''}</p><p class="sc">${esc(w.pl[w.me].n)} ${w.score[w.me]} : ${w.score[1 - w.me]} ${esc(op.n)}</p></div>${recap(w)}<div class="row"><button class="btn gold" data-a="again">Đấu lại</button><button class="btn plain" data-a="leave">Rời phòng</button></div></div>`); }
   if (key === 'o') board.fin?.stop();
   e.dataset.k = key; e.onclick = (v) => { const a = v.target.closest('[data-a]')?.dataset.a; if (a === 'copy') copy(); if (a === 'leave') home(); if (a === 'again') act({ a: 'again' }).catch(() => {}); }; f.append(e);
 }
@@ -129,10 +133,15 @@ function lobbyHead() {
   const w = S.w, box = $('.lhead .who'); if (!box) return; const two = !!w.pl[1], bt = banTurn(w);
   /** Hai ô cấm của một người; ô đang tới lượt thì sáng lên. */
   const slots = (i) => { if (!w.bans || !two) return ''; const L = (w.bl || []).filter((x) => x[0] === i); return `<span class="bs">${Array.from({ length: 2 }, (_, k) => (L[k] ? `<span class="bk x" role="img" aria-label="Đã cấm ${esc(deck(L[k][1]).name)}" title="${esc(deck(L[k][1]).name)}">${pic(deck(L[k][1]).boss)}</span>` : `<span class="bk ${bt === i && k === L.length ? 'now' : ''}"></span>`)).join('')}</span>`; };
-  const st = (i) => { const p = w.pl[i]; if (!p) return '<span class="no">Đang chờ người chơi thứ hai</span>'; return `<span class="pw ${bt === i ? 'now' : ''}"><span><b>${esc(p.n)}</b>${i === w.me ? ' (bạn)' : ''} <span class="${p.ready || bt === i ? 'ok' : 'no'}">${!S.on[i] ? 'mất kết nối' : p.ready ? 'sẵn sàng' : w.phase === 'ban' ? (bt === i ? 'đang cấm' : 'chờ tới lượt') : w.phase === 'pick' ? (w.pk === i ? 'đang chọn' : 'nhận bộ còn lại') : w.two ? 'chưa sẵn sàng' : 'đang chọn bài'}</span></span>${slots(i)}</span>`; };
+  const st = (i) => { const p = w.pl[i]; if (!p) return '<span class="no">Đang chờ người chơi thứ hai</span>'; return `<span class="pw ${bt === i ? 'now' : ''} ${p.vip ? 'vip' : ''}"><span>${p.vip ? `<u class="vt">${CROWN} Thần Bài</u> ` : ''}<b>${esc(p.n)}</b>${i === w.me ? ' (bạn)' : ''} <span class="${p.ready || bt === i ? 'ok' : 'no'}">${!S.on[i] ? 'mất kết nối' : p.ready ? 'sẵn sàng' : w.phase === 'ban' ? (bt === i ? 'đang cấm' : 'chờ tới lượt') : w.phase === 'pick' ? (w.pk === i ? 'đang chọn' : 'nhận bộ còn lại') : w.two ? 'chưa sẵn sàng' : 'đang chọn bài'}</span></span>${slots(i)}</span>`; };
   box.innerHTML = st(w.me) + st(1 - w.me) + (w.games ? `<span>Tỉ số ${w.score[w.me]} : ${w.score[1 - w.me]}</span>` : ''); $('.lhead [data-a=share]').hidden = two; $('.lhead [data-a=chat]').hidden = !two; badge();
   const cur = w.bans === 'six' ? 'six' : w.bans ? '2' : '0', M = [['0', 'Tắt'], ['2', '2 bộ'], ['six', 'Bốc 6']];
   $('.lhead .bans').innerHTML = w.me === 0 ? `<span>Cấm</span>${M.map(([v, t]) => `<button data-n="${v}" aria-pressed="${v === cur}">${t}</button>`).join('')}` : `<span>${{ 0: 'Phòng này không cấm bộ', 2: '', six: 'Bốc 6 bộ' }[cur]}</span>`;
+}
+/** Thần Bài vào phòng thì báo cho cả hai, mỗi lần mở phòng một lần. */
+function vipNews() {
+  if (!S.w.pl[1]) return; const i = S.w.pl.findIndex((p, k) => p?.vip && !(S.vipSeen ||= {})[k]); if (i < 0) return; S.vipSeen[i] = 1; const n = esc(S.w.pl[i].n), me = i === S.w.me;
+  document.querySelector('.vipin')?.remove(); const e = h(`<button class="vipin">${CROWN}<b>Thần Bài ${n} đã ngồi vào bàn.</b><span>${me ? 'Đối thủ đang nhìn thấy dòng này đấy.' : 'Giữ chặt bài của bạn!'}</span></button>`); e.onclick = () => e.remove(); document.body.append(e); sfx.fanfare(); setTimeout(() => e.remove(), 4600);
 }
 /** Báo khi vừa có người cấm, và khi cấm xong thì chuyển sang chọn bộ. */
 function banNews(prev) {
@@ -154,7 +163,7 @@ function lobby(prev) {
       if (a === 'chat') return chatOpen(); if (a === 'leave') home(); if (a === 'share') share(); if (a === 'view') browse(S.look); if (a === 'guide') guide(); if (a === 'ban' && S.tgt) { e.target.closest('button').disabled = true; act({ a: 'ban', d: S.tgt }).catch(() => S && $('.lobby') && lobby()); }
       if (a === 'ready') { const b = e.target.closest('button'); b.disabled = true; localStorage.setItem('nt.deck', S.look); (async () => { if (S.w.pl[S.w.me].deck !== S.look) await act({ a: 'deck', d: S.look }); await act({ a: 'ready', r: 1 }); })().catch(() => {}); } if (a === 'unready') act({ a: 'ready', r: 0 }).catch(() => {}); };
   }
-  lobbyHead(); $('.duo')?.remove(); $('.lobby').classList.toggle('duoing', !!w.two); if (w.two) return duo(w);
+  vipNews(); lobbyHead(); $('.duo')?.remove(); $('.lobby').classList.toggle('duoing', !!w.two); if (w.two) return duo(w);
   $('.lobby').classList.toggle('six', !!w.pool && ban);
   $('.dk.rand').hidden = ban; $('.decks').classList.toggle('wait', ban && !mine); document.querySelectorAll('.dk[data-d]').forEach((b) => { const k = b.dataset.d, x = out(k); b.hidden = ban && !!w.pool && !w.pool.includes(k); if (ban && w.pool) b.style.animationDelay = w.pool.indexOf(k) * 90 + 'ms'; b.setAttribute('aria-pressed', ban ? k === (S.tgt || S.look) && (!mine || k === S.tgt) : k === S.look); b.classList.toggle('out', x); b.classList.toggle('aim', ban && mine && k === S.tgt); const i = b.querySelector('i'); if (x && !i) b.insertAdjacentHTML('beforeend', `<i class="${k === S.fresh ? 'new' : ''}">Bị cấm</i>`); else if (!x) i?.remove(); });
   const d = deck(S.look), I = $('.dinfo'), tops = [d.boss, ...d.extra].slice(0, 5), op = w.pl[1 - w.me], last = (w.bl || []).at(-1); I.style.setProperty('--b', d.hue[1]); I.style.setProperty('--k', d.hue[2]);
@@ -163,7 +172,7 @@ function lobby(prev) {
     : P.ready ? `<p>${op ? 'Đang chờ đối thủ sẵn sàng.' : 'Gửi đường dẫn mời để có đối thủ.'}</p><button class="btn plain" data-a="unready">Chọn lại</button>`
       : `${out(S.look) ? '<p>Bộ này đã bị cấm ở ván này. Hãy chọn bộ khác.</p>' : !op && w.bans ? `<p>${w.bans === 'six' ? 'Khi bạn của bạn vào phòng, game sẽ bốc ngẫu nhiên 6 bộ để hai người cấm.' : 'Khi bạn của bạn vào phòng, hai người lần lượt cấm bộ rồi mới chọn.'}</p>` : ''}<button class="btn gold" data-a="ready" ${out(S.look) || (!op && w.bans) ? 'disabled' : ''}>Sẵn sàng với bộ này</button>`;
   I.classList.toggle('banning', ban);
-  I.innerHTML = `${ban ? `<p class="step ${mine ? 'on' : ''}"><b>${mine ? 'Tới lượt bạn cấm' : `${esc(op.n)} đang cấm`}</b><span>Lượt ${(w.bl || []).length + 1}/4</span></p>` : ''}<h2>${esc(d.name)}</h2><p>${esc(d.desc)}</p><dl class="d"><dt>Trùm</dt><dd>${esc(card(d.boss).n)}</dd><dt>Lối chơi</dt><dd>${esc(d.style)}</dd><dt>Độ khó</dt><dd>${DIFF[d.diff]}</dd></dl><div class="mini">${tops.map((id) => `<button data-c="${id}" aria-label="${esc(card(id).n)}">${face(id)}</button>`).join('')}</div><div class="foot">${foot}<button class="btn plain" data-a="view">Xem <span class="n54">đủ 54 </span>lá</button></div>`;
+  I.innerHTML = `${ban ? `<p class="step ${mine ? 'on' : ''}"><b>${mine ? 'Tới lượt bạn cấm' : `${esc(op.n)} đang cấm`}</b><span>Lượt ${(w.bl || []).length + 1}/4</span></p>` : ''}<h2>${esc(d.name)}</h2><p>${esc(d.desc)}</p><dl class="d"><dt>Trùm</dt><dd>${esc(card(d.boss).n)}</dd><dt>Lối chơi</dt><dd>${esc(d.style)}</dd><dt>Độ khó</dt><dd>${DIFF[d.diff]}</dd>${d.main.length > 50 ? `<dt>Số lá</dt><dd>${d.main.length}, dày hơn thường lệ</dd>` : ''}</dl><div class="mini">${tops.map((id) => `<button data-c="${id}" aria-label="${esc(card(id).n)}">${face(id)}</button>`).join('')}</div><div class="foot">${foot}<button class="btn plain" data-a="view">Xem <span class="n54">đủ ${d.main.length + d.extra.length} </span>lá</button></div>`;
 }
 /** Bốc 6: hai bộ cuối đối đầu. Một người chọn, người kia nhận bộ còn lại. */
 function duo(w) {
@@ -190,7 +199,7 @@ let CRED = null; const loadCred = async () => (CRED ||= await fetch('art/credits
 const credLine = (c) => c && `<a href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(c[0])}" target="_blank" rel="noopener">${esc(c[0].replace(/_/g, ' ').replace(/\.[a-z]+$/i, ''))}</a>${c[1] ? `, ${esc(c[1])}` : ''} (${esc(c[2])})`;
 async function credits() {
   modal.innerHTML = `<div class="mo"><header><h2>Nguồn tranh</h2><button class="btn sm">Đóng</button></header><div class="guide"><div><p>Tranh lá bài lấy từ Wikimedia Commons. Mọi tranh đều đã được cắt khung và chỉnh màu. Vài tranh khủng long được ghép nền phong cảnh từ các ảnh khác trong danh sách này. Các bản chỉnh từ ảnh CC BY-SA được phát hành lại theo đúng giấy phép CC BY-SA của ảnh gốc.</p><ul class="cr"></ul></div></div></div>`; $('header .btn', modal).onclick = close;
-  const C = await loadCred(); const u = $('.cr', modal); if (u) u.innerHTML = Object.entries(C).map(([i, c]) => `<li><b>${esc(card(i)?.n || i)}</b>: ${credLine(c)}</li>`).join('');
+  const C = await loadCred(); const u = $('.cr', modal); if (u) u.innerHTML = Object.entries(C).map(([i, c]) => `<li><b>${esc(card(i)?.n || (card(i.slice(0, -1)) ? `${card(i.slice(0, -1)).n} (${card(i.slice(0, -1)).form?.[1] || 'dạng 2'})` : i))}</b>: ${credLine(c)}</li>`).join('');
 }
 function dialog(t, L) { modal.innerHTML = `<div class="dlg"><div role="dialog" aria-modal="true"><h2>${t}</h2><div style="display:grid;gap:9px"></div></div></div>`; const b = $('.dlg div div', modal); L.forEach(([n, c, f]) => { const x = h(`<button class="btn ${c}">${n}</button>`); x.onclick = () => { close(); f?.(); }; b.append(x); }); $('.dlg', modal).onclick = (e) => { if (e.target.className === 'dlg') close(); }; }
 /** Máy bật "giảm chuyển động" thì hỏi một lần, đừng lặng lẽ tắt hiệu ứng. */
@@ -205,7 +214,7 @@ function browse(key = 'oly', focus) {
   const tab = (k, f) => {
     modal.querySelectorAll('.tabs button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.k === k); if (b.dataset.k === k) b.scrollIntoView({ inline: 'center', block: 'nearest' }); });
     const d = deck(k), n = {}; (d.main || []).forEach((i) => { n[i] = (n[i] || 0) + 1; }); const ids = d.main ? Object.keys(n) : cardsOf('c'), sec = (t, L) => (L.length ? `<h3>${t}</h3>` + L.map((i) => `<button data-i="${i}" aria-label="${esc(card(i).n)}">${face(i)}${n[i] > 1 ? `<span class="x">×${n[i]}</span>` : ''}</button>`).join('') : '');
-    G.innerHTML = d.main ? sec('30 lá riêng', ids.filter((i) => card(i).dk === k)) + sec('4 quái Dung hợp trong Extra Deck', d.extra) + sec('20 lá dùng chung', ids.filter((i) => card(i).dk === 'c')) : sec(`${ids.length} lá dùng chung cho các bộ`, ids); G.scrollTop = 0; show(f || d.boss || ids[0]);
+    G.innerHTML = d.main ? sec('30 lá riêng', ids.filter((i) => card(i).dk === k)) + sec('4 quái Dung hợp trong Extra Deck', d.extra) + sec(`${ids.filter((i) => card(i).dk === 'c').length} lá dùng chung`, ids.filter((i) => card(i).dk === 'c')) : sec(`${ids.length} lá dùng chung cho các bộ`, ids); G.scrollTop = 0; show(f || d.boss || ids[0]);
   };
   modal.firstChild.onclick = (e) => { const i = e.target.closest('[data-i]'), k = e.target.closest('[data-k]'); if (i) { sfx.click(); show(i.dataset.i); } if (k) { sfx.click(); tab(k.dataset.k); } if (e.target.closest('[data-x]')) close(); }; tab(key, focus);
 }

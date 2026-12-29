@@ -1,6 +1,6 @@
 # Nghịch Thiên
 
-Game đấu bài 2 người trên 2 thiết bị. Luật cổ điển, mỗi người 12000 LP, 1106 lá bài, 28 bộ dựng sẵn (mỗi bộ 50 lá và 4 quái Dung hợp).
+Game đấu bài 2 người trên 2 thiết bị. Luật cổ điển, mỗi người 12000 LP, 1140 lá bài, 29 bộ dựng sẵn (mỗi bộ 50 đến 55 lá và 4 quái Dung hợp).
 
 ## Đưa lên Vercel
 
@@ -43,6 +43,14 @@ Mở `http://localhost:3000`. Điện thoại cùng wifi mở địa chỉ thứ
 
 Hai người lần lượt cấm từng bộ một, mỗi người 2 bộ, công khai, xong mới chọn bộ. Ván đầu bốc ngẫu nhiên người cấm trước, ván sau đổi lại. Chủ phòng có thể tắt, hoặc chọn “Bốc 6”: game bốc ngẫu nhiên 6 bộ, mỗi người cấm 2, người không cấm lượt cuối chọn trước 1 trong 2 bộ còn lại. Đổi các con số này ở `BANS` và `POOL` trong `lib/room.js`.
 
+## Danh hiệu Thần Bài
+
+Người nhập đúng tên và mật mã ở trang chủ sẽ có khung tên, lưng bài, màn đối đầu và triện chiến thắng mạ vàng. Chỉ là hình thức, không đụng tới xáo bài hay luật. Máy nào nhập đúng một lần thì nhớ luôn. Muốn đổi mật mã: chạy lệnh dưới đây với mật mã mới (viết hoa), rồi dán kết quả vào `VIP.key` ở đầu `lib/room.js`. Đổi tên thì sửa `VIP.name` (viết thường, không dấu).
+
+```
+node -e "console.log(require('crypto').createHash('sha256').update('MAT-MA-MOI').digest('hex'))"
+```
+
 ## Khi một người out
 
 - Quá khoảng 13 giây không có tín hiệu (mất mạng, chuyển tab, tắt màn hình) thì trận tạm dừng và chờ không giới hạn.
@@ -51,7 +59,7 @@ Hai người lần lượt cấm từng bộ một, mỗi người 2 bộ, công
 
 ## Sửa lá bài
 
-- Lá của từng bộ nằm trong `game/cards/` (một số bộ gộp chung trong `gop1.js`, `gop2.js`), kiểu đánh của từng quái nằm ở bảng `STRIKE` trong `decks.js`, 20 lá dùng chung của mỗi bộ nằm trong `game/cards/decks.js`. 47 cặp Oan gia ngõ hẹp nằm cuối `game/cards/common.js`.
+- Lá của từng bộ nằm trong `game/cards/` (một số bộ gộp chung trong `gop1.js`, `gop2.js`), kiểu đánh của từng quái nằm ở bảng `STRIKE` trong `decks.js`, lá dùng chung của mỗi bộ (20 lá, bộ mạnh nhiều hơn vài lá) nằm trong `game/cards/decks.js`. 47 cặp Oan gia ngõ hẹp nằm cuối `game/cards/common.js`.
 - Chữ hiệu ứng trên lá được sinh tự động từ phần khai báo, nên chữ và luật luôn khớp nhau.
 - Sửa xong chạy: `npm run cards` (cập nhật dữ liệu cho giao diện), `npm test`, và `npm run balance` (cho máy tự đấu để xem tỉ lệ thắng từng bộ).
 - Khi thay đổi làm các trận đang dở không còn đúng, tăng số `ENGINE` trong `game/engine.js`. Các trận cũ sẽ quay về phòng chờ thay vì chạy sai.
