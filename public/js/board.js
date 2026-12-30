@@ -52,7 +52,7 @@ export class Board {
   sound() { this.d.tools.querySelector('[data-t=snd]').innerHTML = this.cb.soundOn() ? ICON.on : ICON.off; this.d.tools.querySelector('[data-t=snd]').className = this.cb.soundOn() ? '' : 'off'; }
   tool(t) {
     if (t === 'snd') { this.cb.toggleSound(); this.sound(); } else if (t === 'menu') this.cb.menu(); else if (t === 'auto') this.cb.auto(); else if (t === 'log') this.toggleLog(); else if (t === 'chat') this.cb.chat();
-    else { const o = this.d.duel.querySelector('.emos'); if (o) return o.remove(); const e = h(`<div class="emos"><div class="em">${EMOS.map((x, i) => `<button data-e="${i}">${x}</button>`).join('')}</div><div class="ta">${TAUNTS.map((x, i) => `<button data-e="${EMOS.length + i}">${esc(x)}</button>`).join('')}${this.vip(this.me) ? VIP_TAUNTS.map((x, i) => `<button class="vip" data-e="${EMOS.length + TAUNTS.length + i}">${esc(x)}</button>`).join('') : ''}</div></div>`); e.onclick = (v) => { const b = v.target.closest('button'); if (b) { this.cb.emote(+b.dataset.e); e.remove(); } }; this.d.duel.append(e); }
+    else { const o = this.d.duel.querySelector('.emob'); if (o) return o.remove(); const e = h(`<div class="emob"><div class="emos"><div class="em">${EMOS.map((x, i) => `<button data-e="${i}">${x}</button>`).join('')}</div><div class="ta">${TAUNTS.map((x, i) => `<button data-e="${EMOS.length + i}">${esc(x)}</button>`).join('')}${this.vip(this.me) ? VIP_TAUNTS.map((x, i) => `<button class="vip" data-e="${EMOS.length + TAUNTS.length + i}">${esc(x)}</button>`).join('') : ''}</div></div></div>`); e.onclick = (v) => { v.stopPropagation(); const b = v.target.closest('button'); if (b) this.cb.emote(+b.dataset.e); if (b || v.target === e) e.remove(); }; this.d.duel.append(e); }
   }
   /** Người p có danh hiệu Thần Bài không. */
   vip(p) { return !!this.info?.[p]?.vip; }
@@ -155,7 +155,7 @@ export class Board {
   }
   plate(p) {
     const P = this.G.pl[p], me = p === this.me, el = me ? this.d.me : this.d.op, I = this.info[p], D = deck(P.key);
-    if (!el.firstChild || el.dataset.k !== P.key + I.n) { el.dataset.k = P.key + I.n; el.classList.toggle('vip', !!I.vip); el.innerHTML = `${I.vip ? `<u class="vt">${CROWN} Thần Bài</u>` : ''}<div class="n"><span></span><em></em></div><div class="lp"></div><div class="bar"><i></i></div>`; el.querySelector('span').textContent = I.n; el.style.setProperty('--c', D.hue[1]); }
+    const pk = P.key + I.n + (I.vip ? '*' : ''); if (!el.firstChild || el.dataset.k !== pk) { el.dataset.k = pk; el.classList.toggle('vip', !!I.vip); el.innerHTML = `${I.vip ? `<u class="vt">${CROWN} Thần Bài</u>` : ''}<div class="n"><span></span><em></em></div><div class="lp"></div><div class="bar"><i></i></div>`; el.querySelector('span').textContent = I.n; el.style.setProperty('--c', D.hue[1]); }
     el.querySelector('.n em').textContent = `${P.h.length} lá`; el.querySelector('.lp').textContent = P.lp; el.querySelector('.bar i').style.width = Math.min(100, (100 * P.lp) / (this.G.lp0 || 12000)) + '%'; el.classList.toggle('turn', this.G.tp === p);
   }
 

@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { handle, isVip, AWAY, VIP } from '../lib/room.js'; import { getStore } from '../lib/store.js';
+import { handle, isVip, vipKey, AWAY, VIP } from '../lib/room.js'; import { getStore } from '../lib/store.js';
 import { Duel } from '../game/engine.js'; import { botAnswer, lcg } from '../game/bot.js';
 const db = getStore(); const no = (p, code) => assert.rejects(p, (e) => e.code === code);
 async function setup(keepBans) {
@@ -113,12 +113,25 @@ test('Redis trục trặc đúng lúc lưu nước đi: trận không lệch, th
 });
 
 test('Thần Bài: đúng tên và đúng mật mã mới được, không đổi gì trong trận, câu riêng chỉ Thần Bài gửi được', async () => {
-  const { createHash } = await import('node:crypto'), old = VIP.key; VIP.key = createHash('sha256').update('MA-THU').digest('hex');
+  const old = VIP.key; VIP.key = vipKey('MA-THU');
   try {
     for (const [n, k, ok] of [['Hieu', 'MA-THU', 1], [' Hiếu ', ' ma-thu ', 1], ['HIEU', 'ma-thu', 1], ['Hieu', 'sai', 0], ['Hieu', undefined, 0], ['Hieu', ['MA-THU'], 0], ['Hieu2', 'MA-THU', 0], ['Trúc', 'MA-THU', 0], ['', '', 0]]) assert.equal(!!isVip(n, k), !!ok, `${n} / ${k}`);
-    const H = (b) => handle(db, b, 3e12), A = await H({ a: 'create', n: 'Hieu', vk: 'MA-THU' }), B = await H({ a: 'join', c: A.code, n: 'Hieu', vk: 'nham' }), call = (p, b) => H({ ...b, c: A.code, t: p ? B.token : A.token }); assert.equal(A.vip, 1); assert.equal(B.vip, undefined);
+    const H = (b) => handle(db, b, 3e12), A = await H({ a: 'create', n: 'Hieu', vk: 'MA-THU' }), B = (await no(H({ a: 'join', c: A.code, n: 'Hieu', vk: 'nham' }), 'vk'), await H({ a: 'join', c: A.code, n: 'Hieu' })), call = (p, b) => H({ ...b, c: A.code, t: p ? B.token : A.token }); assert.equal(A.vip, 1); assert.equal(B.vip, undefined);
     let w = (await call(1, { a: 'poll', v: 0 })).w; assert.equal(w.pl[0].vip, 1); assert.equal(w.pl[1].vip, undefined); assert.equal(JSON.stringify(w).includes('MA-THU'), false, 'không lộ mật mã');
     await call(0, { a: 'emote', e: 21 }); await no(call(1, { a: 'emote', e: 21 }), 'bad'); await no(call(0, { a: 'emote', e: 24 }), 'bad');
     await call(0, { a: 'bans', n: 0 }); await call(0, { a: 'deck', d: 'lp' }); await call(1, { a: 'deck', d: 'oly' }); await call(0, { a: 'ready', r: 1 }); w = (await call(1, { a: 'ready', r: 1 })).w; const [room] = await db.get(A.code, ['room']), R = JSON.parse(room), g = new Duel({ decks: ['lp', 'oly'], seed: R.seed, first: R.first }); assert.deepEqual(w.G.pl[1].h.map((c) => c.id), g.P[1].h.map((c) => c.id), 'bài chia đúng như xáo thường'); assert.equal(w.G.pl[0].lp, 12000); assert.equal(w.G.pl[0].h.length, w.G.pl[1].h.length);
+  } finally { VIP.key = old; }
+});
+
+test('Thần Bài: bộ gõ tiếng Việt làm méo mật mã vẫn nhận, và nhận được cả khi đã ngồi trong phòng cũ hay đang đấu', async () => {
+  const old = VIP.key; VIP.key = vipKey('THAN WCAAG2');
+  try {
+    for (const k of ['THAN WCAAG2', 'than-ưcâg2', 'THAN ƯCÂG2'.normalize('NFD'), 'THAN–WCAÀG', ' thanwcaag2 ']) assert.ok(isVip('Hiếu', k), k); for (const k of ['', 'THAN', 'WCAAG2', 'THAN WCAAG X', 22, null, {}]) assert.ok(!isVip('Hieu', k), String(k));
+    const H = (b) => handle(db, b, 4e12); await no(H({ a: 'create', n: 'Hieu', vk: 'sai' }), 'vk'); const A = await H({ a: 'create', n: 'Hieu' }), B = await H({ a: 'join', c: A.code, n: 'Trúc', vk: 'sai' }), call = (p, b) => H({ ...b, c: A.code, t: p ? B.token : A.token });
+    await no(call(0, { a: 'vip', vk: 'sai' }), 'vk'); await no(call(1, { a: 'vip', vk: 'THAN WCAAG2' }), 'vk'); // sai mã, và đúng mã nhưng sai tên
+    await call(0, { a: 'bans', n: 0 }); await call(0, { a: 'deck', d: 'oly' }); await call(1, { a: 'deck', d: 'dv' }); await call(0, { a: 'ready', r: 1 }); await call(1, { a: 'ready', r: 1 });
+    const a = (await call(0, { a: 'poll', v: 0 })).w, b = (await call(1, { a: 'poll', v: 0 })).w; assert.equal(a.pl[0].vip, undefined); const r = await call(0, { a: 'vip', vk: 'than ưcâg2' }), q = await call(1, { a: 'poll', v: 0 });
+    assert.equal(r.w.pl[0].vip, 1); assert.equal(q.w.pl[0].vip, 1); assert.equal(q.w.pl[1].vip, undefined); assert.equal(q.v, r.v); assert.deepEqual(r.w.G, a.G, 'trận đang đấu giữ nguyên'); assert.deepEqual(q.w.G, b.G);
+    const p = r.w.G.req.wait ? 1 : 0, z = p ? q.w : r.w; assert.ok((await call(p, { a: 'act', i: [z.G.req.n - 1], s: z.G.st })).w.pl[0].vip, 'đánh tiếp được và còn danh hiệu');
   } finally { VIP.key = old; }
 });

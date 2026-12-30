@@ -34,7 +34,7 @@ export const GUIDE = `<div>
 <h3>Cấm và chọn bộ</h3>
 <ul><li>Trước mỗi ván, hai người lần lượt cấm từng bộ một, mỗi người 2 bộ. Bên kia thấy ngay bộ vừa bị cấm. Đủ 4 lượt mới được chọn bộ của mình.</li><li>Ván đầu bốc ngẫu nhiên người cấm trước, các ván sau đổi lại. Bộ bị cấm thì không ai dùng được trong ván đó. Chủ phòng có thể tắt phần cấm bộ.</li><li><b>Bốc 6</b>: game bốc ngẫu nhiên 6 bộ, hai người lần lượt cấm, mỗi người 2 bộ. Ai không phải cấm lượt cuối thì được chọn trước 1 trong 2 bộ còn lại, người kia nhận bộ kia, nên không bao giờ trùng bộ.</li></ul>
 <h3>Oan gia ngõ hẹp</h3>
-<ul><li>Có 47 cặp nhân vật khác bộ mang duyên nợ với nhau. Khi cả hai cùng ngửa mặt ở hai phía đối diện, họ đối đáp một câu và để lại một hiệu ứng nhỏ. Mỗi cặp chỉ diễn 1 lần mỗi trận. Chạm vào màn hình để bỏ qua.</li></ul>
+<ul><li>Có 188 cặp nhân vật khác bộ mang duyên nợ với nhau. Khi cả hai cùng ngửa mặt ở hai phía đối diện, họ đối đáp một câu và để lại một hiệu ứng nhỏ. Mỗi cặp chỉ diễn 1 lần mỗi trận. Chạm vào màn hình để bỏ qua.</li></ul>
 <h3>Đòn đánh và cảnh sân</h3>
 <ul><li>Mỗi quái có kiểu đánh hợp với nó: chém, đâm, bắn tên, cào cắn, nện, quyền cước, súng, đại bác, tên lửa, sét, lửa, nước, băng, gió, phép, bóng tối, âm thanh. Trùm của mỗi bộ có đòn riêng. Đây chỉ là hình ảnh, không đổi luật.</li><li>Mỗi nửa sân là phong cảnh của bộ bài bên đó. Mở lá Môi trường thì cảnh đổi theo lá.</li></ul>
 <h3>Sân đấu biết đau</h3>

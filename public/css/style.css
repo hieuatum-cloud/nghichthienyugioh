@@ -269,3 +269,6 @@ html.calm .scn i, html.calm .scn .dr, html.calm .fs img, html.calm .foil::after,
 html.calm .back.vip::after, html.calm .pw.vip b, html.calm .plate.vip .n span, html.calm .vipin { animation: none !important; } html.calm .back.vip::after { display: none; }
 @media (max-height: 460px) and (orientation: landscape) { .home:has(.vipk:not([hidden])) .tag, .home:has(.vipk:not([hidden])) .vipk label span { display: none; } .home:has(.vipk:not([hidden])) .logo { font-size: min(8vw, 18vh); } }
 .hero .fc .foil::after { animation: none; transform: translateX(-100%); } .hero .fc .face { box-shadow: -6px 8px 12px #0008; }
+.vipb { padding: 2px 0; font-size: 14px; color: #ffe9a8; }
+.emob { position: absolute; inset: 0; z-index: 130; }
+@media (max-height: 460px) { .feud .fx { font-size: 14px; line-height: 1.2; padding: 3px 12px; bottom: 2%; } .feud p.say { bottom: 21%; padding: 6px 12px; } .feud p.say.r { bottom: 17%; } }

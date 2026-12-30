@@ -83,13 +83,13 @@ test('lá chung mới: hút máu, tẩm độc, đọ bài, soi tay, luân hồi
 });
 test('chỉ 3 lá chung có mặt ở mọi bộ', async () => { const { DECKLIST } = await import('../game/index.js'); const D = Object.values(DECKLIST), all = D[0].main.filter((i) => i[0] === 'c' && /^c\d/.test(i) && D.every((d) => d.main.includes(i))); assert.equal(new Set(all).size, 3); });
 
-test('Oan gia ngõ hẹp: đủ 47 cặp, gặp ở hai phía đối diện mới diễn, đúng hiệu ứng, mỗi cặp 1 lần mỗi trận', () => {
-  const F = publicCards().feuds; assert.equal(F.length, 47); assert.equal(new Set(F.map((f) => f.a + f.b)).size, 47); for (const f of F) { assert.notEqual(f.a, f.b); assert.ok(f.qa && f.qb && f.why); }
+test('Oan gia ngõ hẹp: đủ 188 cặp, bộ 19-01 đứng ngoài, gặp ở hai phía đối diện mới diễn, đúng hiệu ứng, mỗi cặp 1 lần mỗi trận', () => {
+  const F = publicCards().feuds; assert.equal(F.length, 188); assert.equal(new Set(F.map((f) => [f.a, f.b].sort().join())).size, 188); assert.ok(F.every((f) => CARDS[f.a].deck !== 'lp' && CARDS[f.b].deck !== 'lp')); for (const f of F) { assert.notEqual(f.a, f.b); assert.ok(f.qa && f.qb && f.why); }
   const run = (g) => { const it = g.settle(null); let r = it.next(), n = 0; while (!r.done && n++ < 50) r = it.next(auto(r.value)); };
   F.forEach((f, i) => { for (const p of [0, 1]) { // người nói trước đứng ở phía nào cũng được
-    const g = arena('oly'), a = g.put(p, CARDS[f.a].name), b = g.put(1 - p, CARDS[f.b].name), v = [g.atk(a), g.atk(b)], lp = g.P.map((P) => P.lp), h = g.P.map((P) => P.h.length); g.feud();
+    const g = arena('oly'), a = g.put(p, CARDS[f.a].name), b = g.put(1 - p, CARDS[f.b].name), v = [g.atk(a), g.atk(b)], lp = g.P.map((P) => P.lp), h = g.P.map((P) => P.h.length), na = [g.has(a, 'noatk'), g.has(b, 'noatk')]; g.feud();
     const ev = g.ev.filter((e) => e.t === 'feud' && e.i === i); assert.equal(ev.length, 1); assert.equal(ev[0].a, a.u);
-    assert.equal(g.atk(a) - v[0], f.fx === 'dd' || f.fx === 'ac' ? 500 : 0, f.a); assert.equal(g.atk(b) - v[1], f.fx === 'dd' ? 500 : 0); assert.equal(g.has(a, 'noatk'), f.fx === 'sa'); assert.equal(g.has(b, 'noatk'), f.fx === 'sb');
+    assert.equal(g.atk(a) - v[0], f.fx === 'dd' || f.fx === 'ac' ? 500 : 0, f.a); assert.equal(g.atk(b) - v[1], f.fx === 'dd' ? 500 : 0); assert.equal(g.has(a, 'noatk'), na[0] || f.fx === 'sa'); assert.equal(g.has(b, 'noatk'), na[1] || f.fx === 'sb'); assert.ok(!(na[0] && f.fx === 'sa') && !(na[1] && f.fx === 'sb'), 'hiệu ứng phải có tác dụng thật');
     assert.deepEqual(g.P.map((P) => P.lp), lp.map((x) => x + (f.fx === 'hn' ? 500 : 0))); assert.deepEqual(g.P.map((P) => P.h.length), h.map((x) => x + (f.fx === 'tl' ? 1 : 0)));
     run(g); assert.equal(g.ev.filter((e) => e.t === 'feud' && e.i === i).length, 1, 'không diễn lại');
   } });

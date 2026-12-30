@@ -24,13 +24,13 @@ function home(code = '') {
     <div class="links"><button class="link" data-a="cards">Xem ${Object.values(ALL.cards).filter((c) => c.sb !== 'token').length} lá bài</button><button class="link" data-a="guide">Luật chơi</button></div></div>
     <div class="hero">${HF.map((id, i) => `<div class="fc" style="--i:${[-2, -1, 1, 2][i]};--n:${i}">${face(id)}</div>`).join('')}<button class="bossc" data-a="boss" aria-label="Xem bộ ${esc(HD.name)}">${face(HD.boss)}</button><p class="cap">${esc(HD.name)}</p></div></div>`;
   const vk = $('.vipk', app), vipUi = () => { const on = plain($('form', app).n.value) === 'hieu', has = localStorage.getItem('nt.vip'), st = on ? (has ? 'y' : 'n') : ''; if (vk.dataset.s === st) return; vk.dataset.s = st; vk.hidden = !on; vk.innerHTML = !on ? '' : has ? `<p>${CROWN} Thần Bài đã được nhận diện <button type="button" class="link" data-a="unvip">Bỏ trên máy này</button></p>` : '<label><span>Mật mã Thần Bài</span><input class="inp" name="vk" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Mật mã Thần Bài (không có thì bỏ trống)"></label>'; };
-  const key = () => (plain($('form', app).n.value) !== 'hieu' ? undefined : localStorage.getItem('nt.vip') || $('form', app).vk?.value.trim().toUpperCase() || undefined);
+  const key = () => (plain($('form', app).n.value) !== 'hieu' ? undefined : localStorage.getItem('nt.vip') || $('form', app).vk?.value.trim() || undefined);
   const f = $('form', app), name = () => { const n = f.n.value.trim(); localStorage.setItem('nt.name', n); return n; };
-  const enter = async (fn, b) => { b.disabled = true; try { const k = key(), r = await fn(); if (k) { if (r.vip) localStorage.setItem('nt.vip', k); else { localStorage.removeItem('nt.vip'); toast('Mật mã Thần Bài chưa đúng, bạn vào phòng như người chơi thường.', 6000); } } store.save(r.code, r.token); open(r.code, r.token); } catch (e) { toast(errText(e.code)); b.disabled = false; } };
-  const join = (b) => { const c = (code || f.c.value).trim().toUpperCase(); if (c.length !== 5) { toast('Mã phòng gồm 5 ký tự.'); f.c?.focus(); return; } const t = store.rooms[c]?.t; if (t) return open(c, t); enter(() => api({ a: 'join', c, n: name(), vk: key() }), b); };
+  const enter = async (fn, b) => { b.disabled = true; try { const k = key(), r = await fn(); if (k && r.vip) localStorage.setItem('nt.vip', k); store.save(r.code, r.token); open(r.code, r.token); } catch (e) { toast(errText(e.code), e.code === 'vk' ? 6000 : undefined); b.disabled = false; if (e.code === 'vk') { localStorage.removeItem('nt.vip'); vipUi(); f.vk?.focus(); f.vk?.select(); } } };
+  const join = (b) => { const c = (code || f.c.value).trim().toUpperCase(); if (c.length !== 5) { toast('Mã phòng gồm 5 ký tự.'); f.c?.focus(); return; } const t = store.rooms[c]?.t; if (t) return open(c, t, key()); enter(() => api({ a: 'join', c, n: name(), vk: key() }), b); };
   f.n.addEventListener('input', vipUi); vipUi();
   f.onsubmit = (e) => { e.preventDefault(); if (!code && !f.c.value.trim()) return enter(() => api({ a: 'create', n: name(), vk: key() }), $('[data-a=create]', f)); join($('[data-a=join]', f)); };
-  app.onclick = (e) => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a; if (a === 'join') return; sfx.click(); if (a === 'create') enter(() => api({ a: 'create', n: name(), vk: key() }), b); if (a === 'unvip') { localStorage.removeItem('nt.vip'); vipUi(); } if (a === 'back') home(); if (a === 'resume') open(R[0], R[1].t); if (a === 'cards') browse(); if (a === 'boss') browse(HD.key, HD.boss); if (a === 'guide') guide(); };
+  app.onclick = (e) => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a; if (a === 'join') return; sfx.click(); if (a === 'create') enter(() => api({ a: 'create', n: name(), vk: key() }), b); if (a === 'unvip') { localStorage.removeItem('nt.vip'); vipUi(); } if (a === 'back') home(); if (a === 'resume') open(R[0], R[1].t, key()); if (a === 'cards') browse(); if (a === 'boss') browse(HD.key, HD.boss); if (a === 'guide') guide(); };
 }
 const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').trim().toLowerCase();
 /** Mỗi lần mở trang chủ là một trùm khác, đi hết 28 bộ rồi mới lặp lại. */
@@ -38,9 +38,9 @@ function pickHero() { let L = []; try { L = JSON.parse(localStorage.getItem('nt.
 
 // ---------- kết nối phòng ----------
 function stop() { clearTimeout(timer); timer = 0; }
-function open(code, token) {
-  stop(); app.onclick = null; history.replaceState(null, '', `/?p=${code}`); store.save(code, token);
-  S = { code, token, v: -1, w: null, on: [true, true], hb: 0, em: 0, first: true, fail: 0, chat: [], cn: [0, 0], wait: [], read: +(localStorage.getItem('nt.read.' + code) || 0) }; chatClose(); app.innerHTML = '<p class="boot">Đang vào phòng…</p>'; poll(); keepAwake();
+function open(code, token, vk) {
+  stop(); $('#toast').classList.remove('on'); app.onclick = null; history.replaceState(null, '', `/?p=${code}`); store.save(code, token);
+  S = { code, token, vk, v: -1, w: null, on: [true, true], hb: 0, em: 0, first: true, fail: 0, chat: [], cn: [0, 0], wait: [], read: +(localStorage.getItem('nt.read.' + code) || 0) }; chatClose(); app.innerHTML = '<p class="boot">Đang vào phòng…</p>'; poll(); keepAwake();
 }
 async function poll() {
   stop(); const me = S; if (!me || document.hidden) return; const now = Date.now(), hb = now - me.hb > 3500 ? 1 : 0;
@@ -56,7 +56,17 @@ function take(r) {
   if (r.em && r.em.s > S.em) { if (S.em || Date.now() - r.em.t < 5000) board?.emote(r.em.p, r.em.e); S.em = r.em.s; }
   const news = r.ch ? chatTake(r.ch) : null;
   if (r.w && r.v > S.v) { const p = S.w; S.v = r.v; S.w = r.w; if (p && p.phase !== 'duel' && p.pl.filter(Boolean).length < r.w.pl.filter(Boolean).length) sfx.join(); render(p); } else if (S.w && old.some((x, i) => x !== S.on[i])) presence(old);
-  if (news) chatNews(news); S.first = false;
+  if (news) chatNews(news); S.first = false; if (S.w) vipClaim();
+}
+/** Tên đúng, chưa có danh hiệu (vào phòng từ trước khi nhập mật mã): có mật mã thì nhận luôn, khỏi phải lập phòng mới. */
+const vipMiss = () => { const P = S?.w?.pl[S.w.me]; return !!P && !P.vip && plain(P.n) === 'hieu'; };
+function vipClaim(k = S.vk || localStorage.getItem('nt.vip')) {
+  if (!k || S.claim || !vipMiss()) return; S.claim = 1;
+  call({ a: 'vip', vk: k }).then(() => { localStorage.setItem('nt.vip', k); toast('Đã nhận danh hiệu Thần Bài.'); }).catch((e) => { if (e.code !== 'vk') { setTimeout(() => { if (S) S.claim = 0; }, 4000); return; } localStorage.removeItem('nt.vip'); toast('Mật mã Thần Bài chưa đúng.', 5000); });
+}
+function vipAsk() {
+  dialog('Mật mã Thần Bài', [['Xác nhận', 'gold', () => { const k = i.value.trim(); if (k) { S.claim = 0; vipClaim(k); } }], ['Để sau', '']]);
+  const i = h('<input class="inp" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Mật mã Thần Bài">'), b = $('.dlg div div', modal); b.prepend(i); i.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('button', b).click(); } }; i.focus();
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S) { S.hb = 0; poll(); keepAwake(); } else stop(); });
 addEventListener('online', () => S && poll());
@@ -133,7 +143,7 @@ function lobbyHead() {
   const w = S.w, box = $('.lhead .who'); if (!box) return; const two = !!w.pl[1], bt = banTurn(w);
   /** Hai ô cấm của một người; ô đang tới lượt thì sáng lên. */
   const slots = (i) => { if (!w.bans || !two) return ''; const L = (w.bl || []).filter((x) => x[0] === i); return `<span class="bs">${Array.from({ length: 2 }, (_, k) => (L[k] ? `<span class="bk x" role="img" aria-label="Đã cấm ${esc(deck(L[k][1]).name)}" title="${esc(deck(L[k][1]).name)}">${pic(deck(L[k][1]).boss)}</span>` : `<span class="bk ${bt === i && k === L.length ? 'now' : ''}"></span>`)).join('')}</span>`; };
-  const st = (i) => { const p = w.pl[i]; if (!p) return '<span class="no">Đang chờ người chơi thứ hai</span>'; return `<span class="pw ${bt === i ? 'now' : ''} ${p.vip ? 'vip' : ''}"><span>${p.vip ? `<u class="vt">${CROWN} Thần Bài</u> ` : ''}<b>${esc(p.n)}</b>${i === w.me ? ' (bạn)' : ''} <span class="${p.ready || bt === i ? 'ok' : 'no'}">${!S.on[i] ? 'mất kết nối' : p.ready ? 'sẵn sàng' : w.phase === 'ban' ? (bt === i ? 'đang cấm' : 'chờ tới lượt') : w.phase === 'pick' ? (w.pk === i ? 'đang chọn' : 'nhận bộ còn lại') : w.two ? 'chưa sẵn sàng' : 'đang chọn bài'}</span></span>${slots(i)}</span>`; };
+  const st = (i) => { const p = w.pl[i]; if (!p) return '<span class="no">Đang chờ người chơi thứ hai</span>'; return `<span class="pw ${bt === i ? 'now' : ''} ${p.vip ? 'vip' : ''}"><span>${p.vip ? `<u class="vt">${CROWN} Thần Bài</u> ` : ''}<b>${esc(p.n)}</b>${i === w.me ? ' (bạn)' : ''} ${i === w.me && vipMiss() ? '<button class="link vipb" data-a="vip">Nhập mật mã Thần Bài</button> ' : ''}<span class="${p.ready || bt === i ? 'ok' : 'no'}">${!S.on[i] ? 'mất kết nối' : p.ready ? 'sẵn sàng' : w.phase === 'ban' ? (bt === i ? 'đang cấm' : 'chờ tới lượt') : w.phase === 'pick' ? (w.pk === i ? 'đang chọn' : 'nhận bộ còn lại') : w.two ? 'chưa sẵn sàng' : 'đang chọn bài'}</span></span>${slots(i)}</span>`; };
   box.innerHTML = st(w.me) + st(1 - w.me) + (w.games ? `<span>Tỉ số ${w.score[w.me]} : ${w.score[1 - w.me]}</span>` : ''); $('.lhead [data-a=share]').hidden = two; $('.lhead [data-a=chat]').hidden = !two; badge();
   const cur = w.bans === 'six' ? 'six' : w.bans ? '2' : '0', M = [['0', 'Tắt'], ['2', '2 bộ'], ['six', 'Bốc 6']];
   $('.lhead .bans').innerHTML = w.me === 0 ? `<span>Cấm</span>${M.map(([v, t]) => `<button data-n="${v}" aria-pressed="${v === cur}">${t}</button>`).join('')}` : `<span>${{ 0: 'Phòng này không cấm bộ', 2: '', six: 'Bốc 6 bộ' }[cur]}</span>`;
@@ -206,6 +216,7 @@ function dialog(t, L) { modal.innerHTML = `<div class="dlg"><div role="dialog" a
 function askMotion() { if (!motion.ask || modal.firstChild) return; dialog('Máy bạn đang bật chế độ giảm chuyển động nên game sẽ tắt gần hết hiệu ứng, kể cả đòn kết liễu. Bật hiệu ứng trong game không?', [['Bật hiệu ứng', 'gold', () => { motion.set(true); toast('Đã bật hiệu ứng.'); }], ['Giữ tắt', '', () => motion.set(false)]]); }
 function menu() {
   const L = [['Đấu tiếp', 'gold'], ['Luật chơi', '', guide], [`Hiệu ứng động: ${motion.on ? 'Bật' : 'Tắt'}`, '', () => { motion.set(!motion.on); toast(motion.on ? 'Đã bật hiệu ứng.' : 'Đã tắt hiệu ứng.'); }], ['Xem bộ bài của tôi', '', () => browse(S.w.pl[S.w.me].deck)], ['Rời phòng, quay lại sau', '', () => dialog('Rời phòng?', [['Ở lại', 'gold'], ['Rời phòng. Trận sẽ tạm dừng chờ tôi', '', () => home()]])]];
+  if (vipMiss()) L.push(['Nhập mật mã Thần Bài', '', vipAsk]);
   if (S.w.phase === 'duel') L.push(['Đầu hàng', 'red', () => dialog('Đầu hàng ván này?', [['Đấu tiếp', 'gold'], ['Đầu hàng', 'red', () => act({ a: 'surrender' }).catch(() => {})]])]); dialog('Tạm nghỉ', L);
 }
 function browse(key = 'oly', focus) {

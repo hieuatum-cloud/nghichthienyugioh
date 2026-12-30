@@ -4,7 +4,7 @@
 import { FEUDS, CARDS, DECKLIST } from './index.js';
 import { BEAT, BISHOP, FUEL, GIVEN_MAX, MARK, LANG, REWARD, RICE, TV, VS_BONUS, natural, condText, costText, isPassive, opText, FLAGS } from './dsl.js';
 
-export const ENGINE = 11; // tăng số này khi sửa luật hoặc lá bài khiến trận cũ không thể dựng lại
+export const ENGINE = 12; // tăng số này khi sửa luật hoặc lá bài khiến trận cũ không thể dựng lại
 export const START_LP = 12000, HAND = 5, HAND_MAX = 6, ATK_CAP = 5000, FX_DMG_CAP = 1000;
 class Over extends Error {}
 /** Mỗi quân cờ ngắm những cột nào, tính lệch so với cột đối diện. */
