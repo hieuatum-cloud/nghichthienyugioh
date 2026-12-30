@@ -5,7 +5,7 @@ const X = (n) => ({ have: ['me', 'x', { a: 1 }, n] });
 // Hoàng Hôn Ragnarök: chiến binh ngã xuống vào Valhalla, đủ khúc tù và thì cùng trở về.
 export default {
   key: 'rg', name: 'Hoàng Hôn Ragnarök', boss: 'Odin, Cha Của Muôn Loài', motif: 'knot', hue: ['#33506b', '#d5ecff', '#0f1b28'],
-  desc: 'Chiến binh ngã xuống được đưa vào Valhalla, rồi cùng nhau trở về khi tù và vang lên.', style: 'Hồi quân đồng loạt', diff: 2,
+  desc: 'Chiến binh ngã xuống được đưa vào Valhalla, rồi cùng nhau trở về khi tù và vang lên.', style: 'Hồi quân đồng loạt',
   main: [
     M('Odin, Cha Của Muôn Loài', 'viking-head', 'Phong', 'Thần', 8, 2800, 2500, E('hand', { trib: 1, tribF: a, if: X(3) }, ssSelf()), P(100, 0, 'me', 'x', { a: 1, k: 'M' }), E('ign', ss('x', { a: 1, lvx: 4 })), { boss: 1 }),
     M('Thor, Con Trai Của Odin', 'thunder-blade', 'Quang', 'Thần', 7, 2700, 1900, E('sum', dest('opp', 'm', { ax: 2000 }, 1)), E('kill', dmg(300))),
@@ -14,13 +14,13 @@ export default {
     M('Jörmungandr, Rắn Quấn Thế Gian', 'snake', 'Thủy', 'Linh Thú', 6, 2300, 2400, E('ign', half('to', 'turn'))),
     M('Freya, Nữ Thần Chiến Trận', 'winged-shield', 'Quang', 'Thần', 5, 2000, 2000, E('sum', ss('x', { a: 1, lvx: 4 }))),
     M('Hel, Nữ Chúa Cõi Chết', 'half-dead', 'Ám', 'Thần', 6, 2200, 2200, E('ign', { banG: 1, banF: a }, dest('opp', 's', {}, 1))),
-    M('Heimdall, Người Gác Cầu Vồng', 'mighty-horn', 'Quang', 'Thần', 4, 1700, 1900, E('sum', find({ a: 1, k: 'S' })), V),
+    M('Heimdall, Người Gác Cầu Vồng', 'mighty-horn', 'Quang', 'Thần', 4, 1800, 1900, E('sum', find({ a: 1, k: 'S' })), V),
     M('Valkyrie Brunhilde', 'winged-sword', 'Quang', 'Chiến Tướng', 4, 1800, 1400, E('sum', send({ a: 1, k: 'M' })), V),
-    M('Valkyrie Sigrún', 'feathered-wing', 'Phong', 'Chiến Tướng', 3, 1600, 1200, E('hand', { if: { have: ['me', 'm', a] } }, ssSelf()), V),
+    M('Valkyrie Sigrún', 'feathered-wing', 'Phong', 'Chiến Tướng', 3, 1700, 1200, E('hand', { if: { have: ['me', 'm', a] } }, ssSelf()), V),
     M('Tyr, Vị Thần Một Tay', 'severed-hand', 'Thổ', 'Thần', 4, 1800, 1300, FL('once'), V),
-    M('Baldur, Ánh Sáng Bất Diệt', 'sun-radiations', 'Quang', 'Thần', 4, 1600, 1700, FL('nobd'), E('die', draw(1))),
+    M('Baldur, Ánh Sáng Bất Diệt', 'sun-radiations', 'Quang', 'Thần', 4, 1700, 1700, FL('nobd'), E('die', draw(1))),
     M('Berserker Cuồng Nộ', 'barbarian', 'Hỏa', 'Chiến Tướng', 4, 1900, 800, E('atk', pump('self', 200, 0, 'turn')), V),
-    M('Einherjar Vô Danh', 'viking-shield', 'Thổ', 'Chiến Tướng', 3, 1700, 1200, V, E('ssum', heal(500))),
+    M('Einherjar Vô Danh', 'viking-shield', 'Thổ', 'Chiến Tướng', 3, 1800, 1200, V, E('ssum', heal(500))),
     M('Ragnar Lothbrok', 'axe-swing', 'Thổ', 'Chiến Tướng', 4, 1900, 1200, E('sum', find({ a: 1, k: 'M', lvx: 4 }))),
     M('Nữ Thần Norn Dệt Số Phận', 'spinning-wheel', 'Ám', 'Thần', 2, 600, 1600, FL('shy'), E('ign', draw(1), disc(1))),
     S('field', 'Sảnh Đường Valhalla', 'viking-longhouse', A('mine', 300, 0, a), E('stby', horn(3, { a: 1, lvx: 4 })), E('ign', { disc: 1 }, send({ a: 1, k: 'M' })), { cn: 'Khúc' }),

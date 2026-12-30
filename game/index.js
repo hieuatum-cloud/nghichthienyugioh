@@ -1,13 +1,13 @@
 // Gom toàn bộ lá bài, gán mã, và dựng danh sách từng bộ.
 import oly from './cards/oly.js'; import tc from './cards/tc.js'; import lh from './cards/lh.js'; import bq from './cards/bq.js'; import th from './cards/th.js';
 import dv from './cards/dv.js'; import vm from './cards/vm.js'; import tt from './cards/tt.js'; import pm from './cards/pm.js'; import mv from './cards/mv.js';
-import rg from './cards/rg.js'; import pr from './cards/pr.js'; import ht from './cards/ht.js'; import ct from './cards/ct.js'; import kl from './cards/kl.js';
-import { vl, vh, tg, bt, dt, ta, nv, pt } from './cards/gop1.js'; import { cv, ms, dn, vd, qs, lp } from './cards/gop2.js';
+import rg from './cards/rg.js'; import pr from './cards/pr.js'; import ht from './cards/ht.js'; import ct from './cards/ct.js';
+import { kl, vl, vh, tg, bt, dt, ta, nv, pt } from './cards/gop1.js'; import { cv, ms, dn, vd, qs, lp, ck } from './cards/gop2.js';
 import common, { RIVALS, RIVAL_FX } from './cards/common.js';
 import { COMMON, STRIKE } from './cards/decks.js';
 import { cardText, KIND } from './dsl.js';
 
-export const SETS = [oly, tc, lh, bq, th, dv, vm, tt, pm, mv, rg, pr, ht, ct, kl, vl, vh, tg, bt, dt, ta, nv, pt, cv, ms, dn, vd, qs, lp];
+export const SETS = [oly, tc, lh, bq, th, dv, vm, tt, pm, mv, rg, pr, ht, ct, kl, vl, vh, tg, bt, dt, ta, nv, pt, cv, ms, dn, vd, qs, lp, ck];
 export const CARDS = {};
 const byName = {};
 
@@ -81,6 +81,6 @@ export function publicCards() {
     if (c.tag || c.tag2) cards[c.id].tg = c.tag2 ? c.tag2.join('/') : c.tag;
     if (c.cn) cards[c.id].cn = c.cn;
   }
-  const decks = [...SETS, common].map((s) => ({ key: s.key, name: s.name, boss: byName[s.boss]?.id, motif: s.motif, hue: s.hue, desc: s.desc, style: s.style, diff: s.diff, main: DECKLIST[s.key]?.main, extra: s.extraIds }));
+  const decks = [...SETS, common].map((s) => ({ key: s.key, name: s.name, boss: byName[s.boss]?.id, motif: s.motif, hue: s.hue, desc: s.desc, style: s.style, main: DECKLIST[s.key]?.main, extra: s.extraIds }));
   return { cards, decks, feuds: FEUDS, feudFx: RIVAL_FX };
 }

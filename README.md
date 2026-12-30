@@ -1,6 +1,6 @@
 # Nghịch Thiên
 
-Game đấu bài 2 người trên 2 thiết bị. Luật cổ điển, mỗi người 12000 LP, 1140 lá bài, 29 bộ dựng sẵn (mỗi bộ 50 đến 55 lá và 4 quái Dung hợp).
+Game đấu bài 2 người trên 2 thiết bị. Luật cổ điển, mỗi người 12000 LP, 1174 lá bài, 30 bộ dựng sẵn (mỗi bộ 50 đến 55 lá và 4 quái Dung hợp).
 
 ## Đưa lên Vercel
 
@@ -55,7 +55,7 @@ Mật mã chỉ so phần chữ cái, không tính dấu, số và ký hiệu, �
 
 ## Khi một người out
 
-- Quá khoảng 13 giây không có tín hiệu (mất mạng, chuyển tab, tắt màn hình) thì trận tạm dừng và chờ không giới hạn.
+- Quá khoảng 13 giây không có tín hiệu (mất mạng, tắt màn hình, điện thoại chuyển ứng dụng) thì trận tạm dừng và chờ không giới hạn. Trên máy tính, tab bị khuất vẫn giữ kết nối tối đa 10 phút và nhấp nháy tên tab khi tới lượt.
 - Mở lại link trên cùng thiết bị và trình duyệt là đấu tiếp đúng chỗ cũ.
 - Phòng không ai đụng tới trong 30 ngày sẽ tự xóa.
 

@@ -4,7 +4,7 @@ const CU = { cu: 1 };
 // Lời Nguyền Pharaoh: yểm lời nguyền lên quái địch, lấy Mộ của đối thủ làm tài nguyên.
 export default {
   key: 'pr', name: 'Lời Nguyền Pharaoh', boss: 'Anubis, Kẻ Phán Xét Linh Hồn', motif: 'glyph', hue: ['#a8772c', '#86f2e2', '#33200a'],
-  desc: 'Yểm lời nguyền làm quái địch mòn dần, rồi dựng kẻ chết trong Mộ đối thủ dậy phục vụ mình.', style: 'Nguyền rủa, dùng Mộ đối thủ', diff: 3,
+  desc: 'Yểm lời nguyền làm quái địch mòn dần, rồi dựng kẻ chết trong Mộ đối thủ dậy phục vụ mình.', style: 'Nguyền rủa, dùng Mộ đối thủ',
   main: [
     M('Anubis, Kẻ Phán Xét Linh Hồn', 'anubis', 'Ám', 'Thần', 8, 2800, 2500, E('hand', { trib: 1, tribF: a, if: { have: ['opp', 'g', { k: 'any' }, 5] } }, ssSelf()), E('ign', ss('g', { lvx: 6 }, { side: 'opp' })), P(200, 0, 'opp', 'm', CU), { boss: 1 }),
     M('Ra, Mặt Trời Vĩnh Hằng', 'eye-of-horus', 'Quang', 'Thần', 7, 2600, 2100, E('sum', give('opps', 'curse', 'perm')), E('end', heal(600))),
@@ -14,14 +14,14 @@ export default {
     M('Isis, Nữ Thần Phép Thuật', 'ankh', 'Quang', 'Thần', 5, 1900, 2200, E('sum', find({ a: 1, k: 'S' })), E('ign', heal(500))),
     M('Ramses Đại Đế', 'egyptian-profile', 'Hỏa', 'Đế Vương', 5, 2200, 1900, P(200, 0, 'opp', 'm', CU)),
     M('Bastet Móng Vuốt Đêm', 'bastet', 'Ám', 'Thần', 4, 1800, 1200, E('hurt', ban('opp', 'g', { k: 'any' }, 1), heal(500)), E('kill', draw(1))),
-    M('Thoth Ghi Chép Thiên Mệnh', 'ibis', 'Phong', 'Thần', 4, 1400, 1800, E('sum', find({ a: 1, k: 'T' }))),
+    M('Thoth Ghi Chép Thiên Mệnh', 'ibis', 'Phong', 'Thần', 4, 1500, 1800, E('sum', find({ a: 1, k: 'T' }))),
     M('Tutankhamun, Vị Vua Trẻ', 'pharoah', 'Quang', 'Đế Vương', 4, 1500, 1700, E('sum', give('to', 'curse', 'perm')), E('die', give('to', 'curse', 'perm'))),
-    M('Nefertiti', 'nefertiti', 'Quang', 'Mỹ Nhân', 4, 1400, 1700, E('sum', find({ a: 1, k: 'M', lvx: 4 }))),
+    M('Nefertiti', 'nefertiti', 'Quang', 'Mỹ Nhân', 4, 1500, 1700, E('sum', find({ a: 1, k: 'M', lvx: 4 }))),
     M('Cleopatra Thuở Thiếu Thời', 'cobra', 'Thủy', 'Mỹ Nhân', 3, 1300, 1300, E('sum', { lp: 700 }, steal({ cu: 1 })), E('die', give('to', 'curse', 'perm'))),
-    M('Xác Ướp Thức Giấc', 'mummy-head', 'Ám', 'Yêu', 4, 1600, 1500, E('die', give('to', 'curse', 'perm')), E('grave', { banG: 2, banF: a }, ssSelf())),
+    M('Xác Ướp Thức Giấc', 'mummy-head', 'Ám', 'Yêu', 4, 1700, 1500, E('die', give('to', 'curse', 'perm')), E('grave', { banG: 2, banF: a }, ssSelf())),
     M('Bọ Hung Thần Khepri', 'scarab-beetle', 'Thổ', 'Linh Thú', 2, 800, 1100, E('sum', omill(3)), E('gy', give('to', 'curse', 'perm'))),
     M('Nhân Sư Canh Mộ', 'egyptian-sphinx', 'Thổ', 'Linh Thú', 4, 1000, 2200, FL('taunt'), E('atkd', give('atker', 'curse', 'perm'))),
-    M('Đội Quân Sa Mạc', 'desert-camp', 'Thổ', 'Chiến Tướng', 4, 1900, 1100),
+    M('Đội Quân Sa Mạc', 'desert-camp', 'Thổ', 'Chiến Tướng', 4, 2000, 1100),
     S('field', 'Thung Lũng Các Vị Vua', 'egyptian-pyramids', A('mine', 200, 200, a), A('opps', -300, 0, CU), E('ign', { disc: 1 }, find({ a: 1, k: 'M', lvx: 4 }))),
     S('normal', 'Mở Nắp Quan Tài', 'sarcophagus', E('act', give('to', 'curse', 'perm'), draw(1))),
     S('normal', 'Sách Của Người Chết', 'papyrus', E('act', { lp: 1200 }, ss('g', {}, { side: 'opp' }))),

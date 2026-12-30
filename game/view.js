@@ -18,9 +18,9 @@ export function makeView(G, me) {
   const side = (p) => {
     const P = G.P[p], mine = p === me;
     return {
-      key: P.key, lp: P.lp, dk: P.d.length, h: P.h.map((c) => { if (!mine) return { u: c.u }; const w = G.over ? '' : G.whyNot(c, me); return w ? { ...pub(c), no: w } : pub(c); }), g: P.g.map(pub), x: P.x.map(pub),
+      key: P.key, lp: P.lp, dk: P.d.length, h: P.h.map((c) => { if (!mine) return { u: c.u }; const w = G.over ? '' : G.whyNot(c, me); return w ? { ...pub(c), no: w, lk: G.locked(c) ? 1 : undefined } : pub(c); }), g: P.g.map(pub), x: P.x.map(pub),
       e: mine ? P.e.map(pub) : P.e.length, m: P.m.map((c) => fld(c, me)), s: P.s.map((c) => fld(c, me)), f: fld(P.f, me),
-      sin: P.sin || undefined, mel: P.mel.l ? P.mel : undefined, na: P.noAtk === G.turn || P.lockTurn === G.turn ? 1 : 0,
+      sin: P.sin || undefined, san: P.san ?? undefined, mel: P.mel.l ? P.mel : undefined, na: P.noAtk === G.turn || P.lockTurn === G.turn ? 1 : 0,
     };
   };
   const hideCard = (b) => { const c = G.cards[b.u - 1]; if ((c.z === 'm' || c.z === 's' || c.z === 'f') && !c.up && c.ctl !== me) return { u: b.u, z: b.z, p: b.p }; return b; };
@@ -45,6 +45,7 @@ export function matchLog(G, me) {
       switch (e.why) {
         case 'draw': if (last?.[0] === 'draw' && last[1] === p) { last[3].n++; if (c) last[3].ids.push(c); } else add('draw', p, 0, { n: 1, ids: c ? [c] : [] }); break;
         case 'set': add('set', p, c, { m: e.to.z === 'm' ? 1 : 0 }); break;
+        case 'dig': add('dig', p, c); break;
         case 'find': case 'salv': case 'loot': case 'bury': case 'mill': case 'bounce': case 'ban': case 'disc': case 'steal': case 'back': case 'foist': add(e.why, e.why === 'bounce' || e.why === 'ban' ? f : p, c); break;
         case 'cost': add(e.to.z === 'x' ? 'banc' : 'cost', f, c); break;
         case 'trib': add('trib', f, c); break; case 'mat': add('mat', f, c); break;
@@ -61,6 +62,7 @@ export function matchLog(G, me) {
     else if (e.t === 'fired' || e.t === 'paid') add(e.t, e.p, e.id, e.n ? { n: e.n } : undefined); else if (e.t === 'sin') add('sin', e.p, 0, { n: e.n });
     else if (e.t === 'sky') { if (!e.more) add('sky', -1, 0, { n: e.n }); } else if (e.t === 'th') add('th', G.cards[e.u - 1].ctl, see(e.u), { n: e.n }); else if (e.t === 'hang') add('hang', e.p, see(e.u)); else if (e.t === 'brawl') add('brawl', e.p, see(e.a), { b: see(e.b), A: e.A, B: e.B }); else if (e.t === 'bond' && !e.end) add('bond', G.cards[e.a - 1].ctl, see(e.a), { b: see(e.b) });
     else if (e.t === 'sing') add('sing', e.p, see(e.u), { h: e.hit }); else if (e.t === 'lang') add('lang', e.p, see(e.u), { n: e.n, own: e.own });
+    else if (e.t === 'san') add('san', e.p, 0, { n: e.n, d: e.d }); else if (e.t === 'mad') add('mad', e.p, 0); else if (e.t === 'daze' || e.t === 'lk') add(e.t, e.p, 0); else if (e.t === 'veer') add('veer', e.p, see(e.d)); else if (e.t === 'whim') add('whim', e.p, see(e.u), { x: e.x });
     else if (e.t === 'dice') add('dice', e.p, 0, { n: e.n }); else if (e.t === 'guess') { id[e.u] = e.id; add('guess', e.p, e.id, { ok: e.ok ? 1 : 0 }); } else if (e.t === 'trade') { id[e.a] = e.ids[0]; id[e.b] = e.ids[1]; add('trade', e.p, e.ids[0], { b: e.ids[1] }); }
     else if (e.t === 'step') { if (e.n > 1) add('step', G.cards[e.u - 1].ctl, see(e.u), { n: e.n }); } else if (e.t === 'promo') add('promo', e.p, 0);
     else if (e.t === 'coin') add('coin', e.p ?? -1, 0, { h: e.h ? 1 : 0, cat: e.cat ? 1 : undefined }); else if (e.t === 'over') add('over', e.w, 0, { why: e.why });

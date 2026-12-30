@@ -5,8 +5,8 @@ import { botAnswer, lcg } from '../game/bot.js';
 import { makeView } from '../game/view.js';
 const KEYS = SETS.map((s) => s.key);
 
-test('đủ 1140 lá, mỗi bộ 50 đến 55 lá + 4 Dung hợp, lá nào cũng có bộ dùng', () => {
-  assert.equal(Object.values(CARDS).filter((c) => c.sub !== 'token').length, 1140);
+test('đủ 1174 lá, mỗi bộ 50 đến 55 lá + 4 Dung hợp, lá nào cũng có bộ dùng', () => {
+  assert.equal(Object.values(CARDS).filter((c) => c.sub !== 'token').length, 1174);
   const used = new Set();
   for (const k of KEYS) {
     const d = DECKLIST[k]; assert.ok(d.main.length >= 50 && d.main.length <= 55, k + ' có ' + d.main.length + ' lá'); assert.equal(d.extra.length, 4);
@@ -72,11 +72,11 @@ function arena(a = 'oly', b = 'tc') { // đến lượt 3 (lượt của ngườ
   g.has2 = (k, c) => g.req.k === 'idle' && g.req.acts.some((x) => x.k === k && x.u === c.u);
   return g;
 }
-const W = 'Đội Quân Sa Mạc', HK = 'Hiệp Khách Lang Thang'; // quái thường 1900 CÔNG
+const W = 'Hiệp Khách Lang Thang', HK = 'Hiệp Khách Lang Thang'; // quái thường 1900 CÔNG
 
 test('chiến đấu: công đấu công, công đấu thủ, đánh trực tiếp', () => {
-  let g = arena(); const a = g.put(0, W), b = g.put(1, 'Trư Bát Giới'); g.refresh(); g.do('battle'); g.hit(a, b);
-  assert.equal(g.P[1].lp, 11900); assert.equal(b.z, 'g'); assert.equal(a.z, 'm');
+  let g = arena(); const a = g.put(0, W), b = g.put(1, 'Kẻ Phá Khiên'); g.refresh(); g.do('battle'); g.hit(a, b);
+  assert.equal(g.P[1].lp, 12000 - (a.D.atk - b.D.atk)); assert.equal(b.z, 'g'); assert.equal(a.z, 'm');
   g = arena(); const c = g.put(0, W), d = g.put(1, 'Sa Tăng Lưu Sa Hà', 'm', { pos: 'd' }); g.refresh(); g.do('battle'); g.hit(c, d);
   assert.equal(g.P[0].lp, 11900); assert.equal(d.z, 'm');
   g = arena(); const e = g.put(0, W); g.refresh(); g.do('battle'); g.hit(e, null); assert.equal(g.P[1].lp, 10100);
@@ -155,7 +155,7 @@ test('Hải Tặc: lá cướp được đổi chủ hẳn và nằm trên tay n
   g.move(t, 'g'); assert.ok(g.P[0].g.includes(t));
 });
 test('Cổ Tích: lật mặt đổi chỉ số và hiệu ứng, úp xuống thì về mặt sáng', () => {
-  const g = arena('ct'); const c = g.put(0, 'Sói Xám Giả Dạng Bà Ngoại'); assert.equal(g.atk(c), 1500); assert.ok(!g.has(c, 'pierce')); g.refresh(); g.do('act', c); play(g); assert.equal(g.atk(c), 2100); assert.ok(g.has(c, 'pierce')); assert.equal(makeView(g, 1).pl[0].m[0].dk, 1); assert.ok(!g.has2('act', c), 'mỗi lượt lật 1 lần'); g.setPos(c, 'd', false); assert.equal(c.dk, 0);
+  const g = arena('ct'); const c = g.put(0, 'Sói Xám Giả Dạng Bà Ngoại'); assert.equal(g.atk(c), c.D.atk); assert.ok(!g.has(c, 'pierce')); g.refresh(); g.do('act', c); play(g); assert.equal(g.atk(c), 2100); assert.ok(g.has(c, 'pierce')); assert.equal(makeView(g, 1).pl[0].m[0].dk, 1); assert.ok(!g.has2('act', c), 'mỗi lượt lật 1 lần'); g.setPos(c, 'd', false); assert.equal(c.dk, 0);
 });
 test('Khủng Long: tiến hóa lên quái cao hơn trong giới hạn Cấp', () => {
   const g = arena('kl'); const c = g.put(0, 'Raptor Con'); const pool = g.evoPool(c, 0, 2); assert.ok(pool.length && pool.every((x) => x.D.lv > 2 && x.D.lv <= 4 && x.D.deck === 'kl')); stby(g); assert.equal(c.z, 'g'); const m = g.mon(0)[0]; assert.ok(m.D.lv > 2 && m.D.lv <= 4); assert.equal(m.D.deck, 'kl');

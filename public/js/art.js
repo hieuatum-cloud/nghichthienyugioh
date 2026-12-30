@@ -62,6 +62,7 @@ export const MOTIF = {
   fist: '<circle cx="20" cy="20" r="16" fill="none" stroke-width="2.4"/><path d="M20 4a8 8 0 0 1 0 16 8 8 0 0 0 0 16A16 16 0 0 0 20 4z"/><circle cx="20" cy="12" r="2.6"/>',
   target: '<circle cx="20" cy="20" r="14" fill="none" stroke-width="2"/><circle cx="20" cy="20" r="6" fill="none" stroke-width="2"/><path d="M20 1v11M20 28v11M1 20h11M28 20h11" stroke-width="2.4"/>',
   cap: '<path d="M2 16L20 8l18 8-18 8z" fill="none" stroke-width="2.6"/><path d="M10 20v9c5 4 15 4 20 0v-9M35 17v12" fill="none" stroke-width="2.4"/><circle cx="35" cy="31" r="2.4"/>',
+  deep: '<path d="M20 40c0-12-14-10-14-22 0-7 9-8 9-2 0 4-5 4-5 1M20 40c0-12 14-10 14-22 0-7-9-8-9-2 0 4 5 4 5 1M20 40V26" fill="none" stroke-width="2.6"/><path d="M12 6c5-6 11-6 16 0-5 6-11 6-16 0z" fill="none" stroke-width="2.2"/><circle cx="20" cy="6" r="1.800"/>',
   coin: '<circle cx="20" cy="20" r="14" fill="none" stroke-width="2.4"/><path d="M15 15h10v10H15z" fill="none" stroke-width="2.4"/>',
 };
 // 8 kiểu bố cục nền

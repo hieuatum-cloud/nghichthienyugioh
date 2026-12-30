@@ -4,7 +4,7 @@ const LK = { name: 'Linh Kiện', icon: 'gears', atk: 400, def: 400, lv: 1, attr
 // Kỷ Nguyên Phát Minh: chế tạo máy móc, chuyên Dung hợp.
 export default {
   key: 'pm', name: 'Kỷ Nguyên Phát Minh', boss: 'Nikola Tesla', motif: 'blueprint', hue: ['#15407a', '#8fe3ff', '#061a36'],
-  desc: 'Các nhà phát minh chế linh kiện, ghép máy và Dung hợp thành những cỗ máy đổi thời đại.', style: 'Dung hợp', diff: 2,
+  desc: 'Các nhà phát minh chế linh kiện, ghép máy và Dung hợp thành những cỗ máy đổi thời đại.', style: 'Dung hợp',
   main: [
     M('Nikola Tesla', 'tesla', 'Quang', 'Học Giả', 8, 2800, 2300, E('hand', { trib: 2, tribF: {} }, ssSelf()), E('ign', dest('opp', 'm', {}, 1)), P(200, 0, 'me', 'm', { race: 'Máy' }), { boss: 1 }),
     M('Thomas Edison', 'light-bulb', 'Quang', 'Học Giả', 6, 2200, 2100, E('sum', find({ nm: 'Bản Thiết Kế Dung Hợp' })), E('ign', draw(1), disc(1))),

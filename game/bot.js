@@ -1,5 +1,6 @@
 // Máy tự đấu, chỉ dùng để kiểm thử và cân bằng các bộ bài (không có trong game).
 import { BEAT } from './dsl.js';
+import { Duel } from './engine.js';
 export function botAnswer(G, rnd) {
   const q = G.req, p = q.p, o = 1 - p;
   const mv = (c) => (c.z === 'm' ? (c.up ? G.atk(c) : 1200) : c.D.atk || 0);
@@ -64,6 +65,7 @@ export function botAnswer(G, rnd) {
       case 'dice': { const f = (L) => L.reduce((s, y) => s + V(y, c, x), 0); return (2 * f(op.a) + 3 * f(op.b) + f(op.c)) / 6; } case 'guess': return 4 * op.n; case 'redraw': return G.P[p].h.length < 3 ? 0 : -1;
       case 'trade': { const T = opps.filter((t) => !G.has(t, 'notgt')); return T.length && mine.length ? best(T, val) - Math.min(...mine.map(val)) : 0; }
       case 'sing': return opps.length > mine.length ? V({ op: 'dmg', n: op.n }) : opps.length < mine.length ? op.m / 220 : 8; case 'lang': return 6; case 'fetch': return 8; case 'rndm': return opps.length ? opps.reduce((s, t) => s + val(t), 0) / opps.length : 0;
+      case 'san': return 3 * op.n + (G.P[o].san !== null && G.P[o].san <= op.n ? 6 : 0); case 'dig': return 9; case 'wither': return 3; case 'veer': return G.battle && mine.length ? 3 : 0; case 'blink': return G.battle ? mv(G.battle.a) / 130 : 0; case 'whim': return op.L.reduce((s, a) => s + a.reduce((r, y) => r + V(y, c, x), 0), 0) / op.L.length; case 'tuck': return -3;
       case 'among': return op.L.map((a) => a.reduce((s, y) => s + V(y, c, x), 0)).sort((a, b) => b - a).slice(0, op.n).reduce((a, b) => a + b, 0);
       case 'dusk': { if (!G.sky) return 0; const n = op.w === 'x' ? 1 - G.sky.n : op.w === 'n' ? 1 : 0, w = mine.filter((m) => m.D.race === 'Ma Sói').length, d = mine.filter((m) => m.D.race === 'Dân Làng').length; return n === G.sky.n ? 0.5 : (n ? w * 4 - d * 2 : d * 2 - w * 4) + 1; }
       case 'hang': { const L = opps.filter((t) => !G.has(t, 'notgt')).map(val).sort((a, b) => b - a); return L[Math.min(1, L.length - 1)] || 0; }
@@ -144,3 +146,50 @@ export function botAnswer(G, rnd) {
   return [k];
 }
 export function lcg(s) { return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); }
+
+// ================ máy cao thủ ================
+// "Máy cao thủ": chỉ dùng để cân bằng bộ bài, không có trong game.
+// Ở mỗi nước đi chính hoặc đòn đánh, nó xáo lại mọi lá nó không được biết, chơi thử từng nhánh tới hết lượt sau của đối thủ rồi chọn nhánh lợi nhất.
+
+/** Sao chép trận đang chờ ở Giai đoạn Chính hoặc Chiến đấu; generator được dựng tiếp từ đúng khúc đó. */
+export function clone(g) {
+  const o = Object.create(Duel.prototype);
+  o.seed = g.seed; o.turn = g.turn; o.tp = g.tp; o.phase = g.phase; o.steps = g.steps; o.vs = g.vs; o.cols = g.cols; o.sky = g.sky && { ...g.sky }; o.met = new Set(g.met);
+  o.ev = []; o.pending = []; o.chain = []; o.battle = null; o.over = null; o.ssd = null; o.dl = null; o.req = null;
+  o.cards = g.cards.map((c) => ({ ...c, mods: c.mods.slice(), fl: c.fl.slice(), hit: c.hit.slice() })); const m = (c) => (c ? o.cards[c.u - 1] : null);
+  o.lastT = m(g.lastT); o.lastMk = g.lastMk; o.sched = g.sched.map((s) => ({ ...s, c: m(s.c), x: { card: m(s.x?.card) } }));
+  o.P = g.P.map((P) => ({ ...P, d: P.d.map(m), h: P.h.map(m), g: P.g.map(m), x: P.x.map(m), e: P.e.map(m), m: P.m.map(m), s: P.s.map(m), f: m(P.f), mel: { ...P.mel }, hist: P.hist.slice(-3), duel: { ...P.duel }, use: { ...P.use }, stat: { ...P.stat, dmg: {}, hit: [0, ''] } }));
+  const at = g.phase === 'bp' ? 'bp' : g.phase;
+  o.it = (function* () { yield* o.restOfTurn(at); for (;;) { o.tp = 1 - o.tp; yield* o.doTurn(); } })(); o.step(); o.steps = g.steps; return o;
+}
+/** Thay những lá người p không biết bằng một khả năng ngẫu nhiên khác. */
+export function hideFrom(o, p, rnd) {
+  const sh = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = (rnd() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } }; const Q = o.P[1 - p]; sh(o.P[p].d); sh(Q.d);
+  for (let i = 0; i < Q.h.length && Q.d.length; i++) { const j = (rnd() * Q.d.length) | 0, a = Q.h[i], b = Q.d[j]; if (b.own !== a.own) continue; Q.h[i] = b; Q.d[j] = a; a.z = 'd'; b.z = 'h'; b.lk = a.lk; }
+  for (let i = 0; i < 5; i++) { const a = Q.s[i]; if (!a || a.up || a.own !== 1 - p) continue; const L = Q.d.map((c, k) => k).filter((k) => Q.d[k].D.kind !== 'M' && Q.d[k].D.sub !== 'field'); if (!L.length) continue; const j = L[(rnd() * L.length) | 0], b = Q.d[j]; Q.s[i] = b; Q.d[j] = a; Object.assign(b, { z: 's', i, ctl: 1 - p, up: false, ts: a.ts }); Object.assign(a, { z: 'd', ts: 0 }); }
+  o.seed = (rnd() * 4294967296) >>> 0; return o;
+}
+/** Đặc trưng thế trận theo mắt người p (lúc p sắp tới lượt hoặc đang đi). */
+export function feats(o, p) {
+  const F = (q) => { const P = o.P[q]; let s = 0, top = 0, wall = 0, n = 0, fx = 0; for (const c of o.mon(q)) { if (o.given(c)) { n -= 0.3; continue; } const a = c.up ? o.atk(c) : 0; s += a; if (a > top) top = a; const w = c.up ? Math.max(a, o.def(c)) : c.D.def; if (w > wall) wall = w; n++; if (c.up && c.D.fx.length) fx++; } const st = P.s.filter(Boolean).length + (P.f ? 1 : 0); return [P.lp / 1000, Math.min(P.lp, 4000) / 1000, s / 1000, top / 1000, wall / 1000, n, fx, Math.min(P.h.length, 6), st, P.lp < s ? 1 : 0, P.san === null ? 0 : (10 - P.san) / 10]; };
+  const A = F(p), B = F(1 - p); return [1, ...A.map((v, i) => v - B[i]), o.tp === p ? 1 : -1, o.P[p].lp <= B[2] * 1000 && !A[5] ? 1 : 0, o.P[1 - p].lp <= A[2] * 1000 && !B[5] ? 1 : 0];
+}
+// hệ số hồi quy tính từ hàng chục nghìn ván máy thường tự đấu
+export let W = [-0.001,0.087,0.2452,0.2278,0.0959,0.198,0.0874,-0.0586,0.3161,0.2794,0.2924,0.2887,0.1748,-0.521,0.5256]; export const setW = (w) => { W = w; };
+export const value = (o, p) => { if (o.over) return o.over.w === p ? 1 : 0; const f = feats(o, p); let s = 0; for (let i = 0; i < f.length; i++) s += f[i] * W[i]; return 1 / (1 + Math.exp(-s)); };
+
+/** Trả lời của máy cao thủ. L1, L2: số lần chơi thử ở vòng lọc và vòng chung kết. */
+export function expertAnswer(g, rnd, { L1 = 1, L2 = 3, keep = 3, max = 9 } = {}) {
+  const q = g.req, base = botAnswer(g, rnd), p = q.p; if ((q.k !== 'idle' && q.k !== 'battle') || q.n < 2) return base;
+  let C = [...Array(q.n).keys()];
+  if (q.k === 'idle') { const seen = new Set(); C = C.filter((i) => { const a = q.acts[i], c = a.u ? g.cards[a.u - 1] : null; if (a.k === 'sst' && c.D.kind === 'S' && c.D.sub !== 'quick') return i === base[0]; const k = a.k + (c ? (c.z === 'm' ? c.u : c.id) : '') + (a.i ?? ''); if (seen.has(k)) return i === base[0]; seen.add(k); return true; }); }
+  if (C.length > max) { const keepers = C.filter((i) => i === base[0] || (q.k === 'idle' ? ['end', 'battle'].includes(q.acts[i].k) : i === q.n - 1)); const rest = C.filter((i) => !keepers.includes(i)); while (keepers.length < max && rest.length) keepers.push(rest.splice((rnd() * rest.length) | 0, 1)[0]); C = keepers; }
+  if (C.length < 2) return base;
+  const S = new Map(C.map((i) => [i, [0, 0]])), stop = g.turn + (g.tp === p ? 2 : 1);
+  const trial = (L) => { const s0 = (rnd() * 4294967296) >>> 0; for (const i of L) { const o = hideFrom(clone(g), p, lcg(s0)), r = lcg(s0 ^ 0x9e3779b9); if (!o.req || o.req.n !== q.n) return; o.answer(p, [i]); let k = 0; while (!o.over && (o.turn < stop || o.req.k !== 'idle') && k++ < 280) if (!o.answer(o.req.p, botAnswer(o, r))) break; const v = S.get(i); v[0] += value(o, p); v[1]++; } };
+  for (let k = 0; k < L1; k++) trial(C);
+  const avg = (i) => { const v = S.get(i); return (v[1] ? v[0] / v[1] : 0) + (i === base[0] ? 0.015 : 0); };
+  const F = [...C].sort((a, b) => avg(b) - avg(a)).slice(0, keep); if (!F.includes(base[0])) F.push(base[0]);
+  for (let k = 0; k < L2; k++) trial(F);
+  return [F.sort((a, b) => avg(b) - avg(a))[0]];
+}

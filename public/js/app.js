@@ -15,7 +15,7 @@ addEventListener('pointerdown', unlock, { capture: true }); addEventListener('ke
 
 // ---------- trang chủ ----------
 function home(code = '') {
-  stop(); chatClose(); S = null; board?.destroy(); board = null; document.body.classList.remove('dueling'); history.replaceState(null, '', code ? `/?p=${code}` : '/');
+  stop(); unblink(); chatClose(); S = null; board?.destroy(); board = null; document.body.classList.remove('dueling'); history.replaceState(null, '', code ? `/?p=${code}` : '/');
   const R = Object.entries(store.rooms).sort((a, b) => b[1].at - a[1].at)[0], HD = pickHero(), HF = [...HD.main.filter((i) => card(i).k === 'M' && card(i).dk === HD.key && !card(i).boss).sort((x, y) => card(y).a - card(x).a).slice(0, 2), ...HD.extra.slice(0, 2)], nm = localStorage.getItem('nt.name') || '';
   app.innerHTML = `<div class="home" style="--a:${HD.hue[0]};--b:${HD.hue[1]};--k:${HD.hue[2]}"><div class="scn">${sceneHtml(HD.key, 16)}</div><div class="drum"></div><div><h1 class="logo"><span>Nghịch</span><span>Thiên</span></h1><p class="tag">Rút một lá, đổi cả thiên mệnh.</p>
     <form><label><span>Tên của bạn</span><input class="inp" name="n" maxlength="16" autocomplete="nickname" placeholder="Tên của bạn" value="${esc(nm)}"></label><div class="vipk" hidden></div>
@@ -33,7 +33,7 @@ function home(code = '') {
   app.onclick = (e) => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a; if (a === 'join') return; sfx.click(); if (a === 'create') enter(() => api({ a: 'create', n: name(), vk: key() }), b); if (a === 'unvip') { localStorage.removeItem('nt.vip'); vipUi(); } if (a === 'back') home(); if (a === 'resume') open(R[0], R[1].t, key()); if (a === 'cards') browse(); if (a === 'boss') browse(HD.key, HD.boss); if (a === 'guide') guide(); };
 }
 const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').trim().toLowerCase();
-/** Mỗi lần mở trang chủ là một trùm khác, đi hết 28 bộ rồi mới lặp lại. */
+/** Mỗi lần mở trang chủ là một trùm khác, đi hết 30 bộ rồi mới lặp lại. */
 function pickHero() { let L = []; try { L = JSON.parse(localStorage.getItem('nt.hero')) || []; } catch { /* bỏ qua */ } const all = decks(), R = all.filter((d) => !L.includes(d.key)), P = R.length ? R : all.filter((d) => d.key !== L.at(-1)), d = P[Math.floor(Math.random() * P.length)]; localStorage.setItem('nt.hero', JSON.stringify(R.length ? [...L, d.key] : [d.key])); return d; }
 
 // ---------- kết nối phòng ----------
@@ -42,13 +42,15 @@ function open(code, token, vk) {
   stop(); $('#toast').classList.remove('on'); app.onclick = null; history.replaceState(null, '', `/?p=${code}`); store.save(code, token);
   S = { code, token, vk, v: -1, w: null, on: [true, true], hb: 0, em: 0, first: true, fail: 0, chat: [], cn: [0, 0], wait: [], read: +(localStorage.getItem('nt.read.' + code) || 0) }; chatClose(); app.innerHTML = '<p class="boot">Đang vào phòng…</p>'; poll(); keepAwake();
 }
+/** Tab đang khuất: vẫn giữ kết nối tối đa 10 phút để báo tới lượt. Điện thoại tắt màn hình thì trình duyệt tự ngừng, coi như đã rời. */
+let hidAt = 0; const asleep = () => document.hidden && Date.now() - hidAt > 600000;
 async function poll() {
-  stop(); const me = S; if (!me || document.hidden) return; const now = Date.now(), hb = now - me.hb > 3500 ? 1 : 0;
+  stop(); const me = S; if (!me || asleep()) return; const now = Date.now(), hb = now - me.hb > 3500 ? 1 : 0;
   try { const r = await api({ a: 'poll', c: me.code, t: me.token, v: me.v, hb, cn: me.cn }); if (S !== me) return; if (hb) me.hb = now; if (me.fail > 1) toast('Đã kết nối lại.'); me.fail = 0; take(r); }
   catch (e) { if (S !== me) return; if (e.code === 'noroom' || e.code === 'auth') { store.drop(me.code); toast(errText(e.code), 6000); return home(); } me.fail++; if (me.fail === 2 || e.code === 'noredis') toast(errText(e.code), 8000); }
   next();
 }
-function next() { stop(); if (!S || document.hidden) return; const w = S.w, q = w?.G?.req, solo = w && !S.on[1 - w.me]; timer = setTimeout(poll, S.fail ? Math.min(6000, 900 * S.fail) : solo ? 2200 : chatBox ? 900 : w?.phase === 'duel' ? (q?.wait ? 850 : 2600) : w?.phase === 'ban' || w?.phase === 'pick' ? 1000 : 1500); }
+function next() { stop(); if (!S || asleep()) return; if (document.hidden) { timer = setTimeout(poll, S.w?.phase === 'duel' ? 4000 : 6000); return; } const w = S.w, q = w?.G?.req, solo = w && !S.on[1 - w.me]; timer = setTimeout(poll, S.fail ? Math.min(6000, 900 * S.fail) : solo ? 2200 : chatBox ? 900 : w?.phase === 'duel' ? (q?.wait ? 850 : 2600) : w?.phase === 'ban' || w?.phase === 'pick' ? 1000 : 1500); }
 async function call(b) { const me = S; const r = await api({ ...b, c: me.code, t: me.token }); if (S !== me) return r; if (r.w) me.hb = Date.now(); take(r); next(); return r; }
 const act = (b) => call(b).catch((e) => { toast(errText(e.code)); if (e.code === 'late' || e.code === 'state') { S.v = -1; } poll(); throw e; });
 function take(r) {
@@ -56,7 +58,7 @@ function take(r) {
   if (r.em && r.em.s > S.em) { if (S.em || Date.now() - r.em.t < 5000) board?.emote(r.em.p, r.em.e); S.em = r.em.s; }
   const news = r.ch ? chatTake(r.ch) : null;
   if (r.w && r.v > S.v) { const p = S.w; S.v = r.v; S.w = r.w; if (p && p.phase !== 'duel' && p.pl.filter(Boolean).length < r.w.pl.filter(Boolean).length) sfx.join(); render(p); } else if (S.w && old.some((x, i) => x !== S.on[i])) presence(old);
-  if (news) chatNews(news); S.first = false; if (S.w) vipClaim();
+  if (news) chatNews(news); S.first = false; if (S.w) { vipClaim(); turnCall(); }
 }
 /** Tên đúng, chưa có danh hiệu (vào phòng từ trước khi nhập mật mã): có mật mã thì nhận luôn, khỏi phải lập phòng mới. */
 const vipMiss = () => { const P = S?.w?.pl[S.w.me]; return !!P && !P.vip && plain(P.n) === 'hieu'; };
@@ -68,7 +70,17 @@ function vipAsk() {
   dialog('Mật mã Thần Bài', [['Xác nhận', 'gold', () => { const k = i.value.trim(); if (k) { S.claim = 0; vipClaim(k); } }], ['Để sau', '']]);
   const i = h('<input class="inp" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Mật mã Thần Bài">'), b = $('.dlg div div', modal); b.prepend(i); i.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('button', b).click(); } }; i.focus();
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && S) { S.hb = 0; poll(); keepAwake(); } else stop(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) hidAt = Date.now(); else unblink(); if (!S) return stop(); if (!document.hidden) { S.hb = 0; keepAwake(); } poll(); });
+// ---------- báo tới lượt ----------
+const TITLE = document.title; let blinkT = null;
+const unblink = () => { clearInterval(blinkT); blinkT = null; document.title = TITLE; };
+const buzzOn = () => localStorage.getItem('nt.buzz') !== '0', buzz = (p) => { if (buzzOn() && navigator.userActivation?.hasBeenActive !== false) try { navigator.vibrate?.(p); } catch { /* máy không hỗ trợ */ } };
+/** Tới lúc mình phải đi thì rung nhẹ; tab đang khuất thì tên tab nhấp nháy tới khi quay lại. */
+function turnCall() {
+  const w = S.w, G = w.G, q = w.phase === 'duel' && !G.over && G.req && !G.req.wait ? G.req : null, ban = (w.phase === 'ban' && banTurn(w) === w.me) || (w.phase === 'pick' && w.pk === w.me), own = q && G.tp === w.me, k = q ? (own ? `t${w.games}.${G.turn}` : `r${G.st}`) : ban ? `b${w.games}.${(w.bl || []).length}` : '';
+  if (!k) { S.call = ''; if (blinkT) unblink(); return; } if (S.call === k) return; const first = S.call === undefined; S.call = k; if (first && !document.hidden) return;
+  buzz(own || ban ? [70, 50, 70] : 45); if (!document.hidden) return; unblink(); const t = own || ban ? 'Tới lượt bạn!' : 'Đối thủ đang chờ bạn!'; let on = 0; document.title = `● ${t}`; blinkT = setInterval(() => { document.title = (on = !on) ? TITLE : `● ${t}`; }, 1000);
+}
 addEventListener('online', () => S && poll());
 async function keepAwake() { try { wake = await navigator.wakeLock?.request('screen'); } catch { wake = null; } }
 
@@ -108,7 +120,6 @@ function chatOpen() {
 
 // ---------- phòng chờ ----------
 const PRE = ['lobby', 'ban', 'pick']; // các bước trước khi vào trận
-const DIFF = ['', 'Dễ', 'Vừa', 'Khó'];
 function render(prev) {
   const w = S.w;
   if (w.note === 'updated' && prev) toast('Game vừa được cập nhật luật nên trận cũ không tiếp tục được. Hãy bắt đầu trận mới.', 7000);
@@ -182,13 +193,13 @@ function lobby(prev) {
     : P.ready ? `<p>${op ? 'Đang chờ đối thủ sẵn sàng.' : 'Gửi đường dẫn mời để có đối thủ.'}</p><button class="btn plain" data-a="unready">Chọn lại</button>`
       : `${out(S.look) ? '<p>Bộ này đã bị cấm ở ván này. Hãy chọn bộ khác.</p>' : !op && w.bans ? `<p>${w.bans === 'six' ? 'Khi bạn của bạn vào phòng, game sẽ bốc ngẫu nhiên 6 bộ để hai người cấm.' : 'Khi bạn của bạn vào phòng, hai người lần lượt cấm bộ rồi mới chọn.'}</p>` : ''}<button class="btn gold" data-a="ready" ${out(S.look) || (!op && w.bans) ? 'disabled' : ''}>Sẵn sàng với bộ này</button>`;
   I.classList.toggle('banning', ban);
-  I.innerHTML = `${ban ? `<p class="step ${mine ? 'on' : ''}"><b>${mine ? 'Tới lượt bạn cấm' : `${esc(op.n)} đang cấm`}</b><span>Lượt ${(w.bl || []).length + 1}/4</span></p>` : ''}<h2>${esc(d.name)}</h2><p>${esc(d.desc)}</p><dl class="d"><dt>Trùm</dt><dd>${esc(card(d.boss).n)}</dd><dt>Lối chơi</dt><dd>${esc(d.style)}</dd><dt>Độ khó</dt><dd>${DIFF[d.diff]}</dd>${d.main.length > 50 ? `<dt>Số lá</dt><dd>${d.main.length}, dày hơn thường lệ</dd>` : ''}</dl><div class="mini">${tops.map((id) => `<button data-c="${id}" aria-label="${esc(card(id).n)}">${face(id)}</button>`).join('')}</div><div class="foot">${foot}<button class="btn plain" data-a="view">Xem <span class="n54">đủ ${d.main.length + d.extra.length} </span>lá</button></div>`;
+  I.innerHTML = `${ban ? `<p class="step ${mine ? 'on' : ''}"><b>${mine ? 'Tới lượt bạn cấm' : `${esc(op.n)} đang cấm`}</b><span>Lượt ${(w.bl || []).length + 1}/4</span></p>` : ''}<h2>${esc(d.name)}</h2><p>${esc(d.desc)}</p><dl class="d"><dt>Trùm</dt><dd>${esc(card(d.boss).n)}</dd><dt>Lối chơi</dt><dd>${esc(d.style)}</dd>${d.main.length > 50 ? `<dt>Số lá</dt><dd>${d.main.length}, dày hơn thường lệ</dd>` : ''}</dl><div class="mini">${tops.map((id) => `<button data-c="${id}" aria-label="${esc(card(id).n)}">${face(id)}</button>`).join('')}</div><div class="foot">${foot}<button class="btn plain" data-a="view">Xem <span class="n54">đủ ${d.main.length + d.extra.length} </span>lá</button></div>`;
 }
 /** Bốc 6: hai bộ cuối đối đầu. Một người chọn, người kia nhận bộ còn lại. */
 function duo(w) {
   const me = w.me, op = w.pl[1 - me], P = w.pl[me], pick = w.phase === 'pick', mine = w.pk === me, own = (k) => (pick ? '' : P.deck === k ? 'Bộ của bạn' : `Bộ của ${esc(op.n)}`);
   const head = pick ? (mine ? 'Bạn được chọn trước' : `${esc(op.n)} đang chọn, bạn nhận bộ còn lại`) : P.ready ? `Đang chờ ${esc(op.n)} sẵn sàng` : 'Hai bộ cuối đã có chủ';
-  const card1 = (k, i) => { const d = deck(k); return `<article class="dz ${i ? 'r' : 'l'} ${!pick && P.deck === k ? 'own' : ''}" style="--a:${d.hue[0]};--b:${d.hue[1]};--k:${d.hue[2]};--m:${motifSvg(k).replaceAll('"', "'")}">${pic(d.boss)}<div>${own(k) ? `<em>${own(k)}</em>` : ''}<h2>${esc(d.name)}</h2><p>${esc(d.desc)}</p><p class="k">${esc(d.style)}. Độ khó: ${DIFF[d.diff]}</p><div class="rw">${pick && mine ? `<button class="btn gold" data-pk="${k}">Chọn bộ này</button>` : ''}<button class="btn plain" data-a="viewd" data-v="${k}">Xem lá</button></div></div></article>`; };
+  const card1 = (k, i) => { const d = deck(k); return `<article class="dz ${i ? 'r' : 'l'} ${!pick && P.deck === k ? 'own' : ''}" style="--a:${d.hue[0]};--b:${d.hue[1]};--k:${d.hue[2]};--m:${motifSvg(k).replaceAll('"', "'")}">${pic(d.boss)}<div>${own(k) ? `<em>${own(k)}</em>` : ''}<h2>${esc(d.name)}</h2><p>${esc(d.desc)}</p><p class="k">${esc(d.style)}</p><div class="rw">${pick && mine ? `<button class="btn gold" data-pk="${k}">Chọn bộ này</button>` : ''}<button class="btn plain" data-a="viewd" data-v="${k}">Xem lá</button></div></div></article>`; };
   $('.lmain').append(h(`<section class="duo"><p class="step ${pick && mine ? 'on' : ''}"><b>${head}</b></p><div class="vs">${w.two.map(card1).join('<i>VS</i>')}</div>${pick ? '' : P.ready ? '<button class="btn plain" data-a="unready">Chưa sẵn sàng</button>' : '<button class="btn gold" data-a="ready2">Sẵn sàng</button>'}</section>`));
 }
 /** Bốc ngẫu nhiên một bộ chưa bị cấm: đèn chạy qua vài bộ rồi dừng. */
@@ -216,6 +227,7 @@ function dialog(t, L) { modal.innerHTML = `<div class="dlg"><div role="dialog" a
 function askMotion() { if (!motion.ask || modal.firstChild) return; dialog('Máy bạn đang bật chế độ giảm chuyển động nên game sẽ tắt gần hết hiệu ứng, kể cả đòn kết liễu. Bật hiệu ứng trong game không?', [['Bật hiệu ứng', 'gold', () => { motion.set(true); toast('Đã bật hiệu ứng.'); }], ['Giữ tắt', '', () => motion.set(false)]]); }
 function menu() {
   const L = [['Đấu tiếp', 'gold'], ['Luật chơi', '', guide], [`Hiệu ứng động: ${motion.on ? 'Bật' : 'Tắt'}`, '', () => { motion.set(!motion.on); toast(motion.on ? 'Đã bật hiệu ứng.' : 'Đã tắt hiệu ứng.'); }], ['Xem bộ bài của tôi', '', () => browse(S.w.pl[S.w.me].deck)], ['Rời phòng, quay lại sau', '', () => dialog('Rời phòng?', [['Ở lại', 'gold'], ['Rời phòng. Trận sẽ tạm dừng chờ tôi', '', () => home()]])]];
+  if (navigator.vibrate) L.push([`Rung khi tới lượt: ${buzzOn() ? 'Bật' : 'Tắt'}`, '', () => { localStorage.setItem('nt.buzz', buzzOn() ? '0' : '1'); toast(buzzOn() ? 'Đã bật rung khi tới lượt.' : 'Đã tắt rung.'); buzz(45); }]);
   if (vipMiss()) L.push(['Nhập mật mã Thần Bài', '', vipAsk]);
   if (S.w.phase === 'duel') L.push(['Đầu hàng', 'red', () => dialog('Đầu hàng ván này?', [['Đấu tiếp', 'gold'], ['Đầu hàng', 'red', () => act({ a: 'surrender' }).catch(() => {})]])]); dialog('Tạm nghỉ', L);
 }

@@ -4,7 +4,7 @@ const ST = { st: 1 };
 // Hắc Kỳ Hải Tặc: cướp bài từ bộ bài đối thủ, đánh cược bằng đồng xu.
 export default {
   key: 'ht', name: 'Hắc Kỳ Hải Tặc', boss: 'Râu Đen Edward Teach', motif: 'anchor', hue: ['#1b4a50', '#ffa766', '#08191c'],
-  desc: 'Cướp bài ngay từ bộ bài đối thủ, đánh cược với đồng xu và dùng chính quân của địch.', style: 'Cướp bài, đánh cược', diff: 2,
+  desc: 'Cướp bài ngay từ bộ bài đối thủ, đánh cược với đồng xu và dùng chính quân của địch.', style: 'Cướp bài, đánh cược',
   main: [
     M('Râu Đen Edward Teach', 'pirate-captain', 'Hỏa', 'Hải Tặc', 8, 2800, 2200, E('hand', { trib: 1, tribF: a, if: 'oppM' }, ssSelf()), E('ign', loot(2)), P(200, 0, 'me', 'm', ST), { boss: 1 }),
     M('Trịnh Nhất Tẩu', 'shooner-sailboat', 'Thủy', 'Hải Tặc', 7, 2500, 2300, E('sum', loot(3)), A('others', 200, 200)),
@@ -13,13 +13,13 @@ export default {
     M('Tàu Ma Người Hà Lan Bay', 'galleon', 'Ám', 'Yêu', 6, 2300, 2200, FL('nobd'), E('hurt', loot(1))),
     M('Thuyền Trưởng Kidd', 'open-chest', 'Thổ', 'Hải Tặc', 5, 2200, 1700, E('kill', loot(1))),
     M('Bartholomew Roberts', 'pirate-hat', 'Hỏa', 'Hải Tặc', 5, 2100, 2000, FL('free', 'self', {}, { if: 'oppMore' }), E('atk', pump('self', 200, 0, 'turn'))),
-    M('Anne Bonny', 'crossed-pistols', 'Hỏa', 'Hải Tặc', 4, 1800, 1000, E('hurt', loot(2))),
+    M('Anne Bonny', 'crossed-pistols', 'Hỏa', 'Hải Tặc', 4, 1900, 1000, E('hurt', loot(2))),
     M('Mary Read', 'pirate-coat', 'Phong', 'Hải Tặc', 4, 1600, 1500, E('sum', ss('h', { k: 'M', lvx: 3 }))),
-    M('Calico Jack', 'pirate-flag', 'Phong', 'Hải Tặc', 4, 1700, 1200, E('sum', find({ a: 1, k: 'M', lvx: 4 }))),
+    M('Calico Jack', 'pirate-flag', 'Phong', 'Hải Tặc', 4, 1800, 1200, E('sum', find({ a: 1, k: 'M', lvx: 4 }))),
     M('Nàng Tiên Cá Mê Hoặc', 'mermaid', 'Thủy', 'Mỹ Nhân', 4, 1300, 1700, E('sum', { lp: 1200 }, steal({ ax: 1800, up: 1 }))),
-    M('Thủy Thủ Ma', 'pirate-skull', 'Ám', 'Yêu', 4, 1600, 1200, E('grave', { banG: 2 }, ssSelf())),
+    M('Thủy Thủ Ma', 'pirate-skull', 'Ám', 'Yêu', 4, 1700, 1200, E('grave', { banG: 2 }, ssSelf())),
     M('Hoa Tiêu Say Rượu', 'compass', 'Phong', 'Hải Tặc', 3, 1300, 1300, E('sum', coin([draw(1)], [heal(800)]))),
-    M('Bạch Tuộc Giữ Kho', 'octopus', 'Thủy', 'Linh Thú', 3, 1100, 1900, FL('taunt'), E('die', loot(1))),
+    M('Bạch Tuộc Giữ Kho', 'octopus', 'Thủy', 'Linh Thú', 3, 1200, 1900, FL('taunt'), E('die', loot(1))),
     M('Vẹt Nhiều Chuyện', 'parrot-head', 'Phong', 'Linh Thú', 2, 700, 600, E('sum', loot(1))),
     M('Cướp Biển Tập Sự', 'pirate-hook', 'Hỏa', 'Hải Tặc', 3, 1400, 900, E('hand', { if: { have: ['me', 'm', a] } }, ssSelf())),
     S('field', 'Đảo Giấu Vàng', 'island', A('mine', 200, 100, a), A('mine', 400, 0, ST), E('ign', { disc: 1 }, loot(3))),
