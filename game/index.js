@@ -4,7 +4,7 @@ import dv from './cards/dv.js'; import vm from './cards/vm.js'; import tt from '
 import rg from './cards/rg.js'; import pr from './cards/pr.js'; import ht from './cards/ht.js'; import ct from './cards/ct.js';
 import { kl, vl, vh, tg, bt, dt, ta, nv, pt } from './cards/gop1.js'; import { cv, ms, dn, vd, qs, lp, ck } from './cards/gop2.js';
 import common, { RIVALS, RIVAL_FX } from './cards/common.js';
-import { COMMON, STRIKE } from './cards/decks.js';
+import { COMMON, GRAND, STRIKE, looks } from './cards/decks.js';
 import { cardText, KIND } from './dsl.js';
 
 export const SETS = [oly, tc, lh, bq, th, dv, vm, tt, pm, mv, rg, pr, ht, ct, kl, vl, vh, tg, bt, dt, ta, nv, pt, cv, ms, dn, vd, qs, lp, ck];
@@ -62,6 +62,7 @@ for (const s of [...SETS, common]) { // gán kiểu đánh theo thứ tự quái
   const [m, x, k = ''] = STRIKE[s.key], put = (L, t) => { if (L.length !== t.length) throw new Error(`Kiểu đánh bộ ${s.key}: ${t.length} ký hiệu cho ${L.length} quái`); L.forEach((c, i) => { c.hk = t[i]; }); };
   put(s.mainIds.map((i) => CARDS[i]).filter((c) => c.kind === 'M'), m); put(s.extraIds.map((i) => CARDS[i]), x); put(Object.values(CARDS).filter((c) => c.sub === 'token' && c.deck === s.key), k);
 }
+for (const n of Object.keys(GRAND)) if (!byName[n]) throw new Error('Cảnh lớn sai tên lá: ' + n);
 export const nameToId = (n) => byName[n]?.id;
 /** Các cặp oan gia, đổi tên lá thành mã lá. */
 export const FEUDS = RIVALS.map(([a, b, fx, qa, qb, why]) => { if (!byName[a] || !byName[b] || !RIVAL_FX[fx]) throw new Error('Oan gia sai: ' + a + ' / ' + b); return { a: byName[a].id, b: byName[b].id, fx, qa, qb, why }; });
@@ -72,6 +73,7 @@ export function publicCards() {
     const tx = cardText(c);
     cards[c.id] = { n: c.name, ic: c.icon, dk: c.deck, k: c.kind, sb: c.sub, kd: KIND(c), tx, fm: tx.map };
     if (c.kind === 'M') Object.assign(cards[c.id], { hk: c.hk, at: c.attr, rc: c.race, lv: c.lv, a: c.atk, d: c.def });
+    const lk = looks(c); if (lk) cards[c.id].v = lk;
     if (c.bk) cards[c.id].bk = c.bk; if (c.tp) cards[c.id].tp = c.tp;
     if (c.form) cards[c.id].form = c.form;
     if (c.dk) cards[c.id].dr = c.dk; // chỉ số mặt tối

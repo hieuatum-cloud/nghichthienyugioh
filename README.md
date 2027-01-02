@@ -61,7 +61,7 @@ Mật mã chỉ so phần chữ cái, không tính dấu, số và ký hiệu, �
 
 ## Sửa lá bài
 
-- Lá của từng bộ nằm trong `game/cards/` (một số bộ gộp chung trong `gop1.js`, `gop2.js`), kiểu đánh của từng quái nằm ở bảng `STRIKE` trong `decks.js`, lá dùng chung của mỗi bộ (20 lá, bộ mạnh nhiều hơn vài lá) nằm trong `game/cards/decks.js`. 188 cặp Oan gia ngõ hẹp nằm cuối `game/cards/common.js`.
+- Lá của từng bộ nằm trong `game/cards/` (một số bộ gộp chung trong `gop1.js`, `gop2.js`), kiểu đánh của từng quái nằm ở bảng `STRIKE` trong `decks.js`, kiểu diễn của Phép và Bẫy tự suy ra từ tác dụng và tên lá (hàm `looks`, lá diễn lớn ở bảng `GRAND`) cũng trong file đó, lá dùng chung của mỗi bộ (20 lá, bộ mạnh nhiều hơn vài lá) nằm trong `game/cards/decks.js`. 188 cặp Oan gia ngõ hẹp nằm cuối `game/cards/common.js`.
 - Chữ hiệu ứng trên lá được sinh tự động từ phần khai báo, nên chữ và luật luôn khớp nhau.
 - Sửa xong chạy: `npm run cards` (cập nhật dữ liệu cho giao diện), `npm test`, và `npm run balance` (cho máy tự đấu để xem tỉ lệ thắng từng bộ).
 - Khi thay đổi làm các trận đang dở không còn đúng, tăng số `ENGINE` trong `game/engine.js`. Các trận cũ sẽ quay về phòng chờ thay vì chạy sai.

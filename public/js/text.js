@@ -37,7 +37,7 @@ export const GUIDE = `<div>
 <h3>Oan gia ngõ hẹp</h3>
 <ul><li>Có 188 cặp nhân vật khác bộ mang duyên nợ với nhau. Khi cả hai cùng ngửa mặt ở hai phía đối diện, họ đối đáp một câu và để lại một hiệu ứng nhỏ. Mỗi cặp chỉ diễn 1 lần mỗi trận. Chạm vào màn hình để bỏ qua.</li></ul>
 <h3>Đòn đánh và cảnh sân</h3>
-<ul><li>Mỗi quái có kiểu đánh hợp với nó: chém, đâm, bắn tên, cào cắn, nện, quyền cước, súng, đại bác, tên lửa, sét, lửa, nước, băng, gió, phép, bóng tối, âm thanh. Trùm của mỗi bộ có đòn riêng. Đây chỉ là hình ảnh, không đổi luật.</li><li>Mỗi nửa sân là phong cảnh của bộ bài bên đó. Mở lá Môi trường thì cảnh đổi theo lá.</li></ul>
+<ul><li>Mỗi quái có kiểu đánh hợp với nó: chém, đâm, bắn tên, cào cắn, nện, quyền cước, súng, đại bác, tên lửa, sét, lửa, nước, băng, gió, phép, bóng tối, âm thanh. Trùm của mỗi bộ có đòn riêng. Đây chỉ là hình ảnh, không đổi luật.</li><li>Mỗi nửa sân là phong cảnh của bộ bài bên đó. Mở lá Môi trường thì cảnh đổi theo lá.</li><li>Phép và Bẫy diễn theo tác dụng của lá, mỗi bộ có vài lá biểu tượng diễn lớn. Quái ra sân theo hệ của nó, và chết theo cách nó bị giết.</li><li>Chừng nào trùm còn ngửa mặt trên sân, nửa sân bên đó mang khí thế của trùm. Tất cả chỉ là hình ảnh, không đổi luật.</li></ul>
 <h3>Sân đấu biết đau</h3>
 <ul><li>LP dưới 4500 thì nửa sân của người đó bắt đầu nứt, dưới 3000 thì ửng đỏ, dưới 1500 thì vỡ nặng. Hồi LP thì sân lành lại. Đây chỉ là hình ảnh, không đổi luật.</li><li>Mỗi bộ có một màn kết liễu riêng khi hạ đối thủ. Chạm vào màn hình để bỏ qua. Nếu chỉ thấy ảnh đứng yên thì vào Menu bật <b>Hiệu ứng động</b>.</li></ul>
 <h3>Danh hiệu Thần Bài</h3>

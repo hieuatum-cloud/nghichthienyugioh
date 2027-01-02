@@ -48,3 +48,39 @@ export const STRIKE = {
   lp: ['msvihmckhomfwokv', 'fmcs'], ck: ['dmwdhktcvssgomsc', 'mbch', 'h'],
   c: ['mtscmmhcvshhmhadcfmhmsh' + 'vswhvwfmsswhf' + 'hhhocfcchcsmihfsh', '', 'h'],
 };
+
+// ---------- cảnh diễn của Phép, Bẫy và hiệu ứng quái (chỉ là hình, không đụng tới luật) ----------
+/** Kiểu phá hủy mặc định của mỗi bộ, khi tên lá không gợi ý gì. */
+const HITS = { oly: 'b', tc: 'h', lh: 'w', bq: 'd', th: 's', dv: 't', vm: 's', tt: 'd', pm: 'b', mv: 'h', rg: 'h', pr: 'd', ht: 'n', ct: 'm', kl: 'c', vl: 'm', vh: 's', tg: 'm', bt: 'm', dt: 'f', ta: 'm', nv: 'o', pt: 'g', cv: 'h', ms: 'c', dn: 'd', vd: 'k', qs: 'r', lp: 'h', ck: 'd', c: 'm' };
+const WORDS = [[/Tên Lửa|Tomahawk|Đánh Chặn/, 'r'], [/Sét|Lôi|Sấm|Chớp|Điện|Đoản Mạch|Mjölnir/, 'b'], [/Cọc|Giáo |Chông|Claymore/, 'spike'], [/Độc|Thuốc/, 'poison'], [/Hố |Tartarus|Cửa Sập|Kim Tự Tháp|Ván Tàu|Cát Lún|Đường Hầm/, 'pit'], [/Hỏa|Lửa|Cháy|Thiêu|Lò /, 'f'], [/Sóng|Lũ|Nước|Thủy|Xoáy/, 'w'], [/Băng|Tuyết|Đông/, 'i'], [/Gió|Bão|Lốc|Phong/, 'v'], [/Pháo|Đại Bác|Mìn|Nổ/, 'n'], [/Súng|Đạn/, 'g'], [/Tên |Nỏ/, 'a'], [/Đất|Đá|Núi|Thổ|Đống/, 'quake'], [/Hú|Gầm|Đuôi|Sói|Vuốt/, 'c'], [/Quang|Ánh/, 'm'], [/Ám |Bóng|Tối|Ma |Nguyền|Nỗi Sợ/, 'd']];
+const EXACT = { 'Hỏa Diệt Phong': 'f', 'Thủy Diệt Hỏa': 'w', 'Thổ Diệt Thủy': 'quake', 'Phong Diệt Thổ': 'v', 'Quang Diệt Ám': 'm', 'Ám Diệt Quang': 'd', 'Đốt Sách Chôn Nho': 'f', 'Bữa Tiệc Của Kẻ Phàm Ăn': 'heal' };
+const AREA = { opp: 'o', any: 'b', me: 'm', atker: 'A', summoned: 'U', self: 'c', battled: 'A', last: 'L' }, WHOA = { opps: 'o', to: 'o', ta: 'o', mine: 'm', others: 'm', t: 'm', self: 'c', eq: 'e', atker: 'A', summoned: 'U', last: 'L', all: 'b' };
+const OPV = { neg: 'tear', negAtk: 'shield', bounce: 'wind', bounceAll: 'wind', spin: 'wind', ban: 'hole', tok: 'gate', setST: 'gate', ssSelf: 'gate', evo: 'gate', recall: 'clock', find: 'book', draw: 'book', salv: 'book', dig: 'book', loot: 'book', odraw: 'book', both: 'book', redraw: 'book', recyc: 'book', guess: 'book', fetch: 'book', extraNS: 'up', send: 'book', bury: 'tomb', heal: 'heal', healP: 'heal', rewind: 'clock', later: 'clock', hasten: 'clock', dmg: 'burn', dmgP: 'burn', dmgSin: 'burn', dmgB: 'burn', dmgAtk: 'burn', climax: 'note', mel: 'note', rice: 'burn', lose: 'burn', half: 'down', swapAD: 'mirror', silence: 'hex', steal: 'steal', trade: 'steal', foist: 'steal', haunt: 'steal', defect: 'steal', fuse: 'fuse', rite: 'fuse', lock: 'lock', peek: 'eye', spy: 'eye', scry: 'eye', fate: 'eye', rot: 'mirror', odisc: 'disc', opick: 'disc', odc: 'disc', turnPos: 'flip', hide: 'flip', copy: 'mirror', copyA: 'mirror', copyS: 'mirror', forge: 'mirror', sin: 'hex', san: 'hex', absolve: 'heal', page: 'page', restart: 'page', step: 'up', slide: 'flip', dusk: 'moon', bind: 'chain', wanted: 'chain', refuel: 'up', mill: 'tomb', omill: 'tomb', exile: 'hole', horn: 'note', sing: 'note', lang: 'page', ctr: 'up', maslow: 'up', wither: 'down', wash: 'heal', stance: 'up', blink: 'hole', veer: 'wind', flipF: 'mirror', brawl: 'k', dice: 'dice', coin: 'dice', clash: 'dice' };
+const BIND = { noatk: 1, nopos: 1, curse: 1, must: 1, mark: 1 };
+const KILL = { dest: 1, destAll: 1, destHalf: 1, rndm: 1, hang: 1, osac: 1, sacAll: 1, lastone: 1 };
+/** Kiểu diễn của một hiệu ứng: "kiểu@khu vực". Kiểu một chữ là đòn đánh trong STRIKE. */
+function lookOf(c, e) {
+  const L = (e.ops || []).flatMap((o) => (o.op === 'when' ? [] : ['dil', 'one'].includes(o.op) ? o.a : o.op === 'among' ? o.L[0] : o.op === 'whim' ? o.L[0] : [o])), K = L.find((o) => KILL[o.op]) || L.find((o) => (o.op === 'give' ? BIND[o.flag] : !['draw', 'heal', 'san', 'noAtk', 'sin', 'disc', 'lose', 'odraw', 'absolve'].includes(o.op))) || L[0]; if (!K) return 'up@c';
+  const area = (KILL[K.op] && K.op !== 'dest' && !K.side ? (K.op === 'destHalf' || K.op === 'lastone' ? 'b' : 'o') : K.who ? WHOA[K.who] : AREA[K.side] || 'o') + (K.z === 's' ? 's' : K.z === 'ms' ? 'q' : '');
+  if (KILL[K.op]) return ((c.kind === 'M' ? c.hk : EXACT[c.name] || WORDS.find(([r]) => r.test(c.name + ' '))?.[1] || HITS[c.deck]) || 'm') + '@' + area;
+  if (K.op === 'ss') return (/[gx]/.test(K.from) && !/[hd]/.test(K.from) ? 'tomb' : 'gate') + '@m';
+  if (K.op === 'give') return ({ noatk: 'chain', nopos: 'chain', curse: 'hex', must: 'hex', mark: 'eye' }[K.flag] || 'up') + '@' + area;
+  if (K.op === 'pump') return ((K.atk || 0) < 0 || (K.def || 0) < 0 ? 'down' : 'up') + '@' + area;
+  if (OPV[K.op] === 'wind' && /Sóng|Lũ|Xoáy|Nước/.test(c.name)) return 'w@' + area;
+  return (OPV[K.op] || 'up') + '@' + area;
+}
+/** Lá biểu tượng của từng bộ: diễn lớn hơn hẳn. */
+export const GRAND = {
+  'Tia Sét Của Zeus': 'storm', 'Phán Quyết Của Chư Thần': 'storm', 'Bàn Tay Phật Tổ': 'palm', 'Ngũ Hành Sơn': 'mount', 'Lũ Quét Thủy Tinh': 'flood', 'Nước Dâng Bao Nhiêu, Núi Cao Bấy Nhiêu': 'flood', 'Sóng Thần Kanagawa': 'flood', 'Đêm Trăm Quỷ': 'parade',
+  'Hỏa Thiêu Xích Bích': 'inferno', 'Mượn Tên Thuyền Cỏ': 'arrows', 'Cọc Gỗ Bạch Đằng': 'stakes', 'Nam Quốc Sơn Hà': 'poem', 'Đại Pháo Khai Hỏa': 'barrage', 'Trận Austerlitz': 'barrage', 'Đối Mặt Nỗi Sợ': 'hypno', 'Thí Nghiệm Nhà Tù': 'hypno', 'Tia Chớp Wardenclyffe': 'storm', 'Phòng Thí Nghiệm Cháy Đêm': 'inferno',
+  'Găng Tay Vô Cực': 'snap', 'Cú Đấm Xuyên Hành Tinh': 'punch', 'Hoàng Hôn Của Chư Thần': 'eclipse', 'Sấm Giáng Mjölnir': 'hammer', 'Mười Tai Ương': 'locust', 'Bẫy Trong Kim Tự Tháp': 'crush', 'Loạt Đại Bác Mạn Tàu': 'barrage', 'Xoáy Nước Tử Thần': 'maelstrom', 'Mười Hai Giờ Đêm': 'midnight', 'Táo Độc': 'apple',
+  'Thiên Thạch Diệt Chủng': 'meteor', 'Kỷ Băng Hà': 'blizzard', 'Hố Đen Đang Lớn': 'blackhole', 'Cỗ Máy Thời Gian': 'midnight', 'Hồi Kết Bi Tráng': 'ink', 'Đoàn Viên': 'ink', 'Bài Toán Xe Điện': 'tram', 'Thượng Đế Đã Chết': 'judge', 'Đêm Đầy Sao': 'starry', 'Mười Lăm Bông Hướng Dương': 'starry',
+  'Phán Xét Cuối Cùng': 'judge', 'Bảy Hồi Kèn': 'trumpet', 'Xoay Chuyển Số Phận': 'tarot', 'Trải Bài Ba Lá': 'tarot', 'Khải Hoàn Ca': 'symphony', 'Cao Trào': 'symphony', 'Rome Bốc Cháy': 'inferno', 'Phán Quyết Cuối Cùng': 'hammer', 'Ván Cờ Bất Tử 1851': 'chess', 'Khẩu Súng Alekhine': 'chess',
+  'Đại Thảm Sát Đêm Trăng': 'redmoon', 'Trăng Tròn': 'redmoon', 'Mọi Lời Nguyền Ứng Nghiệm': 'cursed', 'Đừng Mở Chiếc Hộp': 'cursed', 'Quyết Chiến Trên Đỉnh Núi': 'duel', 'Thách Đấu Tay Đôi': 'duel', 'Pháo Bắn Vào Vị Trí Tôi': 'barrage', 'Tên Lửa Tomahawk': 'missile', 'Kiểm Tra Đột Xuất': 'exam', 'Gọi Lên Bảng Random': 'exam',
+  'Cthulhu Gọi Tên': 'tentacle', 'Ấn Cổ': 'seal', 'Tận Thế Giáng Lâm': 'nuke', 'Mưa Thiên Thạch': 'meteor', 'Hố Bẫy Không Đáy': 'abyss', 'Cuồng Phong Quét Sạch': 'tornado', 'Lưới Nhện Khổng Lồ': 'web',
+};
+/** Bảng kiểu diễn của lá c: chỉ số hiệu ứng → kiểu; 'g' là cảnh lớn. */
+export function looks(c) {
+  const v = {}; c.fx.forEach((e, i) => { if (e.ops) v[i] = lookOf(c, e); }); if (c.kind !== 'M' && !c.fx.some((e) => e.t === 'act')) v[-1] = { equip: 'forge@e', field: 'field@m' }[c.sub] || 'up@m';
+  if (GRAND[c.name]) v.g = GRAND[c.name]; return Object.keys(v).length ? v : undefined;
+}

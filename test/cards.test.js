@@ -324,3 +324,13 @@ test('mọi hiệu ứng của 204 lá mới đều chạy được, không lỗ
   assert.ok(ran > 170, 'đã chạy ' + ran); assert.deepEqual(dead.filter((x) => !/Bị Cáo|Ai Chạm|Thân Kinh|Phá Sóng/.test(x)), []);
 });
 }
+
+test('cảnh diễn: lá nào có hiệu ứng cũng có kiểu diễn, và kiểu nào cũng có hàm vẽ', () => {
+  const src = fs.readFileSync(new URL('../public/js/strike.js', import.meta.url), 'utf8'), part = (a, b) => src.slice(src.indexOf(a), src.indexOf(b)), keys = (t) => new Set([...t.matchAll(/^  (?:\'([^\']+)\'|(\w+)): \(/gm)].map((m) => m[1] || m[2]));
+  const kind = keys(part('const KIND = {', 'const BOSS = {') + src.slice(src.indexOf('const KIND = {'), src.indexOf('BOSS.ck ='))), spell = keys(part('const SPELL = {', 'for (const k of Object.keys(KIND))')), grand = keys(part('const GRANDS = {', '/** Diễn một hiệu ứng.')), deck = new Set(); let st = 0;
+  for (const c of Object.values(publicCards().cards)) {
+    if (c.k !== 'M') { assert.ok(c.v, c.n + ' chưa có kiểu diễn'); st++; } if (!c.v) continue;
+    for (const [i, x] of Object.entries(c.v)) { if (i === 'g') { assert.ok(grand.has(x), `${c.n}: cảnh lớn ${x}`); deck.add(c.dk); continue; } const [look, area] = x.split('@'); assert.ok(spell.has(look) || (look.length === 1 && kind.has(look)), `${c.n}: kiểu ${look}`); assert.match(area, /^[ombcAULe][sq]?$/, c.n + ' ' + x); }
+  }
+  assert.equal(st, 510); assert.equal(deck.size, 31, 'bộ nào cũng có lá biểu tượng, cả kho chung'); assert.equal(publicCards().cards[nameToId('Cọc Gỗ Bạch Đằng')].v.g, 'stakes');
+});

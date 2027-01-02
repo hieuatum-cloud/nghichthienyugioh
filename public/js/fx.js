@@ -57,6 +57,8 @@ const add = (p) => P.push({ a: 0, va: 0, vx: 0, vy: 0, L: p.l, ...p, l: p.l + (p
 /** Bộ đồ nghề cho strike.js và scene.js. */
 export const kit = { add: (p) => add(p), go, /** Đang diễn đòn nặng: nếu máy đuối thì tự giảm độ nét và số hạt. */ warm() { hot = performance.now() + 900; }, orb, R, get W() { return W; }, get H() { return H; }, get ready() { return !!g && !calm.matches; }, get lite() { return lite; } };
 export function burst(x, y, c, n = 22, sp = 260, k) { if (calm.matches || !g) return; for (let i = 0; i < n; i++) { const a = R(0, 6.28), v = R(sp * 0.25, sp); add({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, gr: 340, a: R(0, 6), va: R(-8, 8), s: R(3, 8), l: R(0.35, 0.8), c: Array.isArray(c) ? c[i % c.length] : c, k }); } go(); }
+/** Hạt xoáy vào tâm khi Dung hợp. */
+export function swirl(x, y, u, C) { if (calm.matches || !g) return; for (let i = 0; i < 90; i++) { const a = R(0, 6.28), r = u * R(1.6, 4), t = R(0.5, 0.95); add({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, vx: -Math.sin(a) * 240, vy: Math.cos(a) * 240, at: { x, y, f: 42000, t: 0.55, r: 16 }, s: R(2, 7), l: t, w: 0.98 - t, k: i % 3 ? 'glow' : 'star', c: C[i % C.length] }); } for (const v of [7, -7]) add({ x, y, s: u * 1.9, va: v, l: 0.95, k: 'whirl', c: C[v > 0 ? 0 : 1], n: 3, o: 0.6 }); go(); }
 /** Mưa vàng khi Thần Bài gọi trùm. */
 export function goldRain() { if (calm.matches || !g) return; for (let i = 0; i < 130; i++) add({ x: R(0, W), y: R(-H * 0.5, -10), vx: R(-20, 20), vy: R(240, 560), a: R(0, 6), va: R(-9, 9), s: R(4, 11), l: R(1, 1.8), w: R(0, 0.7), k: i % 3 ? undefined : 'star', c: ['#ffd24d', '#fff3c9', '#e2ae48'][i % 3] }); go(); }
 /** Nốt nhạc bay lên từ (x, y). */
